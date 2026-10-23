@@ -105,4 +105,20 @@ describe('dummy zombie occlusion (Phase 2 scene)', () => {
     expect(sim.isVisible(outside.actor.pos.x, outside.actor.pos.y, 0)).toBe(false);
     expect(sim.state.world.seen(8, 13, 0)).toBe(SeenState.FOG);
   });
+
+  it('pre-reveals player home and surrounding block as FOG on game start', () => {
+    const state = createGameState({ seed: 42, map: 'neighborhood', spawnNpcs: false, hordes: 0 });
+    const p = state.player.actor.pos;
+    const px = Math.floor(p.x);
+    const py = Math.floor(p.y);
+
+    // Player's home tile is known (FOG before simulation FoV sweep)
+    expect(state.world.seen(px, py, 0)).toBe(SeenState.FOG);
+
+    // Outdoor tile on the street/yard 5 tiles away is known (FOG)
+    expect(state.world.seen(px + 5, py, 0)).not.toBe(SeenState.UNSEEN);
+
+    // Far away tile (50 tiles away across the neighborhood) is completely UNSEEN
+    expect(state.world.seen(Math.min(state.world.width - 1, px + 50), py, 0)).toBe(SeenState.UNSEEN);
+  });
 });

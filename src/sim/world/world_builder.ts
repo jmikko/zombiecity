@@ -1,4 +1,4 @@
-import { TileFlags, type EdgeRef } from '../../core/types';
+import { TileFlags, SeenState, type EdgeRef, type Vec3 } from '../../core/types';
 import type { WorldGrid } from './chunk_manager';
 import { setEdgeStructure, type EdgeStructure } from './tile_flags';
 import { FURNITURE } from '../../data/furniture_registry';
@@ -96,4 +96,50 @@ export function placeFurniture(world: WorldGrid, x: number, y: number, z: number
 export function removeFurniture(world: WorldGrid, x: number, y: number, z: number): void {
   world.set('furnitureId', x, y, z, 0);
   world.clearFlags(x, y, z, TileFlags.BLOCKS_MOVEMENT | TileFlags.BLOCKS_VISION);
+}
+
+/**
+ * Reveal the player's home (apartment/house across all floors) and their
+ * immediate residential block outdoors as FOG (grey / remembered), while
+ * keeping neighboring building interiors and the distant map UNSEEN.
+ */
+export function revealHomeAndBlock(
+  world: WorldGrid,
+  spawn: Vec3,
+  homeBuildingId = 0,
+  blockRadius = 24,
+): void {
+  const sx = Math.floor(spawn.x);
+  const sy = Math.floor(spawn.y);
+  const x0 = Math.max(0, sx - blockRadius);
+  const x1 = Math.min(world.width, sx + blockRadius + 1);
+  const y0 = Math.max(0, sy - blockRadius);
+  const y1 = Math.min(world.height, sy + blockRadius + 1);
+
+  // 1. Reveal player's home building on all its floors
+  if (homeBuildingId !== 0) {
+    for (let z = 0; z < 4; z++) {
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          if (world.get('buildingId', x, y, z) === homeBuildingId) {
+            world.set('seen', x, y, z, SeenState.FOG);
+          }
+        }
+      }
+    }
+  }
+
+  // 2. Reveal the outdoor residential block at ground level (z = 0)
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const d = Math.hypot(x - sx, y - sy);
+      if (d > blockRadius) continue;
+      const isInterior = world.has(x, y, 0, TileFlags.INTERIOR_TILE);
+      const bId = world.get('buildingId', x, y, 0);
+      if (isInterior && (homeBuildingId === 0 || bId !== homeBuildingId)) continue;
+      if (world.seen(x, y, 0) === SeenState.UNSEEN) {
+        world.set('seen', x, y, 0, SeenState.FOG);
+      }
+    }
+  }
 }

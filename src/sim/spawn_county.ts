@@ -18,6 +18,7 @@ import { createCampaign } from './campaign';
 import type { SectorResult } from './world/county/sector_gen';
 import { addItem } from './entities/inventory';
 import { Rng } from '../core/rng';
+import { revealHomeAndBlock } from './world/world_builder';
 
 /**
  * New county game: plan the county from the seed, generate the home sector
@@ -55,6 +56,7 @@ export function createCountyState(opts: NewGameOptions): GameState {
   state.player = createPlayer(state, spawn, opts.occupation ?? 'unemployed', opts.traits ?? []);
   state.player.actor.facing = { x: -0.7071, y: -0.7071 };
   state.stats = createStats(spawn.x, spawn.y);
+  revealHomeAndBlock(state.world, spawn, res.home?.id ?? 0);
   if (state.settings.mode === 'CAMPAIGN') state.campaign = createCampaign(state, hideRadio(res, spawn));
   // No zombies right on the doorstep.
   res.zombieSpawns = res.zombieSpawns.filter((z) => Math.hypot(z.x - spawn.x, z.y - spawn.y) > 14);

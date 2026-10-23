@@ -14,6 +14,7 @@ import { createCountyState } from './spawn_county';
 import { createEnv } from './world/environment';
 import { createStats } from './stats';
 import { Rng } from '../core/rng';
+import { inRect, revealHomeAndBlock } from './world/world_builder';
 
 /** New-game construction: map, player, containers, zombies, NPCs, hordes. */
 
@@ -52,6 +53,8 @@ export function createGameState(opts: NewGameOptions): GameState {
   state.player.actor.facing = { x: -0.7071, y: -0.7071 };
   state.stats = createStats(state.player.actor.pos.x, state.player.actor.pos.y);
   state.buildings = map.buildings;
+  const home = map.buildings.find((b) => inRect(b.rect, map.playerSpawn.x, map.playerSpawn.y));
+  revealHomeAndBlock(state.world, map.playerSpawn, home?.id ?? 0);
   for (const c of map.containers) {
     const def = furnitureDef(map.world.get('furnitureId', c.x, c.y, c.z));
     state.containers.push({
