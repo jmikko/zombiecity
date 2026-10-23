@@ -3,7 +3,7 @@ import type { UiCommand } from '../../sim/intent';
 import { ITEMS } from '../../data/items_registry';
 import { addItem, removeItem, countOf, type ItemStack } from '../../sim/entities/inventory';
 import { carriedWeight, carryCapacity } from '../../sim/entities/wearables';
-import { nearFurniture } from '../../sim/entities/food';
+import { nearFurniture, waterSource } from '../../sim/entities/food';
 import { RECIPES, canCraft } from '../../sim/entities/crafting';
 import type { WearSlot } from '../../data/item_types';
 import type { CompanionOrder } from '../../sim/game_state';
@@ -105,7 +105,7 @@ export class InventoryUi {
     const c = this.containerId !== null ? s.containers.find((it) => it.id === this.containerId) : undefined;
     const reach = c ? containerInReach(p, c) && c.searched : false;
     if (c && !reach) this.containerId = null;
-    const ictx = { reach, stove: !!nearFurniture(s, p, 'STOVE'), toilet: !!nearFurniture(s, p, 'TOILET') };
+    const ictx = { reach, stove: !!nearFurniture(s, p, 'STOVE'), toilet: !!waterSource(s, p) };
     const mine = rows(inv.items, now, p, (st) => playerItemButtons(p, st, ictx));
     const theirs = reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${rows(c.items, now, p, (st) => btn('take', 'Take', st.itemId, st.count))}</div>` : '';
     const canCrate = countOf(inv.items, 'Hammer') > 0 && countOf(inv.items, 'WoodenPlank') >= CRATE_PLANKS && countOf(inv.items, 'Nails') >= CRATE_NAILS;

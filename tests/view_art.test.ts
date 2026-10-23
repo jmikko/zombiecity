@@ -87,9 +87,8 @@ describe('hip roof heights', () => {
 describe('furniture art coverage', () => {
   it('every furniture registry key has a dedicated silhouette', async () => {
     const { FURNITURE } = await import('../src/data/furniture_registry');
-    const { HOME_DRAWS } = await import('../src/view/art/furniture_home');
-    const { MISC_DRAWS } = await import('../src/view/art/furniture_misc');
-    const missing = [...FURNITURE.values()].map((d) => d.key).filter((k) => !HOME_DRAWS[k] && !MISC_DRAWS[k]);
+    const { FURNITURE_ART_KEYS } = await import('../src/view/art/furniture_art');
+    const missing = [...FURNITURE.values()].map((d) => d.key).filter((k) => !FURNITURE_ART_KEYS.has(k));
     expect(missing).toEqual([]);
   });
 });

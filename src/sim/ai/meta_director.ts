@@ -9,6 +9,8 @@ import { spawnZombie } from '../spawn_entities';
 import { investigate } from './zombie_fsm';
 import { clamp, dist } from '../../core/vec';
 import { TileFlags } from '../../core/types';
+import { isActiveAt } from '../world/streaming';
+import { difficultyOf } from '../settings';
 
 /**
  * Off-screen macro simulation. Hordes are abstract clusters living outside
@@ -23,9 +25,25 @@ export const MAX_ACTIVE_ZOMBIES = 160;
 export const HORDE_MIN_OFFSET = 10;
 export const HORDE_MAX_OFFSET = 26;
 
+/** County hordes roam the whole map; they spawn at least this far from the player. */
+export const COUNTY_HORDE_MIN_DIST = 140;
+export const COUNTY_HORDES = 8;
+const WANDER_SPEED = 0.45;
+
 export function createHorde(ctx: SimContext, count: number): Horde {
   const w = ctx.state.world;
   const rng = ctx.state.rng;
+  if (ctx.state.stream) {
+    const p = ctx.state.player.actor.pos;
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < 20; i++) {
+      x = rng.range(8, w.width - 8);
+      y = rng.range(8, w.height - 8);
+      if (dist(x, y, p.x, p.y) >= COUNTY_HORDE_MIN_DIST) break;
+    }
+    return { id: allocId(ctx.state), x, y, count: Math.max(3, Math.round(count * difficultyOf(ctx.state.settings).hordeMult)), target: null };
+  }
   const side = rng.int(0, 3);
   const off = rng.range(HORDE_MIN_OFFSET, HORDE_MAX_OFFSET);
   const along = rng.range(0.1, 0.9);
@@ -41,6 +59,7 @@ function onSound(ctx: SimContext, s: SoundEvent): void {
   for (const h of ctx.state.director.hordes) {
     if (dist(h.x, h.y, s.origin.x, s.origin.y) <= s.radius * HORDE_PULL_FACTOR) {
       h.target = { ...s.origin };
+      h.wander = false;
     }
   }
 }
@@ -98,10 +117,32 @@ function materialize(ctx: SimContext, h: Horde): void {
   h.count -= n;
 }
 
+/** County: a roaming horde reaching the simulated area becomes real zombies where it stands. */
+function materializeHere(ctx: SimContext, h: Horde): void {
+  const w = ctx.state.world;
+  const rng = ctx.state.rng;
+  const room = Math.max(0, MAX_ACTIVE_ZOMBIES + 80 - activeZombies(ctx));
+  const n = Math.min(h.count, room);
+  let placed = 0;
+  for (let i = 0; i < n * 4 && placed < n; i++) {
+    const tx = Math.floor(h.x + rng.range(-4, 4));
+    const ty = Math.floor(h.y + rng.range(-4, 4));
+    if (!isNode(w, tx, ty, 0) || w.has(tx, ty, 0, TileFlags.INTERIOR_TILE)) continue;
+    const z = spawnZombie(ctx.state, pickType(ctx), { x: tx + 0.5, y: ty + 0.5, z: 0 }, false);
+    if (h.target && !h.wander) investigate(z, h.target.x + rng.range(-2, 2), h.target.y + rng.range(-2, 2), h.target.z, 0.8);
+    placed++;
+  }
+  if (placed === 0) return;
+  ctx.bus.emit('HORDE_MATERIALIZED', { hordeId: h.id, count: placed, at: { x: h.x, y: h.y, z: 0 } });
+  if (placed >= 4) message(ctx, `You hear a horde of ${placed} moving in from the ${compass(ctx, h.x, h.y)}...`, 'danger');
+  h.count -= placed;
+}
+
 function compass(ctx: SimContext, x: number, y: number): string {
   const w = ctx.state.world;
-  const dx = x - w.width / 2;
-  const dy = y - w.height / 2;
+  const ref = ctx.state.stream ? ctx.state.player.actor.pos : { x: w.width / 2, y: w.height / 2 };
+  const dx = x - ref.x;
+  const dy = y - ref.y;
   // Screen-aligned: world -y-x is up (north on screen).
   if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'east' : 'west';
   return dy > 0 ? 'south' : 'north';
@@ -111,7 +152,12 @@ function metaEvent(ctx: SimContext): void {
   const w = ctx.state.world;
   const rng = ctx.state.rng;
   const kind = rng.chance(0.5) ? 'SIREN' : 'HELICOPTER';
-  const origin = { x: rng.range(4, w.width - 4), y: rng.range(4, w.height - 4), z: 0 };
+  const p = ctx.state.player.actor.pos;
+  const ang = rng.range(0, Math.PI * 2);
+  const r = rng.range(30, 90);
+  const origin = ctx.state.stream
+    ? { x: clamp(p.x + Math.cos(ang) * r, 4, w.width - 4), y: clamp(p.y + Math.sin(ang) * r, 4, w.height - 4), z: 0 }
+    : { x: rng.range(4, w.width - 4), y: rng.range(4, w.height - 4), z: 0 };
   ctx.bus.emit('META_EVENT', { kind, origin });
   message(ctx, kind === 'SIREN' ? 'A distant siren wails across town...' : 'A helicopter thunders overhead!', 'warn');
   emitSound(ctx, origin, 'META_EVENT', -1);
@@ -120,21 +166,31 @@ function metaEvent(ctx: SimContext): void {
 export function updateDirector(ctx: SimContext, dt: number): void {
   const d = ctx.state.director;
   const t = ctx.state.clock.totalSeconds;
+  const county = !!ctx.state.stream;
   for (const h of d.hordes) {
-    if (!h.target || h.count <= 0) continue;
+    if (h.count <= 0) continue;
+    if (county && !h.target) {
+      // Roam: wander toward a random point a few hundred tiles away.
+      const w = ctx.state.world;
+      const rng = ctx.state.rng;
+      h.target = { x: clamp(h.x + rng.range(-200, 200), 8, w.width - 8), y: clamp(h.y + rng.range(-200, 200), 8, w.height - 8), z: 0 };
+      h.wander = true;
+    }
+    if (!h.target) continue;
     const dx = h.target.x - h.x;
     const dy = h.target.y - h.y;
     const len = Math.sqrt(dx * dx + dy * dy);
-    if (len < 0.5) { h.target = null; continue; }
-    const step = Math.min(len, HORDE_SPEED * dt);
+    if (len < 0.5) { h.target = null; h.wander = false; continue; }
+    const step = Math.min(len, (h.wander ? WANDER_SPEED : HORDE_SPEED) * dt);
     h.x += (dx / len) * step;
     h.y += (dy / len) * step;
-    if (insideMap(ctx, h.x, h.y)) materialize(ctx, h);
+    if (county) { if (isActiveAt(ctx.state, h.x, h.y)) materializeHere(ctx, h); } else if (insideMap(ctx, h.x, h.y)) materialize(ctx, h);
   }
   d.hordes = d.hordes.filter((h) => h.count > 0);
   if (t >= d.nextRespawnAt) {
     d.nextRespawnAt = t + 3 * 3600;
-    if (d.hordes.length < 3) d.hordes.push(createHorde(ctx, ctx.state.rng.int(5, 10)));
+    const cap = county ? Math.round(COUNTY_HORDES * difficultyOf(ctx.state.settings).hordeMult) : 3;
+    if (d.hordes.length < cap) d.hordes.push(createHorde(ctx, ctx.state.rng.int(county ? 6 : 5, county ? 14 : 10)));
   }
   if (t >= d.nextEventAt) {
     d.nextEventAt = t + ctx.state.rng.range(5, 9) * 3600;

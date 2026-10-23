@@ -77,3 +77,6 @@ button.primary { background: #6a2a22; border-color: #a04030; }
 .cell.bare { border-style: dashed; border-color: rgba(240,192,96,0.35); } .cell.bare.sel { border-color: #f0e0a0; }
 .cover { margin: 3px 0; font-size: 12px; }
 .weapon-cond { display: flex; align-items: center; gap: 4px; font-size: 11px; margin-top: 2px; }
+.map-panel { top: 50px; left: 50%; transform: translateX(-50%); width: 604px; }
+.map-canvas { width: 576px; height: 576px; display: block; border-radius: 6px; image-rendering: pixelated; background: #111; }
+.map-legend { margin-top: 6px; }

@@ -9,6 +9,8 @@ import { createHorde } from './ai/meta_director';
 import { EventBus } from '../core/event_bus';
 import type { SimEvents } from './events';
 import type { ZombieType } from '../data/zombies_registry';
+import { DEFAULT_SETTINGS, type GameMode, type DifficultyId } from './settings';
+import { createCountyState } from './spawn_county';
 
 /** New-game construction: map, player, containers, zombies, NPCs, hordes. */
 
@@ -20,6 +22,9 @@ export interface NewGameOptions {
   spawnZombies?: boolean;
   spawnNpcs?: boolean;
   hordes?: number;
+  mode?: GameMode;
+  difficulty?: DifficultyId;
+  livingWorld?: boolean;
 }
 
 export function buildMap(kind: MapKind, seed: number): MapResult {
@@ -27,9 +32,11 @@ export function buildMap(kind: MapKind, seed: number): MapResult {
 }
 
 export function createGameState(opts: NewGameOptions): GameState {
+  if (opts.map === 'county') return createCountyState(opts);
   const map = buildMap(opts.map, opts.seed);
   const shell = emptyStateShell(opts.seed, opts.map, map.world);
   const state = { ...shell, player: null as unknown as GameState['player'] } as GameState;
+  state.settings = { ...DEFAULT_SETTINGS, mode: opts.mode ?? 'SANDBOX', difficulty: opts.difficulty ?? 'SURVIVOR', livingWorld: opts.livingWorld ?? false };
   state.player = createPlayer(state, map.playerSpawn, opts.occupation ?? 'unemployed', opts.traits ?? []);
   state.player.actor.facing = { x: -0.7071, y: -0.7071 };
   state.buildings = map.buildings;

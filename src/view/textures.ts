@@ -1,5 +1,5 @@
 import { Graphics, Rectangle, type Renderer, type Texture } from 'pixi.js';
-import { FLOOR_STYLES, WALL_STYLES, WallMat } from '../data/materials';
+import { FLOOR_STYLES, WALL_STYLES, isLowWall } from '../data/materials';
 import { FURNITURE } from '../data/furniture_registry';
 import { FLOOR_HEIGHT_PX } from '../core/iso_math';
 import { floorVariantCount, roofKey, type RoofShape } from './art/variants';
@@ -71,9 +71,9 @@ export class TextureBank {
       }
       for (const mat of Object.keys(WALL_STYLES).map(Number)) {
         for (const edge of ['N', 'W'] as const) {
-          if (mat === WallMat.RAILING) {
+          if (isLowWall(mat)) {
             const s = WALL_STYLES[mat]!;
-            this.bake(`rail:${edge}:${tone}`, edge === 'N' ? new Rectangle(-4, -40, 41, 60) : new Rectangle(-37, -40, 41, 60), (g) => drawRailing(g, edge, s.color, s.trim, p), railCode(edge, t));
+            this.bake(`rail:${edge}:${mat}:${tone}`, edge === 'N' ? new Rectangle(-4, -40, 41, 60) : new Rectangle(-37, -40, 41, 60), (g) => drawRailing(g, edge, s.color, s.trim, p), railCode(edge, mat, t));
             continue;
           }
           for (const side of SIDES) {

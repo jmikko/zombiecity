@@ -77,6 +77,20 @@ export function facePattern(
       hLine(g, at, regions, h, n);
     }
     g.stroke({ width: 0.8, color: p(0xb8a898), alpha: 0.75 });
+  } else if (mat === WallMat.LOG) {
+    for (let h = 0; h < H; h += 8) for (const [t0, t1, h0, h1] of regions) {
+      const a = Math.max(h, h0);
+      const b = Math.min(h + 8, h1);
+      if (b - a > 1) g.poly(wallQuad(at, t0, t1, a + 2, b - 1, n)).fill({ color: p(shade(base, 1.12)), alpha: 0.6 });
+    }
+    for (let h = 8; h < H; h += 8) hLine(g, at, regions, h, n);
+    g.stroke({ width: 1.4, color: p(shade(base, 0.55)), alpha: 0.9 });
+  } else if (mat === WallMat.METAL) {
+    for (let t = 0.0625; t < 1; t += 0.125) vLine(g, at, regions, t, 0, H, n);
+    g.stroke({ width: 2, color: p(shade(base, 1.15)), alpha: 0.6 });
+    for (let t = 0.125; t < 1; t += 0.125) vLine(g, at, regions, t, 0, H, n);
+    g.stroke({ width: 1, color: p(shade(base, 0.7)), alpha: 0.7 });
+    for (const [t0, t1, h0, h1] of regions) if (h1 - h0 > 30) g.poly(wallQuad(at, t0 + 0.1, Math.min(t1, t0 + 0.3), h0 + 4, h0 + 22, n)).fill({ color: p(0x8a4a24), alpha: 0.3 });
   } else if (mat === WallMat.CONCRETE) {
     hLine(g, at, regions, 48, n);
     vLine(g, at, regions, 0.02, 0, H, n);

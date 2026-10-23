@@ -16,7 +16,18 @@ export const FloorMat = {
   STAIRS: 10,
   DIRT: 11,
   ROAD_LINE: 12,
+  WATER: 13,
+  SAND: 14,
+  FOREST: 15,
+  FIELD: 16,
+  GRAVEL: 17,
+  BRIDGE: 18,
+  HELIPAD: 19,
+  PLOWED: 20,
 } as const;
+
+/** Floors that cannot be walked on (painted with BLOCKS_MOVEMENT). */
+export const IMPASSABLE_FLOORS: ReadonlySet<number> = new Set([FloorMat.WATER]);
 
 export interface FloorStyle { name: string; color: number; accent: number; }
 
@@ -33,6 +44,14 @@ export const FLOOR_STYLES: Record<number, FloorStyle> = {
   [FloorMat.STAIRS]: { name: 'stairs', color: 0x8b6a45, accent: 0x5c442b },
   [FloorMat.DIRT]: { name: 'dirt', color: 0x6b5638, accent: 0x5e4b30 },
   [FloorMat.ROAD_LINE]: { name: 'road line', color: 0x3b3d42, accent: 0xc9b24a },
+  [FloorMat.WATER]: { name: 'water', color: 0x2c4a5e, accent: 0x36586e },
+  [FloorMat.SAND]: { name: 'sand', color: 0xb8a77a, accent: 0xa8976a },
+  [FloorMat.FOREST]: { name: 'forest floor', color: 0x3c4a2a, accent: 0x4a3e26 },
+  [FloorMat.FIELD]: { name: 'crops', color: 0x8a8a3a, accent: 0x6e7a30 },
+  [FloorMat.GRAVEL]: { name: 'gravel', color: 0x7e776c, accent: 0x6c665c },
+  [FloorMat.BRIDGE]: { name: 'bridge deck', color: 0x6a6a6e, accent: 0x5a5a5e },
+  [FloorMat.HELIPAD]: { name: 'helipad', color: 0x55585c, accent: 0xd8d0b0 },
+  [FloorMat.PLOWED]: { name: 'plowed field', color: 0x5e4a32, accent: 0x4e3c28 },
 };
 
 export const WallMat = {
@@ -42,14 +61,27 @@ export const WallMat = {
   PLASTER: 3,
   CONCRETE: 4,
   RAILING: 5,
+  FENCE: 6,
+  CHAINLINK: 7,
+  LOG: 8,
+  METAL: 9,
 } as const;
 
-export interface WallStyle { name: string; color: number; trim: number; }
+/** `low` walls are waist-high: they block movement but not sight (railings, fences). */
+export interface WallStyle { name: string; color: number; trim: number; low?: boolean; }
 
 export const WALL_STYLES: Record<number, WallStyle> = {
   [WallMat.SIDING]: { name: 'siding', color: 0xc9c2a8, trim: 0xe8e2cc },
   [WallMat.BRICK]: { name: 'brick', color: 0x8e4a3a, trim: 0xb06450 },
   [WallMat.PLASTER]: { name: 'plaster', color: 0xd8d2c4, trim: 0xf0ece2 },
   [WallMat.CONCRETE]: { name: 'concrete', color: 0x9a9a96, trim: 0xb8b8b2 },
-  [WallMat.RAILING]: { name: 'railing', color: 0x6b4a2e, trim: 0x8b6a45 },
+  [WallMat.RAILING]: { name: 'railing', color: 0x6b4a2e, trim: 0x8b6a45, low: true },
+  [WallMat.FENCE]: { name: 'wooden fence', color: 0x8a7050, trim: 0xa88a64, low: true },
+  [WallMat.CHAINLINK]: { name: 'chain-link fence', color: 0x8c9296, trim: 0xa8aeb2, low: true },
+  [WallMat.LOG]: { name: 'log wall', color: 0x6e4e30, trim: 0x8a6440 },
+  [WallMat.METAL]: { name: 'corrugated metal', color: 0x7c8488, trim: 0x98a0a4 },
 };
+
+export function isLowWall(material: number): boolean {
+  return !!WALL_STYLES[material]?.low;
+}

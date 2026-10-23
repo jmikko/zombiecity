@@ -144,6 +144,39 @@ export function drawFloor(g: Graphics, id: number, variant: number, p: Paint): v
       if (variant === 2) blob(g, r, shade(color, 0.7), p, 0.35, 9);
       break;
     }
+    case FloorMat.WATER:
+      for (let i = 0; i < 3; i++) {
+        const [x, y] = uv(0.15 + r() * 0.7, 0.15 + r() * 0.7);
+        g.moveTo(x - 6, y).quadraticCurveTo(x - 3, y - 1.5, x, y).quadraticCurveTo(x + 3, y + 1.5, x + 6, y).stroke({ width: 1, color: p(shade(color, 1.4)), alpha: 0.5 });
+      }
+      if (variant === 1) speckle(g, r, 4, 0xffffff, p, 0.35, 1.5);
+      return;
+    case FloorMat.SAND:
+    case FloorMat.GRAVEL:
+      speckle(g, r, id === FloorMat.GRAVEL ? 30 : 18, shade(color, 1.2), p, 0.6, id === FloorMat.GRAVEL ? 1.8 : 1);
+      speckle(g, r, 14, shade(color, 0.75), p, 0.55, id === FloorMat.GRAVEL ? 1.8 : 1);
+      return;
+    case FloorMat.FOREST:
+      speckle(g, r, 14, accent, p, 0.7, 2);
+      for (let i = 0; i < 4; i++) { const [x, y] = uv(0.15 + r() * 0.7, 0.15 + r() * 0.7); g.ellipse(x, y, 2.5, 1.2).fill({ color: p(r() < 0.5 ? 0x8a5a2a : 0x6a7a2a), alpha: 0.8 }); }
+      tufts(g, r, 3 + variant, 0x4f6b35, p);
+      if (variant === 3) g.moveTo(...uv(0.2, 0.6)).lineTo(...uv(0.6, 0.45)).stroke({ width: 2, color: p(0x4a3420) });
+      return;
+    case FloorMat.FIELD:
+    case FloorMat.PLOWED:
+      for (let i = 1; i < 6; i++) {
+        const [a, b] = [uv(i / 6, 0.02), uv(i / 6, 0.98)];
+        g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({ width: id === FloorMat.FIELD ? 2.4 : 1.6, color: p(id === FloorMat.FIELD ? shade(accent, 0.9 + variant * 0.15) : shade(color, 0.7)), alpha: 0.85 });
+      }
+      if (id === FloorMat.FIELD) speckle(g, r, 10, 0xc8b84a, p, 0.7, 1.4);
+      return;
+    case FloorMat.BRIDGE:
+      strips(g, 4, 'u', shade(color, 0.75), p, 0.7);
+      speckle(g, r, 10, shade(color, 1.2), p, 0.4);
+      break;
+    case FloorMat.HELIPAD:
+      g.poly(diamond(0.08)).stroke({ width: 1.5, color: p(accent), alpha: 0.8 });
+      break;
     default:
       break;
   }

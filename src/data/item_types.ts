@@ -37,6 +37,8 @@ export interface WearStats {
   capacity?: number;     // bags: extra carry weight
   tearable?: boolean;    // can be torn into Ripped Sheets
   faceGuard?: boolean;   // protects against bloater bursts
+  insulation?: number;   // 0..1 warmth (living world temperature)
+  waterproof?: boolean;  // keeps the wearer dry in rain
 }
 
 export interface ItemDef {

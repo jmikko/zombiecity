@@ -5,7 +5,7 @@ import type { WorldGrid } from '../sim/world/chunk_manager';
 import { edgeStructure, barricadeHp, EDGE_MASKS } from '../sim/world/tile_flags';
 import { plankCount } from '../sim/world/construction';
 import { stairProgress, findRunAt, type StairRun } from '../sim/world/stairs';
-import { WallMat } from '../data/materials';
+import { WallMat, isLowWall as isLowMaterial } from '../data/materials';
 import { furnitureDef } from '../data/furniture_registry';
 import type { TextureBank, TexEntry, WallState } from './textures';
 import { visibilityOf, bestSeen, type TileVisibility } from './lighting_mask';
@@ -89,7 +89,7 @@ export class TileLayer {
   /** One ambient-occlusion sprite per floor tile: a baked mask of its solid (non-railing) sides. */
   private occlusion(world: WorldGrid, f: number, x: number, y: number, z: number, alpha: number): void {
     const solid = (fl: number, mask: number, wall: number, ex: number, ey: number, field: 'northId' | 'westId'): boolean =>
-      (fl & mask) !== 0 && !((fl & wall) !== 0 && world.get(field, ex, ey, z) === WallMat.RAILING);
+      (fl & mask) !== 0 && !((fl & wall) !== 0 && isLowMaterial(world.get(field, ex, ey, z)));
     const m = (solid(f, N_EDGE, TileFlags.WALL_NORTH, x, y, 'northId') ? 1 : 0)
       | (solid(f, W_EDGE, TileFlags.WALL_WEST, x, y, 'westId') ? 2 : 0)
       | (solid(world.flags(x, y + 1, z), N_EDGE, TileFlags.WALL_NORTH, x, y + 1, 'northId') ? 4 : 0)
@@ -208,8 +208,8 @@ export class TileLayer {
     const interior = (f & TileFlags.INTERIOR_TILE) !== 0 || world.has(nx, ny, z, TileFlags.INTERIOR_TILE);
     const tint = this.tintOf(v, vis, edge === 'N' ? x + 0.5 : x, edge === 'N' ? y : y + 0.5, z, interior);
     const t = vis === 'FOG' ? 1 : 0;
-    if (mat === WallMat.RAILING) {
-      this.put(O, this.bank.at(railCode(edge, t)), x, y, z, tint, alpha, depthWall(x, y, z, edge));
+    if (isLowMaterial(mat)) {
+      this.put(O, this.bank.at(railCode(edge, mat, t)), x, y, z, tint, alpha, depthWall(x, y, z, edge));
       return;
     }
     // The camera sees the face toward tile (x, y): its interior finish if that tile is indoors.

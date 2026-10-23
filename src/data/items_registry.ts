@@ -2,6 +2,7 @@
 
 import type { ItemDef, WeaponStats } from './item_types';
 import { GEAR_ITEMS } from './items_gear';
+import { COUNTY_ITEMS } from './items_county';
 
 export type { ItemCategory, WeaponKind, MedicalKind, WeaponStats, ItemDef, WearSlot, WearStats, ThrowKind } from './item_types';
 
@@ -53,7 +54,7 @@ const items: ItemDef[] = [
   { id: 'Screwdriver', name: 'Screwdriver', category: 'TOOL', weight: 0.3, value: 5, stackable: false, description: 'Picks locks quietly; opens cans in a pinch.' },
 ];
 
-export const ITEMS: ReadonlyMap<string, ItemDef> = new Map([...items, ...GEAR_ITEMS].map((i) => [i.id, i]));
+export const ITEMS: ReadonlyMap<string, ItemDef> = new Map([...items, ...GEAR_ITEMS, ...COUNTY_ITEMS].map((i) => [i.id, i]));
 
 export const FISTS: WeaponStats = {
   kind: 'UNARMED', damage: 0.35, range: 0.85, arcDeg: 70, swingTime: 0.55, maxHits: 1, knockdown: 0.1, soundRadius: 6,

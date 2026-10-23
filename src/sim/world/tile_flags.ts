@@ -1,6 +1,6 @@
 import { TileFlags, type Edge, type EdgeRef } from '../../core/types';
 import type { WorldGrid } from './chunk_manager';
-import { WallMat } from '../../data/materials';
+import { isLowWall } from '../../data/materials';
 
 /** Barricade / structure tuning shared by vision, movement and construction. */
 export const PLANK_HP = 25;
@@ -59,11 +59,11 @@ export function edgeBlocksMovement(world: WorldGrid, x: number, y: number, z: nu
   return !isEdgeOpen(world, x, y, z, edge);
 }
 
-/** True when sight rays cannot cross this edge. Glass windows and waist-high railings are see-through. */
+/** True when sight rays cannot cross this edge. Glass windows and waist-high railings / fences are see-through. */
 export function edgeBlocksVision(world: WorldGrid, x: number, y: number, z: number, edge: Edge): boolean {
   const s = edgeStructure(world, x, y, z, edge);
   if (s === 'NONE') return false;
-  if (s === 'WALL') return world.get(edge === 'N' ? 'northId' : 'westId', x, y, z) !== WallMat.RAILING;
+  if (s === 'WALL') return !isLowWall(world.get(edge === 'N' ? 'northId' : 'westId', x, y, z));
   if (barricadeHp(world, x, y, z, edge) >= BARRICADE_VISION_THRESHOLD) return true;
   if (s === 'DOOR') return !isEdgeOpen(world, x, y, z, edge);
   return false;

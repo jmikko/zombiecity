@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–9 implemented; `npm run check` = 3 strict typechecks + 190 Vitest tests.
+> **Status:** Phases 1–9 implemented; `npm run check` = 3 strict typechecks + 199 Vitest tests.
 
 ---
 

@@ -6,7 +6,8 @@ export type RoomType =
   | 'LIVING_ROOM' | 'KITCHEN' | 'BEDROOM' | 'BATHROOM' | 'CLINIC' | 'PHARMACY'
   | 'HARDWARE' | 'STORAGE' | 'GROCERY' | 'OFFICE' | 'RECEPTION'
   | 'ARMORY' | 'LOCKER_ROOM' | 'BREAK_ROOM' | 'CLASSROOM' | 'CAFETERIA' | 'NURSE'
-  | 'NAVE' | 'GAS_SHOP' | 'GARAGE';
+  | 'NAVE' | 'GAS_SHOP' | 'GARAGE'
+  | 'DORM' | 'DINING' | 'BARN' | 'WAREHOUSE' | 'WORKSHOP' | 'MESS_HALL' | 'BROADCAST' | 'CABIN' | 'MOTEL_ROOM' | 'ARSENAL';
 
 export interface FurnitureRule { key: string; min: number; max: number; }
 export interface LootEntry { itemId: string; weight: number; min: number; max: number; }
@@ -64,4 +65,29 @@ export const ROOMS: Record<RoomType, RoomDef> = {
     [L('Chips', 3), L('Soda', 3), L('Crackers', 2), L('Firecrackers', 2, 1, 3), L('Gasoline', 1), L('CannedTuna', 1), L('DuctTape', 1), L('Battery', 1)]),
   GARAGE: room('GARAGE', 'Garage', FloorMat.CONCRETE, [F('CRATE', 1, 2), F('TOOL_RACK', 1, 1), F('WORKBENCH', 1, 1)], [1, 3],
     [L('Gasoline', 3, 1, 2), L('DuctTape', 2), L('WoodGlue', 1), L('EmptyBottle', 2, 1, 3), L('Crowbar', 1), L('Machete', 0.5), L('WorkBoots', 1), L('LeatherGloves', 1)]),
+  DORM: room('DORM', 'Dormitory', FloorMat.LINOLEUM, [F('BUNK_BED', 2, 4), F('LOCKER', 1, 2)], [1, 2],
+    [L('CamoJacket', 1), L('CombatBoots', 1), L('MRE', 2), L('Bandage', 2), L('WoolHat', 1.5), L('RifleAmmo', 0.6, 3, 8), L('Painkillers', 1)]),
+  DINING: room('DINING', 'Dining Room', FloorMat.TILE, [F('TABLE', 2, 4), F('SOFA', 0, 1), F('CHECKOUT', 0, 1)], [0, 2],
+    [L('Soda', 3), L('Chips', 2), L('Crackers', 2), L('CannedSoup', 1), L('WaterBottle', 1)]),
+  BARN: room('BARN', 'Barn', FloorMat.DIRT, [F('HAY_BALE', 2, 5), F('TOOL_RACK', 1, 1), F('CRATE', 1, 2), F('WORKBENCH', 0, 1)], [1, 3],
+    [L('Hammer', 1.5), L('Nails', 2, 4, 10), L('WoodenPlank', 2, 2, 4), L('Gasoline', 2), L('Sledgehammer', 0.5), L('Generator', 0.5),
+      L('Lighter', 1), L('WorkBoots', 1), L('LeatherGloves', 1), L('RawMeat', 1), L('Apple', 1.5, 2, 5), L('Raincoat', 0.6)]),
+  WAREHOUSE: room('WAREHOUSE', 'Warehouse Floor', FloorMat.CONCRETE, [F('SHELF', 3, 6), F('CRATE', 2, 4)], [1, 3],
+    [L('CannedBeans', 3, 2, 4), L('WaterBottle', 3, 1, 3), L('WoodenPlank', 2, 2, 5), L('Nails', 2, 6, 14), L('Battery', 2, 1, 3),
+      L('DuctTape', 1.5), L('Generator', 0.4), L('Gasoline', 1), L('Crackers', 2, 1, 3), L('Raincoat', 0.5)]),
+  WORKSHOP: room('WORKSHOP', 'Workshop', FloorMat.CONCRETE, [F('WORKBENCH', 1, 2), F('TOOL_RACK', 1, 2), F('CRATE', 1, 2)], [1, 3],
+    [L('Hammer', 2), L('Screwdriver', 2), L('Crowbar', 1), L('Sledgehammer', 0.8), L('DuctTape', 2), L('WoodGlue', 1.5),
+      L('Generator', 0.6), L('Gasoline', 1.5), L('LeatherGloves', 1.5), L('WorkBoots', 1)]),
+  MESS_HALL: room('MESS_HALL', 'Mess Hall', FloorMat.TILE, [F('TABLE', 2, 4), F('COUNTER', 1, 2), F('FRIDGE', 1, 1)], [1, 3],
+    [L('MRE', 4, 1, 3), L('WaterBottle', 3, 1, 2), L('CannedBeans', 2), L('CanOpener', 1)]),
+  BROADCAST: room('BROADCAST', 'Broadcast Booth', FloorMat.CARPET, [F('RADIO_CONSOLE', 1, 1), F('DESK', 1, 1), F('FILING_CABINET', 0, 1)], [0, 2],
+    [L('Battery', 3, 1, 3), L('Soda', 2), L('EmergencyRadio', 1), L('Flashlight', 1)]),
+  CABIN: room('CABIN', 'Cabin', FloorMat.WOOD, [F('BED', 1, 1), F('STOVE', 1, 1), F('GUN_RACK', 0, 1), F('DRESSER', 0, 1), F('TABLE', 0, 1)], [1, 3],
+    [L('HuntingRifle', 0.5), L('RifleAmmo', 1.5, 4, 10), L('HuntingKnife', 1.2), L('WinterCoat', 1), L('WoolHat', 1.5), L('CannedBeans', 2),
+      L('Lighter', 1.5), L('WaterBottle', 1.5), L('RawMeat', 1), L('Raincoat', 0.6)]),
+  MOTEL_ROOM: room('MOTEL_ROOM', 'Motel Room', FloorMat.CARPET, [F('BED', 1, 1), F('DRESSER', 0, 1), F('TV_STAND', 0, 1)], [0, 2],
+    [L('Soda', 2), L('Chips', 2), L('Painkillers', 1), L('Hoodie', 1), L('Pistol9mm', 0.15), L('Ammo9mm', 0.4, 3, 8), L('AlarmClock', 1)]),
+  ARSENAL: room('ARSENAL', 'Arsenal', FloorMat.CONCRETE, [F('GUN_LOCKER', 2, 3), F('CRATE', 1, 2)], [2, 4],
+    [L('HuntingRifle', 1.5), L('RifleAmmo', 4, 10, 25), L('Shotgun', 1), L('ShotgunShells', 2, 6, 12), L('MilitaryHelmet', 1.5),
+      L('CamoJacket', 1.5), L('CombatBoots', 1.5), L('PoliceVest', 1), L('MRE', 2, 1, 3)]),
 };
