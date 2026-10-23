@@ -29,7 +29,8 @@ export class SettingsForm {
 
   /** Wire inputs inside `root` (call after inserting `render()`). */
   attach(root: HTMLElement, rerender: () => void): void {
-    root.querySelectorAll<HTMLInputElement>('[data-pref]').forEach((input) => {
+    const container = root.querySelector<HTMLElement>('.settings') ?? root;
+    container.querySelectorAll<HTMLInputElement>('[data-pref]').forEach((input) => {
       input.addEventListener('input', () => {
         const key = input.dataset.pref as keyof Prefs;
         if (input.type === 'checkbox') (this.prefs as unknown as Record<string, unknown>)[key] = input.checked;
@@ -37,10 +38,11 @@ export class SettingsForm {
         this.commit();
       });
     });
-    root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((b) => {
+    container.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((b) => {
       b.addEventListener('click', (e) => {
-        e.preventDefault();
         const a = b.dataset.action;
+        if (a !== 'rebind' && a !== 'reset-binds' && a !== 'reset-hints') return;
+        e.preventDefault();
         if (a === 'rebind') this.waiting = b.dataset.bind as ActionId;
         if (a === 'reset-binds') this.prefs.bindings = { ...DEFAULT_BINDINGS };
         if (a === 'reset-hints') this.prefs.seenHints = [];
