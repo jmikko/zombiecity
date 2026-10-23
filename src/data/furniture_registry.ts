@@ -12,6 +12,7 @@ export interface FurnitureDef {
   blocksVision: boolean;
   container: string | null;
   outdoor?: boolean;
+  fixed?: boolean;         // bolted down: cannot be lifted or smashed
 }
 
 const defs: FurnitureDef[] = [
@@ -40,6 +41,10 @@ const defs: FurnitureDef[] = [
   { id: 23, key: 'TREE', name: 'Tree', color: 0x2f5a2a, height: 70, blocksVision: false, container: null, outdoor: true },
   { id: 24, key: 'CAR', name: 'Wrecked Car', color: 0x7a3b33, height: 24, blocksVision: false, container: 'Car Trunk', outdoor: true },
   { id: 25, key: 'BUSH', name: 'Bush', color: 0x3d6b33, height: 18, blocksVision: false, container: null, outdoor: true },
+  { id: 27, key: 'PEW', name: 'Pew', color: 0x6e4b2a, height: 20, blocksVision: false, container: null },
+  { id: 28, key: 'GUN_LOCKER', name: 'Gun Locker', color: 0x3d4652, height: 50, blocksVision: false, container: 'Gun Locker', fixed: true },
+  { id: 29, key: 'PUMP', name: 'Fuel Pump', color: 0xb8402e, height: 40, blocksVision: false, container: null, outdoor: true },
+  { id: 30, key: 'BELL', name: 'Church Bell', color: 0xb08d3c, height: 46, blocksVision: false, container: null, fixed: true },
   { id: 26, key: 'LOCKER', name: 'Locker', color: 0x5c6e80, height: 48, blocksVision: false, container: 'Locker' },
 ];
 

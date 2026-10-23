@@ -44,7 +44,7 @@ export function createGameState(opts: NewGameOptions): GameState {
     for (const z of map.zombieSpawns) spawnZombie(state, z.type as ZombieType, { x: z.x, y: z.y, z: z.z }, z.dormant);
   }
   if (opts.spawnNpcs !== false) {
-    for (const n of map.npcSpawns) createNpc(state, { x: n.x, y: n.y, z: n.z }, n.archetype as NpcArchetype);
+    for (const n of map.npcSpawns) createNpc(state, { x: n.x, y: n.y, z: n.z }, n.archetype as NpcArchetype).groupId = n.groupId ?? 0;
   }
   const hordes = opts.hordes ?? (opts.map === 'neighborhood' ? 3 : 2);
   const ctx = { state, bus: new EventBus<SimEvents>() };

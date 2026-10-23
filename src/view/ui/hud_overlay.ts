@@ -3,7 +3,8 @@ import { formatTime, ambientLight } from '../../core/clock';
 import { ITEMS, weaponOf } from '../../data/items_registry';
 import { isBleeding, totalBleed } from '../../sim/entities/body_health';
 import { moodles } from '../../sim/entities/survival_vitals';
-import { currentWeight, maxCarryWeight, countOf } from '../../sim/entities/inventory';
+import { countOf } from '../../sim/entities/inventory';
+import { carriedWeight, carryCapacity } from '../../sim/entities/wearables';
 import { skillLevel } from '../../sim/entities/skills_tracker';
 import { findInteractable } from '../../sim/entities/interactions';
 import { nearestTalkableNpc } from '../../sim/ai/npc_trade';
@@ -60,7 +61,7 @@ export class HudOverlay {
     const light = hasFlashlight(p)
       ? `<div class="clock-sub">🔦 ${p.flashlightOn ? '<b>ON</b>' : 'off'} · ${p.flashlightCharge.toFixed(0)}% <kbd>F</kbd></div>` : '';
     const carry = p.carrying ? `<div class="clock-sub warnc">Carrying ${esc(furnitureDef(p.carrying.furnitureId)?.name ?? 'furniture')} — <kbd>G</kbd> put down</div>` : '';
-    setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}</div><div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${currentWeight(p.inventory).toFixed(1)}/${maxCarryWeight(p.inventory, skillLevel(p.skills, 'Strength')).toFixed(1)} kg</div>${light}${carry}${action}`);
+    setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}</div><div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${carriedWeight(p).toFixed(1)}/${carryCapacity(p, skillLevel(p.skills, 'Strength')).toFixed(1)} kg</div>${light}${carry}${action}`);
     const t = findInteractable(s, p);
     const npc = nearestTalkableNpc(s);
     const prompts: string[] = [];
@@ -77,7 +78,7 @@ export class HudOverlay {
       return `<div class="msg ${m.tone}" style="opacity:${Math.max(0.15, 1 - age / 14).toFixed(2)}">${esc(m.text)}</div>`;
     }).join(''));
     setHtml(this.help, this.showHelp
-      ? `<b>Controls</b> <span class="dim">(? to hide)</span><br><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Q</kbd> sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire <kbd>Space</kbd> shove/stomp<br><kbd>E</kbd> interact / sleep <kbd>B</kbd> barricade <kbd>R</kbd> reload<br><kbd>F</kbd> flashlight <kbd>G</kbd> lift / place furniture <kbd>M</kbd> mute<br><kbd>H</kbd> health <kbd>I</kbd> inventory <kbd>C</kbd> skills <kbd>T</kbd> trade<br><kbd>F2</kbd> debug <kbd>F5</kbd>/<kbd>F9</kbd> save/load <kbd>P</kbd> pause <kbd>Wheel</kbd> zoom`
+      ? `<b>Controls</b> <span class="dim">(? to hide)</span><br><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Q</kbd> sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire <kbd>Space</kbd> shove/stomp<br><kbd>E</kbd> interact / sleep <kbd>B</kbd> barricade <kbd>R</kbd> reload<br><kbd>F</kbd> flashlight <kbd>G</kbd> lift / place furniture <kbd>L</kbd> lock door <kbd>M</kbd> mute<br><kbd>H</kbd> health <kbd>I</kbd> inventory <kbd>C</kbd> skills <kbd>T</kbd> trade<br><kbd>F2</kbd> debug <kbd>F5</kbd>/<kbd>F9</kbd> save/load <kbd>P</kbd> pause <kbd>Wheel</kbd> zoom`
       : '<kbd>?</kbd> help');
   }
 }

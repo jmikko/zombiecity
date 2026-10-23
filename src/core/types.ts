@@ -33,6 +33,8 @@ export enum TileFlags {
   BROKEN_NORTH    = 1 << 14,  // north door/window destroyed (permanently passable)
   BROKEN_WEST     = 1 << 15,
   ROOF            = 1 << 16,  // roof surface (render-only, unreachable)
+  LOCKED_NORTH    = 1 << 17,  // north door is locked (cannot be opened by hand)
+  LOCKED_WEST     = 1 << 18,
 }
 
 /** Visibility knowledge of a tile, from the player's point of view. */

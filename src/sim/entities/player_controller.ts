@@ -7,7 +7,7 @@ import { normalize } from '../../core/vec';
 import { faceToward } from './actor';
 import { moveActor } from './movement';
 import { canSprint, moveSpeedMult } from './body_health';
-import { encumbranceSpeedMult } from './inventory';
+import { humanEncumbranceMult } from './wearables';
 import { skillLevel, traitMult, type SkillsState } from './skills_tracker';
 import { applyUiCommand } from './ui_commands';
 import { cancelOnMove, startReload, updateAction } from './actions';
@@ -16,7 +16,9 @@ import { wake, toggleFlashlight } from './rest_and_light';
 import { grabOrPlace, CARRY_SPEED_MULT } from './carpentry';
 import { updateCombat, startMeleeSwing, shoveOrStomp, skillsOf } from '../combat/combat_resolver';
 import { fireWeapon } from '../combat/firearms';
-import { weaponOf } from '../../data/items_registry';
+import { weaponOf, ITEMS } from '../../data/items_registry';
+import { throwEquipped } from './throwables';
+import { toggleLock } from './locks';
 import { SOUND_RADII, type SoundType } from '../events';
 
 /** Translate PlayerIntent into movement, stance, combat and actions. */
@@ -40,7 +42,7 @@ export function stanceSpeed(stance: Stance): number {
 /** Final movement speed for a human in a stance (injuries, load, exhaustion). */
 export function humanMoveSpeed(h: Human, stance: Stance): number {
   const s = skillsOf(h);
-  let v = stanceSpeed(stance) * moveSpeedMult(h.body) * encumbranceSpeedMult(h.inventory, skillLevel(s, 'Strength'));
+  let v = stanceSpeed(stance) * moveSpeedMult(h.body) * humanEncumbranceMult(h, skillLevel(s, 'Strength'));
   if ('carrying' in h && (h as PlayerState).carrying) v *= CARRY_SPEED_MULT;
   if (h.vitals.endurance < 10 && stance !== 'SPRINT') v *= 0.8;
   return v;
@@ -111,9 +113,12 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
   if (hauling) { updateAction(ctx, p, dt); return; }
   if (intent.attack && !p.action) {
     const w = weaponOf(p.equipped);
-    if (w.kind === 'FIREARM' && stance === 'AIM_STANCE') fireWeapon(ctx, p, true);
+    const throwable = p.equipped ? ITEMS.get(p.equipped)?.throwable : undefined;
+    if (throwable && stance === 'AIM_STANCE' && intent.aimAt) throwEquipped(ctx, p, intent.aimAt);
+    else if (w.kind === 'FIREARM' && stance === 'AIM_STANCE') fireWeapon(ctx, p, true);
     else startMeleeSwing(ctx, p);
   }
+  if (intent.lock && !p.action) toggleLock(ctx, p);
   if (intent.shove && !p.action) shoveOrStomp(ctx, p);
   if (intent.interact && !p.action) interact(ctx, p);
   if (intent.barricade && !p.action) tryBarricade(ctx, p);

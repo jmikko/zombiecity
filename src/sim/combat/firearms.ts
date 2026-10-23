@@ -118,7 +118,7 @@ export function fireWeapon(ctx: SimContext, h: Human, includeHumans: boolean): b
     const dmg = weapon.damage * ctx.state.rng.range(0.8, 1.2) * (headshot ? 3 : 1);
     if (hit.zi >= 0) {
       const target = ctx.state.zombies[hit.zi]!;
-      const killed = damageZombie(ctx, target, dmg, a.id, weapon.knockdown);
+      const killed = damageZombie(ctx, target, dmg, a.id, weapon.knockdown, headshot ? undefined : 'FIREARM');
       ctx.bus.emit('SHOT_HIT', { shooterId: a.id, targetId: target.actor.id, killed });
     } else {
       const victim = humans[hit.hi]!;

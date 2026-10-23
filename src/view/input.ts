@@ -17,6 +17,7 @@ export class InputController {
   private mouse: Vec2 = { x: 0, y: 0 };
   private rmb = false;
   private lmbPressed = false;
+  private lmbWhileAiming = false;
   private pending: UiCommand[] = [];
   sneakToggle = false;
   /** Called for every keydown; return true to swallow the key. */
@@ -42,7 +43,10 @@ export class InputController {
     canvas.addEventListener('mousedown', (e) => {
       this.trackMouse(e);
       if (e.button === 2) this.rmb = true;
-      if (e.button === 0) this.lmbPressed = true;
+      if (e.button === 0) {
+        this.lmbPressed = true;
+        this.lmbWhileAiming = this.rmb;   // keep the aim even if RMB is released before the next tick
+      }
     });
     window.addEventListener('mouseup', (e) => { if (e.button === 2) this.rmb = false; });
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.onWheel(e.deltaY); }, { passive: false });
@@ -93,7 +97,7 @@ export class InputController {
     it.moveY = sy - sx;
     it.sprint = this.held('ShiftLeft') || this.held('ShiftRight');
     it.sneak = this.sneakToggle && !it.sprint;
-    it.aim = this.rmb;
+    it.aim = this.rmb || (this.lmbPressed && this.lmbWhileAiming);
     it.attack = this.lmbPressed;
     this.lmbPressed = false;
     it.shove = this.take('Space');
@@ -102,6 +106,7 @@ export class InputController {
     it.reload = this.take('KeyR');
     it.toggleLight = this.take('KeyF');
     it.grab = this.take('KeyG');
+    it.lock = this.take('KeyL');
     it.aimAt = aimAt;
     this.latched.clear();
     return it;

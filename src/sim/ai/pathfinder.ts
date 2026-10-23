@@ -1,6 +1,6 @@
 import { TileFlags } from '../../core/types';
 import type { WorldGrid } from '../world/chunk_manager';
-import { tileWalkable, edgeBetween, edgeStructure, barricadeHp, isEdgeOpen } from '../world/tile_flags';
+import { tileWalkable, edgeBetween, edgeStructure, barricadeHp, isEdgeOpen, isLocked } from '../world/tile_flags';
 import { runLanding, runTop, type StairRun } from '../world/stairs';
 import { BinaryHeap } from './binary_heap';
 import { furnitureDef } from '../../data/furniture_registry';
@@ -14,6 +14,7 @@ import { furnitureDef } from '../../data/furniture_registry';
 export interface PathOptions {
   canBash: boolean;
   canOpenDoors: boolean;
+  canPickLocks?: boolean;    // treat locked doors as openable (analysis / lock-capable agents)
   maxNodes: number;
   allowPartial: boolean;
 }
@@ -47,7 +48,7 @@ export const FURNITURE_BASH_COST = 10;
 export function bashableFurniture(world: WorldGrid, x: number, y: number, z: number): boolean {
   if (!world.has(x, y, z, TileFlags.BLOCKS_MOVEMENT) || !world.has(x, y, z, TileFlags.SOLID_FLOOR)) return false;
   const d = furnitureDef(world.get('furnitureId', x, y, z));
-  return !!d && !d.outdoor;
+  return !!d && !d.outdoor && !d.fixed;
 }
 
 /** Cost to cross between two orthogonal neighbours (Infinity = impassable). */
@@ -60,7 +61,8 @@ export function crossingCost(world: WorldGrid, ax: number, ay: number, bx: numbe
   const planks = barricadeHp(world, e.x, e.y, z, e.edge);
   if (planks > 0) return o.canBash ? 4 + planks / 4 : Infinity;
   if (isEdgeOpen(world, e.x, e.y, z, e.edge)) return 1;
-  if (kind === 'DOOR') return o.canOpenDoors ? 1.5 : o.canBash ? 7 : Infinity;
+  const locked = kind === 'DOOR' && isLocked(world, e.x, e.y, z, e.edge);
+  if (kind === 'DOOR') return o.canOpenDoors && (!locked || o.canPickLocks) ? 1.5 : o.canBash ? 7 : Infinity;
   return o.canBash ? 5 : Infinity;
 }
 

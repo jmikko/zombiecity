@@ -1,0 +1,96 @@
+import type { Vec3 } from '../../core/types';
+import { BodyRegionId } from '../../core/types';
+import type { SimContext } from '../context';
+import { message } from '../context';
+import type { GameState, Human } from '../game_state';
+import { ITEMS } from '../../data/items_registry';
+import { furnitureDef } from '../../data/furniture_registry';
+import { addItem, countOf, takeItem, type ItemStack } from './inventory';
+import { consumeFood } from './survival_vitals';
+import { inflictWound } from './body_health';
+import { startAction } from './actions';
+import { viewLevel } from './actor';
+
+/** Spoilage, can openers, cooking on stoves and refilling bottles. */
+
+export type Freshness = 'FRESH' | 'STALE' | 'ROTTEN';
+export const COOK_TIME = 5;
+const BLADE_OPENERS = ['KitchenKnife', 'Machete', 'Screwdriver'];
+
+/** Freshness of a perishable stack at game time `now` (null = never spoils). */
+export function freshness(stack: ItemStack, now: number): Freshness | null {
+  const p = ITEMS.get(stack.itemId)?.perishable;
+  if (!p) return null;
+  const hours = (now - (stack.bornAt ?? 0)) / 3600;
+  return hours < p.freshHours ? 'FRESH' : hours < p.rotHours ? 'STALE' : 'ROTTEN';
+}
+
+/** Furniture of a given key within reach of the human, on its floor. */
+export function nearFurniture(state: GameState, h: Human, key: string, reach = 2.2): Vec3 | null {
+  const a = h.actor;
+  const z = viewLevel(a);
+  for (let y = Math.floor(a.pos.y) - 2; y <= Math.floor(a.pos.y) + 2; y++) {
+    for (let x = Math.floor(a.pos.x) - 2; x <= Math.floor(a.pos.x) + 2; x++) {
+      if (furnitureDef(state.world.get('furnitureId', x, y, z))?.key !== key) continue;
+      if (Math.hypot(x + 0.5 - a.pos.x, y + 0.5 - a.pos.y) <= reach) return { x, y, z };
+    }
+  }
+  return null;
+}
+
+/** Eat or drink one unit. Handles cans, spoilage, raw meat and empty bottles. */
+export function eatItem(ctx: SimContext, h: Human, itemId: string): boolean {
+  const def = ITEMS.get(itemId);
+  const items = h.inventory.items;
+  if (!def?.food || countOf(items, itemId) < 1) return false;
+  if (def.needsOpener && !items.some((s) => ITEMS.get(s.itemId)?.opener)) {
+    const blade = BLADE_OPENERS.find((b) => countOf(items, b) > 0);
+    if (!blade) { message(ctx, 'You need a can opener (or a knife / screwdriver).', 'warn'); return false; }
+    if (ctx.state.rng.chance(0.3)) {
+      inflictWound(h.body, BodyRegionId.HandLeft, 'LACERATION', ctx.state.rng);
+      message(ctx, 'The blade slips while prying the can — you cut your hand!', 'danger');
+    }
+  }
+  const piece = (takeItem(items, itemId, 1) as ItemStack[])[0] as ItemStack;
+  const fresh = freshness(piece, ctx.state.clock.totalSeconds);
+  const mult = fresh === 'STALE' ? 0.6 : fresh === 'ROTTEN' ? 0.3 : 1;
+  consumeFood(h.vitals, { hunger: def.food.hunger * mult, thirst: def.food.thirst * mult });
+  let sick = 0;
+  if (fresh === 'ROTTEN') sick = 45;
+  else if (fresh === 'STALE' && ctx.state.rng.chance(0.15)) sick = 20;
+  if (def.cookInto && ctx.state.rng.chance(0.5)) sick = Math.max(sick, 40);   // raw meat
+  h.vitals.sickness = Math.min(100, h.vitals.sickness + sick);
+  if (def.emptyInto) addItem(items, def.emptyInto, 1);
+  if (h === ctx.state.player) {
+    const what = def.name.toLowerCase();
+    if (sick > 0) message(ctx, `The ${what} was bad. Your stomach turns.`, 'warn');
+    else message(ctx, `You ${def.category === 'DRINK' ? 'drink' : 'eat'} the ${what}${fresh === 'STALE' ? ' (stale)' : ''}.`, 'good');
+  }
+  return true;
+}
+
+export function startCook(ctx: SimContext, h: Human, itemId: string): boolean {
+  const def = ITEMS.get(itemId);
+  if (!def?.cookInto || countOf(h.inventory.items, itemId) < 1) return false;
+  if (!nearFurniture(ctx.state, h, 'STOVE')) { message(ctx, 'You need to stand by a stove.', 'warn'); return false; }
+  startAction(h, { kind: 'COOK', duration: COOK_TIME, itemId });
+  return true;
+}
+
+export function finishCook(ctx: SimContext, h: Human, itemId: string): void {
+  const def = ITEMS.get(itemId);
+  if (!def?.cookInto || !takeItem(h.inventory.items, itemId, 1)) return;
+  addItem(h.inventory.items, def.cookInto, 1, ctx.state.clock.totalSeconds);
+  if (h === ctx.state.player) message(ctx, `You cook the ${def.name.toLowerCase()}.`, 'good');
+}
+
+/** Refill every Empty Bottle from a toilet tank in reach. */
+export function fillBottles(ctx: SimContext, h: Human): boolean {
+  const n = countOf(h.inventory.items, 'EmptyBottle');
+  if (n === 0) return false;
+  if (!nearFurniture(ctx.state, h, 'TOILET')) { message(ctx, 'Find a toilet tank to refill bottles.', 'warn'); return false; }
+  takeItem(h.inventory.items, 'EmptyBottle', n);
+  addItem(h.inventory.items, 'WaterBottle', n);
+  message(ctx, `You fill ${n} bottle${n > 1 ? 's' : ''} from the toilet tank.`, 'good');
+  return true;
+}

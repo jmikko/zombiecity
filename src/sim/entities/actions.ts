@@ -11,6 +11,8 @@ import { finishReload, RELOAD_TIME, reloadAmount } from '../combat/firearms';
 import { skillLevel } from './skills_tracker';
 import { skillsOf } from '../combat/combat_resolver';
 import { finishBuildCrate } from './carpentry';
+import { finishCook } from './food';
+import { finishForce, forcingSound } from './locks';
 
 /** Timed actions: scavenging, barricading, reloading, medical treatment. */
 
@@ -112,6 +114,13 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
     case 'BUILD':
       if (a.tile && h === ctx.state.player) finishBuildCrate(ctx, ctx.state.player, a.tile);
       return;
+    case 'COOK':
+      if (a.itemId) finishCook(ctx, h, a.itemId);
+      return;
+    case 'PRY':
+    case 'PICK':
+      finishForce(ctx, h, a);
+      return;
     case 'MEDICAL':
       applyMedical(ctx, h, a);
   }
@@ -130,6 +139,9 @@ export function updateAction(ctx: SimContext, h: Human, dt: number): void {
     } else if ((a.kind === 'BARRICADE' || a.kind === 'BUILD') && a.elapsed > 0) {
       emitSound(ctx, h.actor.pos, 'HAMMERING', h.actor.id);
       a.soundTimer = 0.8;
+    } else if ((a.kind === 'PRY' || a.kind === 'PICK') && a.elapsed > 0) {
+      forcingSound(ctx, h, a);
+      a.soundTimer = 1.0;
     } else a.soundTimer = 1.0;
   }
   if (a.elapsed >= a.duration) {

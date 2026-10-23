@@ -1,6 +1,8 @@
 import { BodyRegionId } from '../core/types';
 
-export type ZombieType = 'SHAMBLER' | 'SPRINTER' | 'BRUTE' | 'SCREAMER' | 'CRAWLER';
+import type { WeaponKind } from './item_types';
+
+export type ZombieType = 'SHAMBLER' | 'SPRINTER' | 'BRUTE' | 'SCREAMER' | 'CRAWLER' | 'RIOT' | 'BLOATER' | 'STALKER';
 
 export interface ZombieDef {
   type: ZombieType;
@@ -23,6 +25,9 @@ export interface ZombieDef {
   radius: number;
   color: number;
   spawnWeight: number;
+  armor?: Partial<Record<WeaponKind, number>>; // damage multipliers by weapon kind
+  burst?: boolean;          // bursts into infectious bile on death
+  lightSeeker?: boolean;    // spots flashlight beams from far away, any direction
 }
 
 const LOWER = [BodyRegionId.FootLeft, BodyRegionId.FootRight, BodyRegionId.LegLeft, BodyRegionId.LegRight];
@@ -58,7 +63,32 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     barricadeMult: 0.5, shovesToKnockdown: 1, permanentlyProne: true, targetRegions: LOWER,
     screamRadius: 0, screamPause: 0, radius: 0.3, color: 0x5e6650, spawnWeight: 6,
   },
+  RIOT: {
+    type: 'RIOT', name: 'Riot Cop', speed: 1.4, wanderSpeed: 0.5, hp: 4.0, hearing: 0.9,
+    sightRange: 10, sightConeDeg: 110, attackRange: 0.6, attackInterval: 1.5, damageMult: 1.1,
+    barricadeMult: 1.5, shovesToKnockdown: 2, permanentlyProne: false, targetRegions: null,
+    screamRadius: 0, screamPause: 0, radius: 0.33, color: 0x2f3d58, spawnWeight: 4,
+    armor: { BLUNT: 0.5, BLADE: 0.6, FIREARM: 0.6, UNARMED: 0.3 },
+  },
+  BLOATER: {
+    type: 'BLOATER', name: 'Bloater', speed: 1.1, wanderSpeed: 0.4, hp: 2.5, hearing: 0.8,
+    sightRange: 9, sightConeDeg: 110, attackRange: 0.6, attackInterval: 1.7, damageMult: 1,
+    barricadeMult: 0.8, shovesToKnockdown: 1, permanentlyProne: false, targetRegions: null,
+    screamRadius: 0, screamPause: 0, radius: 0.38, color: 0x7d8a3c, spawnWeight: 5, burst: true,
+  },
+  STALKER: {
+    type: 'STALKER', name: 'Stalker', speed: 2.6, wanderSpeed: 0.6, hp: 2.5, hearing: 1.3,
+    sightRange: 12, sightConeDeg: 120, attackRange: 0.6, attackInterval: 1.2, damageMult: 1.1,
+    barricadeMult: 1, shovesToKnockdown: 1, permanentlyProne: false, targetRegions: null,
+    screamRadius: 0, screamPause: 0, radius: 0.28, color: 0xb9b6a8, spawnWeight: 4, lightSeeker: true,
+  },
 };
+
+/** Bile from a bursting bloater reaches this far and infects with this chance (no face guard). */
+export const BLOAT_RADIUS = 1.8;
+export const BLOAT_INFECTION = 0.35;
+/** Stalkers see a lit flashlight this many times farther than normal sight. */
+export const LIGHT_SEEKER_RANGE_MULT = 2.2;
 
 export const ZOMBIE_TYPES = Object.keys(ZOMBIES) as ZombieType[];
 

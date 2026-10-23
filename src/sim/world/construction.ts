@@ -1,7 +1,7 @@
 import type { EdgeRef } from '../../core/types';
 import type { WorldGrid } from './chunk_manager';
 import {
-  EDGE_MASKS, MAX_BARRICADE_HP, PLANK_HP, barricadeHp, edgeMidpoint, edgeStructure, isEdgeOpen,
+  EDGE_MASKS, MAX_BARRICADE_HP, PLANK_HP, barricadeHp, edgeMidpoint, edgeStructure, isEdgeOpen, isLocked,
   type EdgeStructure,
 } from './tile_flags';
 import { countOf, removeItem, type ItemStack } from '../entities/inventory';
@@ -51,6 +51,7 @@ export function toggleOpening(world: WorldGrid, ref: EdgeRef): boolean | null {
   if (barricadeHp(world, ref.x, ref.y, ref.z, ref.edge) > 0) return null;
   const f = flagsFor(ref);
   if (world.has(ref.x, ref.y, ref.z, f.broken)) return null;
+  if (isLocked(world, ref.x, ref.y, ref.z, ref.edge)) return null;
   if (world.has(ref.x, ref.y, ref.z, f.open)) {
     world.clearFlags(ref.x, ref.y, ref.z, f.open);
     return false;
@@ -124,5 +125,6 @@ export function damageEdge(world: WorldGrid, ref: EdgeRef, amount: number): Dama
   world.set(hField, ref.x, ref.y, ref.z, Math.round(hp));
   if (hp > 0) return 'STRUCTURE_HIT';
   world.addFlags(ref.x, ref.y, ref.z, flagsFor(ref).broken);
+  world.clearFlags(ref.x, ref.y, ref.z, EDGE_MASKS[ref.edge].locked);
   return kind === 'WINDOW' ? 'WINDOW_BROKEN' : 'DOOR_BROKEN';
 }

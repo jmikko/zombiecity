@@ -9,6 +9,7 @@ import { TextureBank } from './textures';
 import { TileLayer } from './tile_layer';
 import { ActorLayer } from './actor_layer';
 import { CombatOverlay } from './combat_overlay';
+import { HazardLayer } from './hazard_layer';
 import { DebugOverlay } from './debug_overlay';
 import { computeCutaway, type Cutaway } from './cutaway';
 import { makeSorted } from './depth_sorter';
@@ -29,6 +30,7 @@ export class IsoRenderer {
   private tiles!: TileLayer;
   private actors!: ActorLayer;
   private combat: CombatOverlay | null = null;
+  private hazards: HazardLayer | null = null;
   readonly debug = new DebugOverlay(this.debugLayer);
   private cam: Vec2 = { x: 0, y: 0 };
   private rebuildKey = '';
@@ -63,6 +65,7 @@ export class IsoRenderer {
   bind(sim: Simulation): void {
     this.combat?.destroy();
     this.combat = new CombatOverlay(this.combatLayer, sim);
+    this.hazards ??= new HazardLayer(this.combatLayer);
     const a = sim.state.player.actor;
     const p = worldToScreen(a.pos.x, a.pos.y, a.pos.z);
     this.cam = { x: p.x, y: p.y - 20 };
@@ -113,6 +116,7 @@ export class IsoRenderer {
     }
     this.actors.update(sim, ambient, lvl);
     this.combat?.update(sim, dt);
+    this.hazards?.update(sim, dt);
     this.debug.update(sim);
   }
 

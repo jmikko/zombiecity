@@ -1,7 +1,12 @@
 import { ITEMS, itemDef } from '../../data/items_registry';
 
 /** Weight-based inventories and lootable world containers. */
-export interface ItemStack { itemId: string; count: number; }
+/**
+ * A pile of identical items. Non-stackable items are always count 1 and may
+ * carry their own `condition` (durability); perishables carry `bornAt`
+ * (game second they were produced; merged stacks keep the oldest).
+ */
+export interface ItemStack { itemId: string; count: number; condition?: number; bornAt?: number; }
 
 export interface Inventory {
   items: ItemStack[];
@@ -58,39 +63,53 @@ export function countOf(items: readonly ItemStack[], itemId: string): number {
   return n;
 }
 
-export function addItem(items: ItemStack[], itemId: string, count = 1): void {
-  if (count <= 0) return;
-  const def = itemDef(itemId);
+/** Add a stack (with its condition / age) to a list, merging stackables. */
+export function addStack(items: ItemStack[], stack: ItemStack): void {
+  if (stack.count <= 0) return;
+  const def = itemDef(stack.itemId);
   if (def.stackable) {
-    const s = items.find((it) => it.itemId === itemId);
+    const s = items.find((it) => it.itemId === stack.itemId);
     if (s) {
-      s.count += count;
+      s.count += stack.count;
+      if (stack.bornAt !== undefined || s.bornAt !== undefined) s.bornAt = Math.min(s.bornAt ?? 0, stack.bornAt ?? 0);
       return;
     }
-    items.push({ itemId, count });
+    items.push({ ...stack });
     return;
   }
-  for (let i = 0; i < count; i++) items.push({ itemId, count: 1 });
+  for (let i = 0; i < stack.count; i++) items.push({ ...stack, count: 1 });
 }
 
-/** Remove `count` units; returns false (and changes nothing) if not enough. */
-export function removeItem(items: ItemStack[], itemId: string, count = 1): boolean {
-  if (countOf(items, itemId) < count) return false;
+export function addItem(items: ItemStack[], itemId: string, count = 1, bornAt?: number): void {
+  addStack(items, bornAt === undefined ? { itemId, count } : { itemId, count, bornAt });
+}
+
+/** Remove `count` units and return them (with their metadata), or null if not enough. */
+export function takeItem(items: ItemStack[], itemId: string, count = 1): ItemStack[] | null {
+  if (countOf(items, itemId) < count) return null;
+  const out: ItemStack[] = [];
   let left = count;
   for (let i = items.length - 1; i >= 0 && left > 0; i--) {
     const s = items[i] as ItemStack;
     if (s.itemId !== itemId) continue;
     const take = Math.min(s.count, left);
+    out.push({ ...s, count: take });
     s.count -= take;
     left -= take;
     if (s.count <= 0) items.splice(i, 1);
   }
-  return true;
+  return out;
+}
+
+/** Remove `count` units; returns false (and changes nothing) if not enough. */
+export function removeItem(items: ItemStack[], itemId: string, count = 1): boolean {
+  return takeItem(items, itemId, count) !== null;
 }
 
 export function transferItem(from: ItemStack[], to: ItemStack[], itemId: string, count = 1): boolean {
-  if (!removeItem(from, itemId, count)) return false;
-  addItem(to, itemId, count);
+  const taken = takeItem(from, itemId, count);
+  if (!taken) return false;
+  for (const st of taken) addStack(to, st);
   return true;
 }
 

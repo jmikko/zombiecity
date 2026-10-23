@@ -13,6 +13,7 @@ import { nearbyOpenings, smashWindow } from '../world/construction';
 import { angleTo, dist, degToRad } from '../../core/vec';
 import { BodyRegionId } from '../../core/types';
 import { damageZombie, knockDown, weaponWoundsHuman } from './damage';
+import { wearWeapon } from '../entities/item_condition';
 
 /** Deliberate melee: aimed arcs, stamina costs, shoves, knockdowns and stomps. */
 
@@ -120,7 +121,7 @@ export function resolveMelee(ctx: SimContext, h: Human, includeHumans: boolean):
       const z = t.zombie;
       let kd = w.knockdown + 0.03 * skillLevel(s, 'Strength');
       if (ZOMBIES[z.type].shovesToKnockdown > 1) kd *= 0.3;
-      const killed = damageZombie(ctx, z, dmg, h.actor.id, kd);
+      const killed = damageZombie(ctx, z, dmg, h.actor.id, kd, w.kind);
       ctx.bus.emit('MELEE_HIT', { attackerId: h.actor.id, targetId: z.actor.id, weaponKind: w.kind, damage: dmg, killed });
     } else if (t.human) {
       weaponWoundsHuman(ctx, h, t.human, w.kind, dmg);
@@ -129,6 +130,7 @@ export function resolveMelee(ctx: SimContext, h: Human, includeHumans: boolean):
   }
   if (hits > 0) {
     emitSound(ctx, h.actor.pos, 'MELEE_HIT', h.actor.id, w.soundRadius);
+    wearWeapon(ctx, h);
     return;
   }
   // Nothing alive in reach: a swing at a closed window smashes the glass.
@@ -166,7 +168,7 @@ export function shoveOrStomp(ctx: SimContext, h: Human): 'STOMP' | 'SHOVE' | 'NO
   const stompTarget = prone[0];
   if (stompTarget) {
     const dmg = STOMP_BASE_DAMAGE * STOMP_HEAD_MULT * (h.vitals.endurance < LOW_ENDURANCE ? LOW_ENDURANCE_DAMAGE_MULT : 1);
-    const killed = damageZombie(ctx, stompTarget.z, dmg, a.id, 0);
+    const killed = damageZombie(ctx, stompTarget.z, dmg, a.id, 0, 'BLUNT');
     ctx.bus.emit('STOMP', { attackerId: a.id, targetId: stompTarget.z.actor.id, killed });
     emitSound(ctx, a.pos, 'MELEE_HIT', a.id, 6);
     return 'STOMP';

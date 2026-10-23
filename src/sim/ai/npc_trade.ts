@@ -56,7 +56,7 @@ export interface TradeQuote { ok: boolean; giveValue: number; takeValue: number;
 export function quoteTrade(npc: NpcState, give: ItemStack[], take: ItemStack[]): TradeQuote {
   const giveValue = stacksValue(give);
   const takeValue = stacksValue(take);
-  const required = takeValue * TRADE_MARKUP[npc.archetype];
+  const required = npc.companion ? 0 : takeValue * TRADE_MARKUP[npc.archetype];
   return { ok: take.length + give.length > 0 && giveValue >= required, giveValue, takeValue, required };
 }
 

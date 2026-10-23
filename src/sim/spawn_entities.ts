@@ -10,6 +10,7 @@ import { occupationById } from '../data/skills_registry';
 import { ZOMBIES, type ZombieType } from '../data/zombies_registry';
 import { ITEMS } from '../data/items_registry';
 import { createZombieAI } from './ai/zombie_fsm';
+import { dress } from './entities/wearables';
 
 /** Factories for every entity kind. */
 
@@ -25,7 +26,7 @@ export function spawnZombie(state: GameState, type: ZombieType, pos: Vec3, dorma
   ai.senseTimer = state.rng.range(0, 0.2);
   const z: ZombieState = {
     actor, type, hp: def.hp, maxHp: def.hp, ai,
-    attackCooldown: 0, attackWindup: 0, shoveHits: 0, shoveDecay: 0, corpseAge: 0,
+    attackCooldown: 0, attackWindup: 0, shoveHits: 0, shoveDecay: 0, corpseAge: 0, burnTimer: 0,
   };
   state.zombies.push(z);
   return z;
@@ -53,6 +54,7 @@ export function createHuman(state: GameState, pos: Vec3, name: string, kind: 'PL
     action: null,
     combat: createCombatState(),
     stepAccum: 0,
+    worn: {},
   };
   // Firearms start loaded from carried ammunition.
   const ammo = equipped ? ITEMS.get(equipped)?.weapon : undefined;
@@ -71,6 +73,7 @@ export function createPlayer(state: GameState, pos: Vec3, occupationId: string, 
   const base = createHuman(state, pos, 'You', 'PLAYER', kit);
   const skills = createSkills(occ.id, traits);
   base.inventory.baseCarryWeight += traitBonus(skills, 'carryBonus');
+  dress(base, ['Hoodie', 'Jeans', 'Sneakers']);
   return { ...base, skills, sleeping: false, flashlightOn: false, flashlightCharge: 70, carrying: null };
 }
 
@@ -92,6 +95,12 @@ const NPC_KITS: Record<NpcArchetype, ItemStack[]> = {
   ],
 };
 
+const NPC_CLOTHES: Record<NpcArchetype, string[]> = {
+  FRIENDLY_TRADER: ['Jeans', 'WorkBoots', 'Scarf', 'HikingBag'],
+  CAUTIOUS_NEUTRAL: ['Hoodie', 'CargoPants', 'Sneakers'],
+  HOSTILE_RAIDER: ['LeatherJacket', 'Jeans', 'WorkBoots', 'LeatherGloves'],
+};
+
 export function createNpc(state: GameState, pos: Vec3, archetype: NpcArchetype): NpcState {
   const name = `${NPC_NAMES[state.npcs.length % NPC_NAMES.length]} (${archetype === 'FRIENDLY_TRADER' ? 'Trader' : archetype === 'HOSTILE_RAIDER' ? 'Raider' : 'Survivor'})`;
   const kit = NPC_KITS[archetype];
@@ -100,12 +109,17 @@ export function createNpc(state: GameState, pos: Vec3, archetype: NpcArchetype):
   const base = createHuman(state, pos, name, 'NPC', fightKit);
   if (fightKit !== kit) for (const s of kit) if (!fightKit.includes(s)) addItem(base.inventory.items, s.itemId, s.count);
   base.inventory.baseCarryWeight = 40;
+  dress(base, NPC_CLOTHES[archetype]);
   const npc: NpcState = {
     ...base,
     archetype,
     brain: { mode: 'GUARD', timer: 0, targetId: -1, path: [], pathIdx: 0, repathTimer: 0, goal: null, fleeDir: { x: 1, y: 0 } },
     home: { ...pos },
     hostile: archetype === 'HOSTILE_RAIDER',
+    companion: false,
+    order: 'FOLLOW',
+    groupId: 0,
+    alert: null,
   };
   state.npcs.push(npc);
   return npc;

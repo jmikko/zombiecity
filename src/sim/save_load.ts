@@ -20,7 +20,7 @@ export function serializeGameState(state: GameState): string {
   return JSON.stringify(saved);
 }
 
-/** Upgrade older saves in place (v1 predates sleep, flashlight, furniture moving). */
+/** Upgrade older saves in place (v1: no sleep/flashlight/furniture; v2: no gear/hazards/companions). */
 function migrate(saved: SavedState): void {
   if (saved.version === 1) {
     const p = saved.player as Partial<SavedState['player']>;
@@ -31,6 +31,22 @@ function migrate(saved: SavedState): void {
     for (const z of saved.zombies) z.ai.bashTile ??= null;
     saved.furnitureHp ??= {};
     saved.version = 2;
+  }
+  if (saved.version === 2) {
+    for (const h of [saved.player, ...saved.npcs]) {
+      h.worn ??= {};
+      h.vitals.sickness ??= 0;
+    }
+    for (const n of saved.npcs) {
+      n.companion ??= false;
+      n.order ??= 'FOLLOW';
+      n.groupId ??= 0;
+      n.alert ??= null;
+    }
+    for (const z of saved.zombies) z.burnTimer ??= 0;
+    saved.noiseMakers ??= [];
+    saved.fires ??= [];
+    saved.version = 3;
   }
 }
 

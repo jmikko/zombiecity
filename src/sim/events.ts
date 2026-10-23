@@ -17,6 +17,13 @@ export const SOUND_RADII = {
   SHRIEK: 65,
   DOOR: 3,
   FURNITURE: 6,
+  PRY: 12,
+  LOCKPICK: 3,
+  ALARM: 30,
+  FIRECRACKER: 35,
+  FIRE: 15,
+  BELL: 120,
+  BLOAT: 12,
   META_EVENT: 160,
 } as const;
 export type SoundType = keyof typeof SOUND_RADII;
