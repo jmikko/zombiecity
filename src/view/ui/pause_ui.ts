@@ -48,7 +48,7 @@ export class PauseUi {
         <button data-action="view" data-view="save">Save game</button>
         <button data-action="view" data-view="load">Load game</button>
         <button data-action="view" data-view="settings">Settings</button>
-        <button data-action="quit">Quit to main menu</button></div>`;
+        <button data-action="quit">Quit to main menu <span class="dim small">(autosaves)</span></button></div>`;
     } else if (this.view === 'save' || this.view === 'load') {
       const saves = await listSaves();
       const slots: SlotId[] = this.view === 'save' ? SAVE_SLOTS : saves.map((s) => s.slot);
