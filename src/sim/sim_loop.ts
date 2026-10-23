@@ -20,6 +20,7 @@ import { attachHearing, updateZombies } from './ai/zombie_fsm';
 import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
 import { updateHazards } from './entities/throwables';
+import { attachStreaming, updateStreaming } from './world/streaming';
 
 export interface DebugSound { origin: Vec3; radius: number; type: SoundType; age: number; }
 export interface LogMessage { text: string; tone: MessageTone; tick: number; }
@@ -45,6 +46,7 @@ export class Simulation implements SimContext {
     attachDirector(this);
     attachSkillHooks(this);
     attachSleepHooks(this);
+    attachStreaming(this);
     this.bus.on('SOUND_EMITTED', (s) => {
       this.sounds.push({ origin: s.origin, radius: s.radius, type: s.sourceType, age: 0 });
       if (this.sounds.length > 64) this.sounds.shift();
@@ -81,6 +83,7 @@ export class Simulation implements SimContext {
     trackPassiveSkills(this, dt);
     updateHazards(this, dt);
     updateDirector(this, dt);
+    updateStreaming(this);
     this.pruneCorpses(dt);
     if (s.tick % FOV_INTERVAL_TICKS === 0 || viewLevel(s.player.actor) !== lvlBefore) this.refreshFov();
     for (const snd of this.sounds) snd.age += dt;
@@ -131,13 +134,21 @@ export class Simulation implements SimContext {
   }
 }
 
+/** Tiles around the player that may hold VISIBLE marks (the whole map when it is small). */
+const VISIBLE_SCAN_RADIUS = 64;
+
 /** Dense indices of every tile currently marked VISIBLE in the world. */
 function collectVisible(state: GameState): Set<number> {
   const w = state.world;
   const out = new Set<number>();
+  const p = state.player.actor.pos;
+  const x0 = Math.max(0, Math.floor(p.x) - VISIBLE_SCAN_RADIUS);
+  const y0 = Math.max(0, Math.floor(p.y) - VISIBLE_SCAN_RADIUS);
+  const x1 = Math.min(w.width, Math.floor(p.x) + VISIBLE_SCAN_RADIUS);
+  const y1 = Math.min(w.height, Math.floor(p.y) + VISIBLE_SCAN_RADIUS);
   for (let z = 0; z < w.levels; z++) {
-    for (let y = 0; y < w.height; y++) {
-      for (let x = 0; x < w.width; x++) if (w.seen(x, y, z) === SeenState.VISIBLE) out.add(w.index(x, y, z));
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) if (w.seen(x, y, z) === SeenState.VISIBLE) out.add(w.index(x, y, z));
     }
   }
   return out;

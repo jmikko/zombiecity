@@ -8,6 +8,7 @@ import { createClock } from '../src/core/clock';
 import { countOf } from '../src/sim/entities/inventory';
 import { generateNeighborhood } from '../src/sim/world/proc_gen';
 import { furnitureByKey } from '../src/data/furniture_registry';
+import { SAVE_VERSION } from '../src/sim/game_state';
 import { TileFlags } from '../src/core/types';
 import { createGameState } from '../src/sim/spawn';
 import { serializeGameState, deserializeGameState } from '../src/sim/save_load';
@@ -170,7 +171,7 @@ describe('new buildings', () => {
     for (const h of [json.player, ...json.npcs]) { delete h.worn; delete h.vitals.sickness; }
     for (const z of json.zombies) delete z.burnTimer;
     const back = deserializeGameState(JSON.stringify(json));
-    expect(back.version).toBe(3);
+    expect(back.version).toBe(SAVE_VERSION);
     expect(back.player.worn).toEqual({});
     expect(back.fires).toEqual([]);
   });

@@ -23,17 +23,39 @@ export const ZOMBIE_PATH: PathOptions = { canBash: true, canOpenDoors: false, ma
 export const HUMAN_PATH: PathOptions = { canBash: false, canOpenDoors: true, maxNodes: 5000, allowPartial: true };
 
 interface Buffers { g: Float32Array; from: Int32Array; stamp: Uint32Array; closed: Uint32Array; gen: number; }
-const cache = new WeakMap<WorldGrid, Buffers>();
 
-function buffers(world: WorldGrid): Buffers {
-  let b = cache.get(world);
-  const n = world.width * world.height * world.levels;
-  if (!b || b.g.length !== n) {
-    b = { g: new Float32Array(n), from: new Int32Array(n), stamp: new Uint32Array(n), closed: new Uint32Array(n), gen: 0 };
-    cache.set(world, b);
+/** Searches run inside a window of at most MAX_SPAN x MAX_SPAN tiles (all floors) around start/goal. */
+export const MAX_SPAN = 192;
+const PAD = 24;
+let shared: Buffers | null = null;
+
+function buffers(n: number): Buffers {
+  if (!shared || shared.g.length < n) {
+    shared = { g: new Float32Array(n), from: new Int32Array(n), stamp: new Uint32Array(n), closed: new Uint32Array(n), gen: 0 };
   }
-  b.gen++;
-  return b;
+  shared.gen++;
+  return shared;
+}
+
+interface Window { x0: number; y0: number; w: number; h: number; }
+
+/** Small worlds search everything; big ones a window around start biased toward the goal. */
+function searchWindow(world: WorldGrid, sx: number, sy: number, gx: number, gy: number): Window {
+  const axis = (s: number, g: number, size: number): [number, number] => {
+    if (size <= MAX_SPAN) return [0, size];
+    let a = Math.min(s, g) - PAD;
+    let b = Math.max(s, g) + PAD + 1;
+    if (b - a > MAX_SPAN) {
+      a = g >= s ? s - PAD : s + PAD + 1 - MAX_SPAN;
+      b = a + MAX_SPAN;
+    }
+    if (a < 0) { b -= a; a = 0; }
+    if (b > size) { a -= b - size; b = size; }
+    return [Math.max(0, a), Math.min(size, b)];
+  };
+  const [x0, x1] = axis(sx, gx, world.width);
+  const [y0, y1] = axis(sy, gy, world.height);
+  return { x0, y0, w: x1 - x0, h: y1 - y0 };
 }
 
 /** Can a pathing agent stand on this tile? (stairwell openings are not nodes) */
@@ -79,11 +101,14 @@ export function findPath(
   world: WorldGrid, sx: number, sy: number, sz: number, gx: number, gy: number, gz: number, o: PathOptions,
 ): number[] | null {
   if (!isNode(world, sx, sy, sz) || !isNode(world, gx, gy, gz)) return null;
-  const W = world.width;
-  const plane = W * world.height;
-  const b = buffers(world);
-  const start = world.index(sx, sy, sz);
-  const goal = world.index(gx, gy, gz);
+  const win = searchWindow(world, sx, sy, gx, gy);
+  const W = win.w;
+  const plane = W * win.h;
+  const b = buffers(plane * world.levels);
+  const inWin = (x: number, y: number): boolean => x >= win.x0 && y >= win.y0 && x < win.x0 + W && y < win.y0 + win.h;
+  const li = (x: number, y: number, z: number): number => (x - win.x0) + (y - win.y0) * W + z * plane;
+  const start = li(sx, sy, sz);
+  const goal = inWin(gx, gy) ? li(gx, gy, gz) : -2;
   const heap = new BinaryHeap();
   b.g[start] = 0;
   b.from[start] = -1;
@@ -93,7 +118,8 @@ export function findPath(
   let bestIdx = start;
   let bestH = Infinity;
   const relax = (cur: number, nx: number, ny: number, nz: number, cost: number): void => {
-    const ni = nx + ny * W + nz * plane;
+    if (!inWin(nx, ny)) return;
+    const ni = li(nx, ny, nz);
     if (b.closed[ni] === b.gen) return;
     const ng = (b.g[cur] as number) + cost;
     if (b.stamp[ni] === b.gen && ng >= (b.g[ni] as number)) return;
@@ -107,11 +133,11 @@ export function findPath(
     if (b.closed[cur] === b.gen) continue;
     b.closed[cur] = b.gen;
     expanded++;
-    if (cur === goal) return rebuild(b, cur, start, W, plane);
+    if (cur === goal) return rebuild(b, cur, start, win, plane);
     const z = Math.floor(cur / plane);
     const rem = cur - z * plane;
-    const x = rem % W;
-    const y = (rem - x) / W;
+    const x = (rem % W) + win.x0;
+    const y = Math.floor(rem / W) + win.y0;
     const h = heuristic(x, y, z, gx, gy, gz);
     if (h < bestH) { bestH = h; bestIdx = cur; }
     for (const [dx, dy] of DIRS) {
@@ -136,18 +162,19 @@ export function findPath(
         if (c !== Infinity) relax(cur, nx, ny, z, c);
       }
     }
-    for (const run of world.stairs as StairRun[]) {
+    for (const ri of world.stairsNear(x, y)) {
+      const run = world.stairs[ri] as StairRun;
       const top = runTop(run);
       const land = runLanding(run);
       if (run.z === z && top.x === x && top.y === y && isNode(world, land.x, land.y, land.z)) relax(cur, land.x, land.y, land.z, 1);
       if (land.z === z && land.x === x && land.y === y) relax(cur, top.x, top.y, run.z, 1);
     }
   }
-  if (o.allowPartial && bestIdx !== start) return rebuild(b, bestIdx, start, W, plane);
+  if (o.allowPartial && bestIdx !== start) return rebuild(b, bestIdx, start, win, plane);
   return null;
 }
 
-function rebuild(b: Buffers, end: number, start: number, W: number, plane: number): number[] {
+function rebuild(b: Buffers, end: number, start: number, win: Window, plane: number): number[] {
   const nodes: number[] = [];
   for (let c = end; c !== start && c !== -1; c = b.from[c] as number) nodes.push(c);
   nodes.reverse();
@@ -155,8 +182,7 @@ function rebuild(b: Buffers, end: number, start: number, W: number, plane: numbe
   for (const n of nodes) {
     const z = Math.floor(n / plane);
     const rem = n - z * plane;
-    const x = rem % W;
-    out.push(x, (rem - x) / W, z);
+    out.push((rem % win.w) + win.x0, Math.floor(rem / win.w) + win.y0, z);
   }
   return out;
 }

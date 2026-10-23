@@ -5,7 +5,7 @@ import type { WorldGrid } from '../sim/world/chunk_manager';
 import { edgeStructure, barricadeHp, EDGE_MASKS } from '../sim/world/tile_flags';
 import { plankCount } from '../sim/world/construction';
 import { stairProgress, findRunAt, type StairRun } from '../sim/world/stairs';
-import { WallMat } from '../data/materials';
+import { WallMat, isLowWall as isLowMaterial } from '../data/materials';
 import { BEAM_CONE_DEG, BEAM_RANGE } from '../sim/entities/rest_and_light';
 import type { TextureBank, WallState } from './textures';
 import { visibilityOf, tintFor, variantFor, bestSeen, type TileVisibility } from './lighting_mask';
@@ -170,7 +170,7 @@ export class TileLayer {
     const interior = world.has(x, y, z, TileFlags.INTERIOR_TILE) || world.has(nx, ny, z, TileFlags.INTERIOR_TILE);
     const lit = vis === 'VISIBLE' && (inBeam(v, x, y, z) || inBeam(v, nx, ny, z));
     const tint = lit ? BEAM_TINT : tintFor(vis, v.ambient, interior);
-    if (mat !== WallMat.RAILING && isLowWall(world, v.cut, x, y, z, edge)) {
+    if (!isLowMaterial(mat) && isLowWall(world, v.cut, x, y, z, edge)) {
       const low = s === 'WINDOW' ? 'window' : s === 'DOOR' ? 'door' : 'solid';
       this.sprite(`low:${edge}:${mat}:${low}:${variantFor(vis)}`, x, y, z, tint, 1, depthWall(x, y, z, edge));
       return;

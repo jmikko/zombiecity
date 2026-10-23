@@ -37,6 +37,11 @@ export function runLanding(run: StairRun): { x: number; y: number; z: number } {
   return { x: run.x + d.x * run.length, y: run.y + d.y * run.length, z: run.z + 1 };
 }
 
+/** Every tile a run touches (entry, run tiles, landing) — used for the world's stair index. */
+export function stairFootprint(run: StairRun): { x: number; y: number }[] {
+  return [runEntry(run), ...runTiles(run), runLanding(run)];
+}
+
 export function runEntry(run: StairRun): { x: number; y: number; z: number } {
   const d = DIR_VEC[run.dir];
   return { x: run.x - d.x, y: run.y - d.y, z: run.z };
@@ -56,7 +61,7 @@ export function tileInRun(run: StairRun, tx: number, ty: number): boolean {
 
 /** Index of the run whose tiles contain (tx, ty) as stairs at `z` or as stairwell at `z`. */
 export function findRunAt(world: WorldGrid, tx: number, ty: number, z: number): number {
-  for (let i = 0; i < world.stairs.length; i++) {
+  for (const i of world.stairsNear(tx, ty)) {
     const r = world.stairs[i] as StairRun;
     if ((r.z === z || r.z + 1 === z) && tileInRun(r, tx, ty)) return i;
   }
@@ -127,5 +132,5 @@ export function carveStairRun(world: WorldGrid, run: StairRun): void {
   if (bottomOpen) setEdgeStructure(world, bottomOpen, 'NONE');
   const topOpen = edgeBetween(top.x, top.y, landing.x, landing.y, z + 1);
   if (topOpen) setEdgeStructure(world, topOpen, 'NONE');
-  world.stairs.push({ ...run });
+  world.addStair(run, stairFootprint(run));
 }

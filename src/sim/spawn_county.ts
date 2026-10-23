@@ -1,0 +1,66 @@
+import type { GameState } from './game_state';
+import { emptyStateShell } from './game_state';
+import type { NewGameOptions } from './spawn';
+import { WorldGrid } from './world/chunk_manager';
+import { countyPlan, SECTOR_CHUNKS } from './world/county/county_plan';
+import { generateSector } from './world/county/sector_gen';
+import { adoptSector, createStreamState, updateStreaming } from './world/streaming';
+import { DEFAULT_SETTINGS, difficultyOf } from './settings';
+import { createPlayer } from './spawn_entities';
+import { createHorde, COUNTY_HORDES } from './ai/meta_director';
+import { EventBus } from '../core/event_bus';
+import type { SimEvents } from './events';
+import { TileFlags, type Vec3 } from '../core/types';
+import { tileWalkable } from './world/tile_flags';
+
+/**
+ * New county game: plan the county from the seed, generate the home sector
+ * (sandbox: a suburb of the county seat; campaign: the small town), put the
+ * player in their house, then stream in the surroundings and roaming hordes.
+ */
+
+/** Sector that holds the player's home for a mode. */
+export function homeSectorFor(state: Pick<GameState, 'seed'>, mode: string): [number, number] {
+  const plan = countyPlan(state.seed);
+  // Sandbox: south-west suburb of the county seat. Campaign: the small town, far from the base.
+  const town = mode === 'CAMPAIGN' ? plan.towns[1] : plan.towns[0];
+  return town ? [town.sx0, town.sy0 + town.h - 1] : [0, 0];
+}
+
+export function createCountyState(opts: NewGameOptions): GameState {
+  const plan = countyPlan(opts.seed);
+  const world = new WorldGrid(plan.size * SECTOR_CHUNKS, plan.size * SECTOR_CHUNKS, false);
+  const shell = emptyStateShell(opts.seed, 'county', world);
+  const state = { ...shell, player: null as unknown as GameState['player'] } as GameState;
+  state.settings = { ...DEFAULT_SETTINGS, mode: opts.mode ?? 'SANDBOX', difficulty: opts.difficulty ?? 'SURVIVOR', livingWorld: opts.livingWorld ?? true };
+  const d = difficultyOf(state.settings);
+  const [hx, hy] = homeSectorFor(state, state.settings.mode);
+  state.stream = createStreamState(hx + hy * plan.size);
+  const res = generateSector(world, plan, hx, hy, { density: d.zombieDensity, lootMult: d.lootMult, wantHome: true });
+  state.stream.generated.push(hx + hy * plan.size);
+  const spawn = homeSpawn(state, res.home?.rooms.filter((r) => r.z === 0).map((r) => r.rect) ?? [], hx, hy);
+  state.player = createPlayer(state, spawn, opts.occupation ?? 'unemployed', opts.traits ?? []);
+  state.player.actor.facing = { x: -0.7071, y: -0.7071 };
+  // No zombies right on the doorstep.
+  res.zombieSpawns = res.zombieSpawns.filter((z) => Math.hypot(z.x - spawn.x, z.y - spawn.y) > 14);
+  adoptSector(state, res);
+  const ctx = { state, bus: new EventBus<SimEvents>() };
+  updateStreaming(ctx, true);
+  if (opts.spawnZombies === false) { state.zombies = []; for (const f of Object.values(state.stream.frozen)) f.zombies = []; }
+  if (opts.spawnNpcs === false) { state.npcs = []; for (const f of Object.values(state.stream.frozen)) f.npcs = []; }
+  const hordes = opts.hordes ?? Math.round(COUNTY_HORDES * d.hordeMult);
+  for (let i = 0; i < hordes; i++) state.director.hordes.push(createHorde(ctx, state.rng.int(6, 14)));
+  return state;
+}
+
+function homeSpawn(state: GameState, rooms: { x0: number; y0: number; x1: number; y1: number }[], hx: number, hy: number): Vec3 {
+  const w = state.world;
+  for (const r of rooms) {
+    for (let y = r.y0; y < r.y1; y++) {
+      for (let x = r.x0; x < r.x1; x++) {
+        if (tileWalkable(w, x, y, 0) && !w.has(x, y, 0, TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN)) return { x: x + 0.5, y: y + 0.5, z: 0 };
+      }
+    }
+  }
+  return { x: hx * 96 + 46.5, y: hy * 96 + 46.5, z: 0 };
+}

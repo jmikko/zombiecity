@@ -10,6 +10,9 @@ import type { Container, Inventory, ItemStack } from './entities/inventory';
 import type { WearSlot } from '../data/item_types';
 import type { SkillsState } from './entities/skills_tracker';
 import type { ZombieType } from '../data/zombies_registry';
+import type { GameSettings } from './settings';
+import { DEFAULT_SETTINGS } from './settings';
+import type { StreamState } from './world/stream_types';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -133,6 +136,7 @@ export interface Horde {
   y: number;
   count: number;
   target: Vec3 | null;
+  wander?: boolean;          // county: roaming toward a random point, not a noise
 }
 
 /** A thrown distraction on the ground (alarm clock / firecrackers). */
@@ -154,7 +158,7 @@ export interface DirectorState {
   nextRespawnAt: number;
 }
 
-export type MapKind = 'test' | 'neighborhood';
+export type MapKind = 'test' | 'neighborhood' | 'county';
 
 export interface GameState {
   version: number;
@@ -176,9 +180,12 @@ export interface GameState {
   noiseMakers: NoiseMaker[];
   fires: Fire[];
   gameOver: string | null;
+  settings: GameSettings;
+  /** Streaming bookkeeping for the county map (null on small fixed maps). */
+  stream: StreamState | null;
 }
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -211,6 +218,8 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     noiseMakers: [],
     fires: [],
     gameOver: null,
+    settings: { ...DEFAULT_SETTINGS },
+    stream: null,
   };
 }
 

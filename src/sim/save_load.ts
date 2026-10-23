@@ -1,6 +1,8 @@
 import { Rng } from '../core/rng';
 import { WorldGrid, type WorldData } from './world/chunk_manager';
+import { stairFootprint } from './world/stairs';
 import { SAVE_VERSION, type GameState } from './game_state';
+import { DEFAULT_SETTINGS } from './settings';
 
 /**
  * Lossless (de)serialization of the complete headless GameState: the
@@ -20,7 +22,7 @@ export function serializeGameState(state: GameState): string {
   return JSON.stringify(saved);
 }
 
-/** Upgrade older saves in place (v1: no sleep/flashlight/furniture; v2: no gear/hazards/companions). */
+/** Upgrade older saves in place (v1: no sleep/flashlight/furniture; v2: no gear/hazards/companions; v3: no settings/streaming). */
 function migrate(saved: SavedState): void {
   if (saved.version === 1) {
     const p = saved.player as Partial<SavedState['player']>;
@@ -48,6 +50,11 @@ function migrate(saved: SavedState): void {
     saved.fires ??= [];
     saved.version = 3;
   }
+  if (saved.version === 3) {
+    saved.settings ??= { ...DEFAULT_SETTINGS, livingWorld: false };
+    saved.stream ??= null;
+    saved.version = 4;
+  }
 }
 
 export function deserializeGameState(json: string): GameState {
@@ -57,7 +64,9 @@ export function deserializeGameState(json: string): GameState {
   const { world, rngState, ...rest } = saved;
   const rng = new Rng(0);
   rng.state = rngState >>> 0;
-  return { ...rest, world: WorldGrid.fromData(world), rng };
+  const grid = WorldGrid.fromData(world);
+  grid.reindexStairs(stairFootprint);
+  return { ...rest, world: grid, rng };
 }
 
 /** Stable hash of a serialized state, for determinism checks. */

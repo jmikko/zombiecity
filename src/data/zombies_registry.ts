@@ -2,7 +2,7 @@ import { BodyRegionId } from '../core/types';
 
 import type { WeaponKind } from './item_types';
 
-export type ZombieType = 'SHAMBLER' | 'SPRINTER' | 'BRUTE' | 'SCREAMER' | 'CRAWLER' | 'RIOT' | 'BLOATER' | 'STALKER';
+export type ZombieType = 'SHAMBLER' | 'SPRINTER' | 'BRUTE' | 'SCREAMER' | 'CRAWLER' | 'RIOT' | 'BLOATER' | 'STALKER' | 'SOLDIER';
 
 export interface ZombieDef {
   type: ZombieType;
@@ -81,6 +81,13 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     sightRange: 12, sightConeDeg: 120, attackRange: 0.6, attackInterval: 1.2, damageMult: 1.1,
     barricadeMult: 1, shovesToKnockdown: 1, permanentlyProne: false, targetRegions: null,
     screamRadius: 0, screamPause: 0, radius: 0.28, color: 0xb9b6a8, spawnWeight: 4, lightSeeker: true,
+  },
+  SOLDIER: {
+    type: 'SOLDIER', name: 'Soldier', speed: 1.7, wanderSpeed: 0.55, hp: 4.5, hearing: 1.0,
+    sightRange: 11, sightConeDeg: 120, attackRange: 0.6, attackInterval: 1.4, damageMult: 1.2,
+    barricadeMult: 1.3, shovesToKnockdown: 2, permanentlyProne: false, targetRegions: null,
+    screamRadius: 0, screamPause: 0, radius: 0.32, color: 0x5a6440, spawnWeight: 0,
+    armor: { BLUNT: 0.6, BLADE: 0.6, FIREARM: 0.5, UNARMED: 0.3 },
   },
 };
 

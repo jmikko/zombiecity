@@ -19,7 +19,7 @@ export const FLASHLIGHT_LIGHT = 0.85;
 export const BEAM_CONE_DEG = 60;
 export const BEAM_RANGE = 14;
 
-const BED_KEYS = new Set(['BED', 'HOSPITAL_BED']);
+const BED_KEYS = new Set(['BED', 'HOSPITAL_BED', 'BUNK_BED']);
 
 export function isBed(furnitureId: number): boolean {
   const d = furnitureDef(furnitureId);

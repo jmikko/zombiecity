@@ -102,7 +102,7 @@ function tryEnterStairs(world: WorldGrid, a: Actor): void {
   const f = world.flags(tx, ty, a.level);
   if (!(f & (TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN))) return;
   const wantZ = f & TileFlags.STAIRS_UP ? a.level : a.level - 1;
-  for (let i = 0; i < world.stairs.length; i++) {
+  for (const i of world.stairsNear(tx, ty)) {
     const run = world.stairs[i] as StairRun;
     if (run.z !== wantZ) continue;
     const t = stairProgress(run, a.pos.x, a.pos.y);

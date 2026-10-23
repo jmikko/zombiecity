@@ -14,7 +14,7 @@ export class MenuUi {
     });
   }
 
-  showNewGame(defaults: { seed: number; map: 'test' | 'neighborhood'; hasSave: boolean }): void {
+  showNewGame(defaults: { seed: number; map: 'test' | 'neighborhood' | 'county'; hasSave: boolean }): void {
     const occ = OCCUPATIONS.map((o) => `<option value="${o.id}">${esc(o.name)} — ${esc(o.description)}</option>`).join('');
     const traits = TRAITS.map((t) => `<label class="trait"><input type="checkbox" value="${t.id}"> ${esc(t.name)} <span class="dim">${esc(t.description)}</span></label>`).join('');
     this.root.innerHTML = `<div class="menu-card">

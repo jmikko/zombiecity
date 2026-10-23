@@ -1,0 +1,41 @@
+import { Rng, hashSeed } from '../../../core/rng';
+import type { WorldGrid } from '../chunk_manager';
+import type { BuildingPlan } from '../building_gen';
+import type { ContainerSpawn, NpcSpawn, ZombieSpawn } from '../map_types';
+import { SECTOR_SIZE, sectorAt, type CountyPlan } from './county_plan';
+import type { SectorCtx } from './sector_common';
+import { genTownSector } from './sector_town';
+import { genRuralSector } from './sector_rural';
+import { genSpecialSector } from './sector_special';
+
+/** Generate one 96 x 96 sector of the county into the world (deterministic per seed and position). */
+
+export interface SectorOptions { density: number; lootMult: number; wantHome: boolean; }
+
+export interface SectorResult {
+  containers: ContainerSpawn[];
+  zombieSpawns: ZombieSpawn[];
+  npcSpawns: NpcSpawn[];
+  buildings: BuildingPlan[];
+  home: BuildingPlan | null;
+}
+
+/** Building ids are unique county-wide: each sector owns a block of this many. */
+export const BUILDING_IDS_PER_SECTOR = 80;
+
+export function generateSector(world: WorldGrid, plan: CountyPlan, sx: number, sy: number, opts: SectorOptions): SectorResult {
+  const sp = sectorAt(plan, sx, sy);
+  if (!sp) throw new Error(`No sector ${sx},${sy}`);
+  const ctx: SectorCtx = {
+    world, plan, sp, rng: new Rng(hashSeed(`sector:${plan.seed}:${sx}:${sy}`)),
+    ox: sx * SECTOR_SIZE, oy: sy * SECTOR_SIZE, density: opts.density, lootMult: opts.lootMult,
+    containers: [], zombieSpawns: [], npcSpawns: [], buildings: [],
+    nextBuildingId: (sx + sy * plan.size) * BUILDING_IDS_PER_SECTOR + 1, wantHome: opts.wantHome, home: null,
+  };
+  switch (sp.kind) {
+    case 'DOWNTOWN': case 'TOWN': case 'SUBURB': case 'VILLAGE': genTownSector(ctx); break;
+    case 'FARM': case 'FIELDS': case 'FOREST': case 'LAKE': genRuralSector(ctx); break;
+    default: genSpecialSector(ctx);
+  }
+  return { containers: ctx.containers, zombieSpawns: ctx.zombieSpawns, npcSpawns: ctx.npcSpawns, buildings: ctx.buildings, home: ctx.home };
+}

@@ -1,5 +1,5 @@
 import { Graphics, Rectangle, type Renderer, type Texture } from 'pixi.js';
-import { FLOOR_STYLES, WALL_STYLES, FloorMat, WallMat } from '../data/materials';
+import { FLOOR_STYLES, WALL_STYLES, FloorMat } from '../data/materials';
 import { FURNITURE, type FurnitureDef } from '../data/furniture_registry';
 import { FLOOR_HEIGHT_PX } from '../core/iso_math';
 import { desaturate, shade } from './color';
@@ -47,7 +47,7 @@ export class TextureBank {
       for (const [id, style] of Object.entries(FLOOR_STYLES)) this.floor(`floor:${id}:${v}`, Number(id), style.color, style.accent, p);
       for (const [id, style] of Object.entries(WALL_STYLES)) {
         for (const edge of ['N', 'W'] as const) {
-          if (Number(id) === WallMat.RAILING) {
+          if (style.low) {
             this.railing(`wall:${edge}:${id}:solid:${v}`, edge, style.color, style.trim, p);
             continue;
           }

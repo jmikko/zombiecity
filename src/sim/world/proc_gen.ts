@@ -54,7 +54,7 @@ function frontSide(lot: Rect, size: number): Dir4 {
   return (opts[0] as [Dir4, number])[0];
 }
 
-function placeInLot(rng: Rng, lot: Rect, kind: BuildingKind, front: Dir4): Rect {
+export function placeInLot(rng: Rng, lot: Rect, kind: BuildingKind, front: Dir4): Rect {
   const def = BUILDINGS[kind];
   const maxW = lot.x1 - lot.x0 - 4;
   const maxH = lot.y1 - lot.y0 - 4;
@@ -66,7 +66,7 @@ function placeInLot(rng: Rng, lot: Rect, kind: BuildingKind, front: Dir4): Rect 
   return { x0, y0, x1: x0 + w, y1: y0 + h };
 }
 
-function frontPath(world: WorldGrid, plan: BuildingPlan, lot: Rect): void {
+export function frontPath(world: WorldGrid, plan: BuildingPlan, lot: Rect): void {
   const d = plan.frontDoor;
   const outside = d.edge === 'N' ? (d.y === plan.rect.y0 ? { x: d.x, y: d.y - 1, dx: 0, dy: -1 } : { x: d.x, y: d.y, dx: 0, dy: 1 })
     : (d.x === plan.rect.x0 ? { x: d.x - 1, y: d.y, dx: -1, dy: 0 } : { x: d.x, y: d.y, dx: 1, dy: 0 });
@@ -79,7 +79,7 @@ function frontPath(world: WorldGrid, plan: BuildingPlan, lot: Rect): void {
   }
 }
 
-function furnishBuilding(world: WorldGrid, rng: Rng, plan: BuildingPlan, containers: ContainerSpawn[]): void {
+export function furnishBuilding(world: WorldGrid, rng: Rng, plan: BuildingPlan, containers: ContainerSpawn[]): void {
   for (let z = 0; z < plan.floors; z++) {
     const blocked = doorClearance(plan.doors, z);
     const stairTiles: string[] = [];
@@ -156,7 +156,7 @@ function placePumps(world: WorldGrid, rng: Rng, plans: BuildingPlan[], lots: Rec
 }
 
 /** Lock some front doors: 40% of houses, 60% of other buildings, never the player's home. */
-function lockFrontDoors(world: WorldGrid, rng: Rng, plans: BuildingPlan[], home: BuildingPlan | undefined): void {
+export function lockFrontDoors(world: WorldGrid, rng: Rng, plans: BuildingPlan[], home: BuildingPlan | undefined): void {
   for (const p of plans) {
     if (p === home || !rng.chance(p.kind === 'HOUSE' ? 0.4 : 0.6)) continue;
     const d = p.frontDoor;

@@ -5,6 +5,7 @@ import { message } from '../context';
 import type { GameState, Human } from '../game_state';
 import { ITEMS } from '../../data/items_registry';
 import { furnitureDef } from '../../data/furniture_registry';
+import { FloorMat } from '../../data/materials';
 import { addItem, countOf, takeItem, type ItemStack } from './inventory';
 import { consumeFood } from './survival_vitals';
 import { inflictWound } from './body_health';
@@ -84,13 +85,32 @@ export function finishCook(ctx: SimContext, h: Human, itemId: string): void {
   if (h === ctx.state.player) message(ctx, `You cook the ${def.name.toLowerCase()}.`, 'good');
 }
 
-/** Refill every Empty Bottle from a toilet tank in reach. */
+export type WaterSource = 'TAP' | 'NATURAL' | 'BARREL';
+
+/** Where the human could fill bottles right now: a toilet tank, a rain barrel or open water. */
+export function waterSource(state: GameState, h: Human): WaterSource | null {
+  if (nearFurniture(state, h, 'TOILET')) return 'TAP';
+  if (nearFurniture(state, h, 'RAIN_BARREL')) return 'BARREL';
+  const a = h.actor;
+  if (viewLevel(a) !== 0) return null;
+  for (let y = Math.floor(a.pos.y) - 2; y <= Math.floor(a.pos.y) + 2; y++) {
+    for (let x = Math.floor(a.pos.x) - 2; x <= Math.floor(a.pos.x) + 2; x++) {
+      if (state.world.get('floorId', x, y, 0) !== FloorMat.WATER) continue;
+      if (Math.hypot(x + 0.5 - a.pos.x, y + 0.5 - a.pos.y) <= 1.9) return 'NATURAL';
+    }
+  }
+  return null;
+}
+
+/** Refill every Empty Bottle: clean from a toilet tank, tainted from barrels, rivers and lakes. */
 export function fillBottles(ctx: SimContext, h: Human): boolean {
   const n = countOf(h.inventory.items, 'EmptyBottle');
   if (n === 0) return false;
-  if (!nearFurniture(ctx.state, h, 'TOILET')) { message(ctx, 'Find a toilet tank to refill bottles.', 'warn'); return false; }
+  const src = waterSource(ctx.state, h);
+  if (!src) { message(ctx, 'Find a toilet tank, a rain barrel or open water to fill bottles.', 'warn'); return false; }
   takeItem(h.inventory.items, 'EmptyBottle', n);
-  addItem(h.inventory.items, 'WaterBottle', n);
-  message(ctx, `You fill ${n} bottle${n > 1 ? 's' : ''} from the toilet tank.`, 'good');
+  addItem(h.inventory.items, src === 'TAP' ? 'WaterBottle' : 'TaintedWater', n);
+  const where = src === 'TAP' ? 'the toilet tank' : src === 'BARREL' ? 'the rain barrel' : 'the water';
+  message(ctx, `You fill ${n} bottle${n > 1 ? 's' : ''} from ${where}.${src === 'TAP' ? '' : ' Boil it before drinking.'}`, src === 'TAP' ? 'good' : 'info');
   return true;
 }

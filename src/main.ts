@@ -11,6 +11,7 @@ import { BodyDiagramUi } from './view/ui/body_diagram_ui';
 import { InventoryUi } from './view/ui/inventory_ui';
 import { CharacterUi } from './view/ui/character_ui';
 import { MenuUi } from './view/ui/menu_ui';
+import { WorldMapUi } from './view/ui/world_map_ui';
 import { SoundDirector } from './view/audio/sound_director';
 
 /** App entry point: fixed-step Sim -> View loop, input, UI and quick save/load. */
@@ -33,6 +34,8 @@ class Game {
   inv!: InventoryUi;
   char!: CharacterUi;
   menu!: MenuUi;
+  map!: WorldMapUi;
+  private mapRefresh = 0;
   paused = false;
   private acc = 0;
   private uiTimer = 0;
@@ -48,6 +51,7 @@ class Game {
     this.body = new BodyDiagramUi(ui, send);
     this.inv = new InventoryUi(ui, send);
     this.char = new CharacterUi(ui);
+    this.map = new WorldMapUi(ui);
     this.menu = new MenuUi(ui, (o) => this.start(o), () => this.quickLoad());
     this.input.onHotkey = (code) => this.hotkey(code);
     // Browsers only allow audio after a user gesture.
@@ -59,7 +63,8 @@ class Game {
     this.renderer.app.ticker.add((t) => this.frame(t.deltaMS / 1000));
     const params = new URLSearchParams(location.search);
     const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6);
-    const map = params.get('map') === 'test' ? 'test' : 'neighborhood';
+    const mp = params.get('map');
+    const map = mp === 'test' || mp === 'neighborhood' ? mp : 'county';
     if (params.has('autostart')) this.start({ seed, map, occupation: params.get('occupation') ?? 'unemployed', traits: [] });
     else this.menu.showNewGame({ seed, map, hasSave: this.hasSave() });
   }
@@ -117,14 +122,15 @@ class Game {
       case 'F5': this.quickSave(); return true;
       case 'F9': this.quickLoad(); return true;
       case 'KeyP': this.paused = !this.paused; return true;
-      case 'KeyM': {
+      case 'KeyM': this.map.toggle(); this.mapRefresh = 0; return true;
+      case 'KeyN': {
         const muted = this.audio.toggleMute();
         try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* storage blocked */ }
-        this.sim?.bus.emit('MESSAGE', { text: muted ? 'Sound muted (M).' : 'Sound on (M).', tone: 'info' });
+        this.sim?.bus.emit('MESSAGE', { text: muted ? 'Sound muted (N).' : 'Sound on (N).', tone: 'info' });
         return true;
       }
       case 'Slash': this.hud.showHelp = !this.hud.showHelp; return true;
-      case 'Escape': this.body.toggle(false); this.inv.close(); this.char.toggle(false); return true;
+      case 'Escape': this.body.toggle(false); this.inv.close(); this.char.toggle(false); this.map.toggle(false); return true;
       default: return false;
     }
   }
@@ -157,6 +163,9 @@ class Game {
       this.body.update(sim);
       this.inv.update(sim);
       this.char.update(sim);
+      this.mapRefresh -= UI_INTERVAL;
+      this.map.update(sim, this.mapRefresh <= 0);
+      if (this.mapRefresh <= 0) this.mapRefresh = 2;
       if (sim.state.gameOver && !this.menu.open) {
         const t = getTimeOfDay(sim.state.clock);
         this.menu.showGameOver(sim.state.gameOver, `You survived until day ${t.day}, ${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}.`);
