@@ -12,33 +12,18 @@ echo.
 
 :: Check for Node.js
 where node >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [ERROR] Node.js was not found on your system!
-    echo Please install Node.js (version 18 or newer) from https://nodejs.org/
-    echo.
-    pause
-    exit /b 1
-)
+if %errorlevel% neq 0 goto :no_node
 
 :: Check for npm
 where npm >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [ERROR] npm was not found on your system!
-    echo.
-    pause
-    exit /b 1
-)
+if %errorlevel% neq 0 goto :no_npm
 
 :: Check for node_modules
 if not exist "node_modules" (
     echo [INFO] First time setup: installing dependencies...
     echo This may take a minute. Please wait...
     call npm install
-    if %errorlevel% neq 0 (
-        echo [ERROR] npm install failed.
-        pause
-        exit /b 1
-    )
+    if errorlevel 1 goto :install_failed
     echo [SUCCESS] Dependencies installed!
     echo.
 )
@@ -48,7 +33,28 @@ echo Close this window to stop the game.
 echo.
 
 call npm run dev -- --open
+goto :end
 
+:no_node
+echo [ERROR] Node.js was not found on your system!
+echo Please install Node.js 18 or newer from https://nodejs.org/
+echo.
+pause
+exit /b 1
+
+:no_npm
+echo [ERROR] npm was not found on your system!
+echo.
+pause
+exit /b 1
+
+:install_failed
+echo [ERROR] npm install failed.
+echo.
+pause
+exit /b 1
+
+:end
 if %errorlevel% neq 0 (
     echo.
     echo [INFO] Game server stopped or encountered an error.
