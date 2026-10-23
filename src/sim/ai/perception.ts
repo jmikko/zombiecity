@@ -1,0 +1,80 @@
+import type { GameState, Human, ZombieState } from '../game_state';
+import { livingHumans } from '../game_state';
+import type { SoundEvent } from '../events';
+import { ZOMBIES } from '../../data/zombies_registry';
+import { viewLevel } from '../entities/actor';
+import { lineOfSight, countBlockingEdges } from '../world/raycast';
+import { ambientLight } from '../../core/clock';
+import { angleTo, degToRad } from '../../core/vec';
+import { TileFlags } from '../../core/types';
+
+/** Zombie senses: directional sight cone and occluded hearing. */
+
+export const PROXIMITY_SENSE = 1.2;
+const DORMANT_SIGHT_MULT = 0.5;
+const DORMANT_HEARING_MULT = 0.6;
+
+export function zombieSightRange(state: GameState, z: ZombieState, target: Human): number {
+  const def = ZOMBIES[z.type];
+  const light = 0.35 + 0.65 * ambientLight(state.clock);
+  let r = def.sightRange * light;
+  const t = target.actor;
+  if (t.stance === 'SNEAK') r *= 0.55;
+  if (state.world.has(Math.floor(t.pos.x), Math.floor(t.pos.y), viewLevel(t), TileFlags.INTERIOR_TILE)) r *= 0.85;
+  if (z.ai.mode === 'DORMANT') r *= DORMANT_SIGHT_MULT;
+  return r;
+}
+
+/** Can this zombie currently see the human? */
+export function zombieCanSee(state: GameState, z: ZombieState, target: Human): boolean {
+  const a = z.actor;
+  const t = target.actor;
+  if (t.dead || viewLevel(a) !== viewLevel(t)) return false;
+  const dx = t.pos.x - a.pos.x;
+  const dy = t.pos.y - a.pos.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  const sneaking = t.stance === 'SNEAK';
+  const proximity = d <= (sneaking ? PROXIMITY_SENSE * 0.6 : PROXIMITY_SENSE);
+  if (!proximity) {
+    if (d > zombieSightRange(state, z, target)) return false;
+    if (angleTo(a.facing, dx, dy) > degToRad(ZOMBIES[z.type].sightConeDeg / 2)) return false;
+  }
+  return lineOfSight(state.world, a.pos.x, a.pos.y, t.pos.x, t.pos.y, viewLevel(a));
+}
+
+/** Nearest visible living human, or null. */
+export function findVisibleTarget(state: GameState, z: ZombieState): Human | null {
+  let best: Human | null = null;
+  let bestD = Infinity;
+  for (const h of livingHumans(state)) {
+    const dx = h.actor.pos.x - z.actor.pos.x;
+    const dy = h.actor.pos.y - z.actor.pos.y;
+    const d = dx * dx + dy * dy;
+    if (d >= bestD || d > 30 * 30) continue;
+    if (zombieCanSee(state, z, h)) { best = h; bestD = d; }
+  }
+  return best;
+}
+
+/** Radius at which this zombie hears the sound, after walls and floors. */
+export function effectiveHearing(state: GameState, z: ZombieState, s: SoundEvent): number {
+  const def = ZOMBIES[z.type];
+  let r = s.radius * def.hearing;
+  if (z.ai.mode === 'DORMANT') r *= DORMANT_HEARING_MULT;
+  if (s.sourceType === 'SHRIEK' || s.sourceType === 'META_EVENT') return s.radius;
+  const lvl = viewLevel(z.actor);
+  const dz = Math.abs(lvl - s.origin.z);
+  const walls = countBlockingEdges(state.world, z.actor.pos.x, z.actor.pos.y, s.origin.x, s.origin.y, lvl, 4);
+  return r * Math.pow(0.65, walls) * Math.pow(0.6, dz);
+}
+
+export function hearsSound(state: GameState, z: ZombieState, s: SoundEvent): boolean {
+  const dx = s.origin.x - z.actor.pos.x;
+  const dy = s.origin.y - z.actor.pos.y;
+  const d2 = dx * dx + dy * dy;
+  const max = s.radius * ZOMBIES[z.type].hearing;
+  if (d2 > max * max && s.sourceType !== 'SHRIEK' && s.sourceType !== 'META_EVENT') return false;
+  if (d2 > s.radius * s.radius * 4) return false;
+  const r = effectiveHearing(state, z, s);
+  return d2 <= r * r;
+}

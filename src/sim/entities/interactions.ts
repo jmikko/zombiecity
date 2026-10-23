@@ -1,0 +1,105 @@
+import type { EdgeRef } from '../../core/types';
+import type { SimContext } from '../context';
+import { emitSound, message } from '../context';
+import type { GameState, Human } from '../game_state';
+import { viewLevel } from './actor';
+import { lineOfSight } from '../world/raycast';
+import { nearbyOpenings, toggleOpening, canBarricade, plankCount, isBroken } from '../world/construction';
+import { isEdgeOpen } from '../world/tile_flags';
+import { startBarricade, startLoot } from './actions';
+import { angleTo, clamp, dist } from '../../core/vec';
+
+/** Context-sensitive E / B / T interactions. */
+
+export const INTERACT_REACH = 1.5;
+export const TALK_REACH = 2.5;
+
+export interface Interactable {
+  kind: 'CONTAINER' | 'DOOR' | 'WINDOW';
+  label: string;
+  score: number;
+  containerId?: number;
+  edge?: EdgeRef;
+}
+
+function containerScore(h: Human, cx: number, cy: number): number {
+  const a = h.actor;
+  const nx = clamp(a.pos.x, cx, cx + 1);
+  const ny = clamp(a.pos.y, cy, cy + 1);
+  const d = dist(a.pos.x, a.pos.y, nx, ny);
+  const facing = angleTo(a.facing, cx + 0.5 - a.pos.x, cy + 0.5 - a.pos.y);
+  return d + facing * 0.35;
+}
+
+/** Best E-key target in reach, preferring what the actor faces. */
+export function findInteractable(state: GameState, h: Human): Interactable | null {
+  const a = h.actor;
+  const lvl = viewLevel(a);
+  let best: Interactable | null = null;
+  for (const c of state.containers) {
+    if (c.z !== lvl || Math.abs(c.x + 0.5 - a.pos.x) > 2 || Math.abs(c.y + 0.5 - a.pos.y) > 2) continue;
+    const nx = clamp(a.pos.x, c.x, c.x + 1);
+    const ny = clamp(a.pos.y, c.y, c.y + 1);
+    if (dist(a.pos.x, a.pos.y, nx, ny) > INTERACT_REACH - 0.5) continue;
+    if (!lineOfSight(state.world, a.pos.x, a.pos.y, c.x + 0.5, c.y + 0.5, lvl)) continue;
+    const score = containerScore(h, c.x, c.y);
+    if (!best || score < best.score) {
+      best = { kind: 'CONTAINER', label: `${c.searched ? 'Open' : 'Search'} ${c.name}`, score, containerId: c.id };
+    }
+  }
+  for (const o of nearbyOpenings(state.world, a.pos.x, a.pos.y, lvl, INTERACT_REACH, a.facing.x, a.facing.y)) {
+    const score = o.distance + 0.2;
+    if (best && best.score <= score) break;
+    if (isBroken(state.world, o.ref)) continue;
+    const open = isEdgeOpen(state.world, o.ref.x, o.ref.y, o.ref.z, o.ref.edge);
+    const planks = plankCount(state.world, o.ref);
+    if (planks > 0) continue;
+    const noun = o.kind === 'DOOR' ? 'door' : 'window';
+    best = { kind: o.kind as 'DOOR' | 'WINDOW', label: `${open ? 'Close' : 'Open'} ${noun}`, score, edge: o.ref };
+    break;
+  }
+  return best;
+}
+
+export function interact(ctx: SimContext, h: Human): void {
+  const t = findInteractable(ctx.state, h);
+  if (!t) return;
+  if (t.kind === 'CONTAINER' && t.containerId !== undefined) {
+    const c = ctx.state.containers.find((it) => it.id === t.containerId);
+    if (!c) return;
+    if (c.searched) ctx.bus.emit('CONTAINER_SEARCHED', { actorId: h.actor.id, containerId: c.id });
+    else startLoot(h, c.id);
+    return;
+  }
+  if (t.edge) {
+    const result = toggleOpening(ctx.state.world, t.edge);
+    if (result !== null) emitSound(ctx, h.actor.pos, 'DOOR', h.actor.id);
+  }
+}
+
+/** Door / window nearest the actor's facing that a plank could go on. */
+export function findBarricadeTarget(state: GameState, h: Human): EdgeRef | null {
+  const a = h.actor;
+  const lvl = viewLevel(a);
+  const list = nearbyOpenings(state.world, a.pos.x, a.pos.y, lvl, INTERACT_REACH, a.facing.x, a.facing.y);
+  return list[0]?.ref ?? null;
+}
+
+export function tryBarricade(ctx: SimContext, h: Human): boolean {
+  const edge = findBarricadeTarget(ctx.state, h);
+  if (!edge) {
+    if (h === ctx.state.player) message(ctx, 'No door or window within reach to barricade.', 'warn');
+    return false;
+  }
+  const check = canBarricade(ctx.state.world, edge, h.inventory.items);
+  if (check !== 'OK') {
+    const reasons: Record<string, string> = {
+      NO_HAMMER: 'You need a Hammer.', NO_NAILS: 'You need 2 Nails.', NO_PLANK: 'You need a Wooden Plank.',
+      FULL: 'Already fully barricaded (4 planks).', OPEN: 'Close the door first.', NO_OPENING: 'Nothing to barricade.',
+    };
+    if (h === ctx.state.player) message(ctx, reasons[check] ?? check, 'warn');
+    return false;
+  }
+  startBarricade(h, edge);
+  return true;
+}

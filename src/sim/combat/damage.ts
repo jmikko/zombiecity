@@ -1,0 +1,108 @@
+import { BodyRegionId, type WoundType } from '../../core/types';
+import type { SimContext } from '../context';
+import { emitSound, message } from '../context';
+import type { Human, ZombieState } from '../game_state';
+import { inflictWound, REGION_NAMES, REGION_ORDER } from '../entities/body_health';
+import { ZOMBIES, KNOCKDOWN_TIME } from '../../data/zombies_registry';
+import type { WeaponKind } from '../../data/items_registry';
+import { faceToward } from '../entities/actor';
+
+/** Shared damage application for zombies and humans. */
+
+export function knockDown(z: ZombieState): void {
+  z.actor.proneTimer = KNOCKDOWN_TIME;
+  z.attackWindup = 0;
+  if (z.ai.mode !== 'PRONE') z.ai.resumeMode = z.ai.mode === 'ATTACK' ? 'PURSUE' : z.ai.mode;
+  z.ai.mode = 'PRONE';
+}
+
+/** Apply damage to a zombie. Returns true if it died. */
+export function damageZombie(
+  ctx: SimContext, z: ZombieState, amount: number, attackerId: number, knockdownChance: number,
+): boolean {
+  if (z.actor.dead) return false;
+  z.hp -= amount;
+  if (z.hp <= 0) {
+    z.hp = 0;
+    z.actor.dead = true;
+    z.actor.vel = { x: 0, y: 0 };
+    z.ai.path = [];
+    ctx.bus.emit('ZOMBIE_KILLED', { zombieId: z.actor.id, killerId: attackerId });
+    return true;
+  }
+  const def = ZOMBIES[z.type];
+  if (!def.permanentlyProne && z.actor.proneTimer <= 0 && knockdownChance > 0 && ctx.state.rng.chance(knockdownChance)) {
+    knockDown(z);
+  }
+  // Being hit always alerts the zombie to its attacker.
+  if (z.ai.mode === 'DORMANT' || z.ai.mode === 'WANDER' || z.ai.mode === 'INVESTIGATE_SOUND') {
+    z.ai.mode = 'PURSUE';
+    z.ai.targetId = attackerId;
+    z.ai.needsPath = true;
+  }
+  return false;
+}
+
+const DEFAULT_REGION_WEIGHTS: [BodyRegionId, number][] = [
+  [BodyRegionId.HandLeft, 9], [BodyRegionId.HandRight, 9], [BodyRegionId.ArmLeft, 11], [BodyRegionId.ArmRight, 11],
+  [BodyRegionId.TorsoUpper, 14], [BodyRegionId.TorsoLower, 10], [BodyRegionId.Neck, 4], [BodyRegionId.Head, 5],
+  [BodyRegionId.LegLeft, 8], [BodyRegionId.LegRight, 8], [BodyRegionId.FootLeft, 5], [BodyRegionId.FootRight, 5],
+];
+
+export function pickRegion(ctx: SimContext, allowed: BodyRegionId[] | null): BodyRegionId {
+  const pool = allowed ? DEFAULT_REGION_WEIGHTS.filter(([id]) => allowed.includes(id)) : DEFAULT_REGION_WEIGHTS;
+  return ctx.state.rng.weighted(pool, ([, w]) => w)[0];
+}
+
+export function killHumanIfDead(ctx: SimContext, h: Human, cause: string): void {
+  if (h.actor.dead || h.body.health > 0) return;
+  h.actor.dead = true;
+  h.actor.vel = { x: 0, y: 0 };
+  h.action = null;
+  ctx.bus.emit('ACTOR_DIED', { actorId: h.actor.id, cause });
+}
+
+/** A zombie's grab/bite connects with a human: create a specific wound. */
+export function zombieWoundsHuman(ctx: SimContext, z: ZombieState, victim: Human): void {
+  const def = ZOMBIES[z.type];
+  const rng = ctx.state.rng;
+  const regionId = pickRegion(ctx, def.targetRegions);
+  let type: WoundType;
+  if (z.type === 'BRUTE' && rng.chance(0.12)) type = 'FRACTURE';
+  else {
+    const roll = rng.next() / def.damageMult;
+    type = roll < 0.18 ? 'BITE' : roll < 0.5 ? 'LACERATION' : 'SCRATCH';
+  }
+  const w = inflictWound(victim.body, regionId, type, rng, { infectious: true });
+  ctx.bus.emit('WOUND_INFLICTED', { victimId: victim.actor.id, region: regionId, type, infectious: w.causesZombieInfection });
+  if (victim === ctx.state.player) {
+    message(ctx, `A ${def.name.toLowerCase()} ${type === 'BITE' ? 'bites' : 'claws'} your ${REGION_NAMES[regionId].toLowerCase()}! (${type.toLowerCase().replace('_', ' ')})`, 'danger');
+  }
+  victim.action = null;
+  killHumanIfDead(ctx, victim, `Killed by a ${def.name}`);
+}
+
+/** A human weapon hits another human. */
+export function weaponWoundsHuman(ctx: SimContext, attacker: Human, victim: Human, kind: WeaponKind, damage: number): void {
+  const rng = ctx.state.rng;
+  const regionId = rng.pick(REGION_ORDER);
+  let type: WoundType | null = null;
+  if (kind === 'FIREARM') type = 'DEEP_WOUND';
+  else if (kind === 'BLADE') type = rng.chance(0.3) ? 'DEEP_WOUND' : 'LACERATION';
+  else if (kind === 'BLUNT') type = rng.chance(0.1) ? 'FRACTURE' : rng.chance(0.3) ? 'LACERATION' : null;
+  if (type) {
+    inflictWound(victim.body, regionId, type, rng);
+    ctx.bus.emit('WOUND_INFLICTED', { victimId: victim.actor.id, region: regionId, type, infectious: false });
+  }
+  victim.body.health = Math.max(0, victim.body.health - damage * 6);
+  faceToward(victim.actor, attacker.actor.pos.x, attacker.actor.pos.y);
+  emitSound(ctx, victim.actor.pos, 'MELEE_HIT', attacker.actor.id);
+  if (victim === ctx.state.player) message(ctx, `You are hit by ${attacker.name}!`, 'danger');
+  for (const n of ctx.state.npcs) {
+    if (n === victim && attacker === ctx.state.player && !n.hostile) {
+      n.hostile = true;
+      message(ctx, `${n.name} turns hostile!`, 'warn');
+    }
+  }
+  killHumanIfDead(ctx, victim, `Killed by ${attacker.name}`);
+}

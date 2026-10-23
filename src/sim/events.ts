@@ -1,0 +1,58 @@
+import type { BodyRegionId, EdgeRef, Vec3, WoundType } from '../core/types';
+import type { WeaponKind } from '../data/items_registry';
+import type { SkillId } from '../data/skills_registry';
+
+/** Acoustic sources and their canonical radii (tiles). */
+export const SOUND_RADII = {
+  SNEAK_STEP: 2,
+  WALK_STEP: 5,
+  SPRINT_STEP: 12,
+  MELEE_HIT: 8,
+  WINDOW_SMASH: 25,
+  GUNSHOT_9MM: 80,
+  SHOTGUN: 120,
+  RUMMAGE: 4,
+  HAMMERING: 18,
+  BASH: 10,
+  SHRIEK: 65,
+  DOOR: 3,
+  META_EVENT: 160,
+} as const;
+export type SoundType = keyof typeof SOUND_RADII;
+
+/** Noise at or above this radius pulls off-screen hordes (MetaDirector). */
+export const HORDE_ATTRACT_RADIUS = 30;
+
+export interface SoundEvent {
+  origin: Vec3;
+  radius: number;
+  intensity: number;     // 0..1 priority when several sounds compete
+  sourceType: SoundType;
+  sourceId: number;      // emitting actor id, or -1
+}
+
+export type MessageTone = 'info' | 'good' | 'warn' | 'danger';
+
+/** Every event the simulation publishes on its bus. */
+export interface SimEvents {
+  SOUND_EMITTED: SoundEvent;
+  MELEE_SWING: { attackerId: number; weaponKind: WeaponKind; endurance: number };
+  MELEE_HIT: { attackerId: number; targetId: number; weaponKind: WeaponKind; damage: number; killed: boolean };
+  SHOT_FIRED: { shooterId: number; origin: Vec3; angle: number; range: number };
+  SHOT_HIT: { shooterId: number; targetId: number; killed: boolean };
+  SHOVE: { attackerId: number; targetId: number; knockedDown: boolean };
+  STOMP: { attackerId: number; targetId: number; killed: boolean };
+  ZOMBIE_KILLED: { zombieId: number; killerId: number };
+  WOUND_INFLICTED: { victimId: number; region: BodyRegionId; type: WoundType; infectious: boolean };
+  MEDICAL_APPLIED: { actorId: number; action: string; region: BodyRegionId };
+  PLANK_NAILED: { actorId: number; edge: EdgeRef; hp: number };
+  CONTAINER_SEARCHED: { actorId: number; containerId: number };
+  EDGE_BROKEN: { edge: EdgeRef; kind: 'WINDOW' | 'DOOR' | 'BARRICADE' };
+  SCREAM: { zombieId: number; origin: Vec3 };
+  LEVEL_UP: { actorId: number; skill: SkillId; level: number };
+  HORDE_MATERIALIZED: { hordeId: number; count: number; at: Vec3 };
+  META_EVENT: { kind: 'SIREN' | 'HELICOPTER'; origin: Vec3 };
+  NPC_STATE: { npcId: number; mode: string };
+  ACTOR_DIED: { actorId: number; cause: string };
+  MESSAGE: { text: string; tone: MessageTone };
+}

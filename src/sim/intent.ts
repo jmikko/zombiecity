@@ -1,0 +1,41 @@
+import type { BodyRegionId, Vec2 } from '../core/types';
+import type { MedicalAction } from './entities/body_health';
+import type { ItemStack } from './entities/inventory';
+
+/**
+ * Device-independent player input for one sim tick. The view layer translates
+ * keyboard/mouse into this; the sim never touches DOM events.
+ * Edge-triggered flags (attack, shove, ...) are true only on the press tick.
+ */
+export interface PlayerIntent {
+  moveX: number;          // world-axis direction; W = (-1, -1), D = (+1, -1)
+  moveY: number;
+  sprint: boolean;
+  sneak: boolean;
+  aim: boolean;           // right mouse held
+  attack: boolean;        // left click
+  shove: boolean;         // space
+  interact: boolean;      // E
+  barricade: boolean;     // B
+  reload: boolean;        // R
+  aimAt: Vec2 | null;     // cursor projected onto the player's floor plane
+  commands: UiCommand[];  // discrete UI actions, applied at the start of the tick
+}
+
+export type UiCommand =
+  | { type: 'TAKE'; containerId: number; itemId: string; count: number }
+  | { type: 'PUT'; containerId: number; itemId: string; count: number }
+  | { type: 'EQUIP'; itemId: string | null }
+  | { type: 'USE'; itemId: string }
+  | { type: 'DROP'; itemId: string; count: number }
+  | { type: 'MEDICAL'; action: MedicalAction; region: BodyRegionId }
+  | { type: 'TALK'; npcId: number }
+  | { type: 'END_TRADE'; npcId: number }
+  | { type: 'TRADE'; npcId: number; give: ItemStack[]; take: ItemStack[] };
+
+export function emptyIntent(): PlayerIntent {
+  return {
+    moveX: 0, moveY: 0, sprint: false, sneak: false, aim: false, attack: false, shove: false,
+    interact: false, barricade: false, reload: false, aimAt: null, commands: [],
+  };
+}

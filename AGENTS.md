@@ -1,0 +1,327 @@
+# AGENTS.md — Master Architecture & Phased Implementation Plan (rev. 2)
+**Project:** 2.5D Post-Apocalyptic Survival RPG (Isometric Multi-Floor Simulation)
+**Inspiration:** *Project Zomboid* meets classic isometric CRPGs
+**Tech Stack:** TypeScript 5 (strict), PixiJS v8 (WebGPU → WebGL fallback), Vite 7, Vitest 3
+
+> Revision 2 corrects contradictions in the original plan (body-region count, chunk depth,
+> missing door/window state, stair geometry, timing units, phase ordering of shared modules)
+> and pins every number an implementer would otherwise have to guess. See §7 for the change log.
+
+---
+
+## 1. GLOBAL AGENT RULES (STRICT ENFORCEMENT)
+
+1. **Strict headless separation**
+   - `src/core/`, `src/data/` and `src/sim/` MUST NEVER import `pixi.js` or touch `window`,
+     `document`, `localStorage` or any DOM API. Enforced twice:
+     `tsconfig.sim.json` compiles those folders **without the DOM lib**, and
+     `tests/architecture.test.ts` scans imports.
+   - The simulation is 100% deterministic: no `Math.random()`, no `Date.now()` in `src/sim`.
+     All randomness flows through the seeded `Rng` stored in `GameState`.
+   - The sim never reads devices. The view converts input into a `PlayerIntent` per tick.
+2. **File size & modularity** — no source file may exceed **300 lines** (enforced by
+   `tests/architecture.test.ts`). Prefer pure functions over plain data; no deep class hierarchies.
+3. **PixiJS v8 standards** — async init: `await app.init({ preference: 'webgpu', ... })`.
+   Procedural textures are generated once and `.destroy()`ed with the renderer; sprites are pooled.
+4. **Coordinate spaces**
+   - **World:** continuous `(x, y, z)`; `x` = East, `y` = South (tile units), `z` = floor level.
+     `pos.z` is fractional only while on a staircase; `actor.level` is the integer floor.
+   - **Screen:** pixels, used exclusively inside `src/view/`.
+5. **Time units** — fixed **60 Hz** step. One tick = 1/60 *sim second* = 1 *game second*
+   (so 1 real second = 1 game minute; a game day = 24 real minutes).
+   Combat, movement, bleeding and stamina use **sim seconds**; hunger, thirst, fatigue,
+   healing and infection use **game seconds**.
+6. **Phase discipline** — implement only the active phase’s features, but shared contracts
+   listed for a phase (types, bus, RNG) must be complete when introduced.
+7. **Definition of done** — `npm run check` (3 × `tsc` + Vitest) passes; each phase’s
+   verification criteria have automated tests where the behaviour is headless.
+
+---
+
+## 2. REPOSITORY STRUCTURE
+
+```text
+project-root/
+├── AGENTS.md  package.json  tsconfig.json  tsconfig.sim.json  tsconfig.test.json
+├── vite.config.ts  index.html
+├── tests/                          # Vitest (Node) — one file per system + architecture rules
+└── src/
+    ├── main.ts                     # Boot, fixed-step Sim→View loop, hotkeys, F5/F9 storage
+    ├── style.css                   # DOM UI styling
+    ├── core/                       # Pure, dependency-free
+    │   ├── types.ts                # Vec2/Vec3/AABB, TileFlags, SeenState, TileCell, BodyRegionId, Wound, EdgeRef
+    │   ├── iso_math.ts             # 2:1 dimetric projection, depth keys
+    │   ├── event_bus.ts            # Strongly-typed synchronous pub/sub
+    │   ├── rng.ts                  # Mulberry32 (state = one uint32)
+    │   ├── clock.ts                # 60 Hz clock, day/time, ambient daylight curve
+    │   ├── vec.ts  base64.ts       # Small math helpers; typed-array codec for saves
+    ├── data/                       # Static registries (pure data)
+    │   ├── items_registry.ts       # Weapons, ammo, food, medical, materials
+    │   ├── zombies_registry.ts     # Shambler, Sprinter, Brute, Screamer, Crawler
+    │   ├── skills_registry.ts      # Skills, XP thresholds/awards, occupations, traits
+    │   ├── buildings_registry.ts   # Building archetypes, room programs, furniture rules, loot tables
+    │   ├── furniture_registry.ts   # Furniture defs (containers, heights)
+    │   └── materials.ts            # Floor / wall material ids and colours
+    ├── sim/
+    │   ├── game_state.ts           # Root serializable state + entity interfaces
+    │   ├── save_load.ts            # serialize / deserialize / hashState (strings only)
+    │   ├── sim_loop.ts             # Simulation: tick order, FoV refresh, bodies, corpses
+    │   ├── spawn.ts  spawn_entities.ts  # New game; player/NPC/zombie factories
+    │   ├── context.ts  events.ts  intent.ts  # SimContext, SimEvents + sound radii, PlayerIntent
+    │   ├── world/
+    │   │   ├── chunk_manager.ts    # WorldGrid of 32×32×4 SoA chunks
+    │   │   ├── tile_flags.ts       # Edge semantics: movement/vision blocking, structures
+    │   │   ├── stairs.ts           # StairRun geometry and carving
+    │   │   ├── raycast.ts          # Edge-aware DDA traversal: LoS, walkability, occlusion
+    │   │   ├── fov.ts              # Vision cone + awareness + vertical sightlines
+    │   │   ├── construction.ts     # Doors/windows, barricades, bash damage
+    │   │   ├── world_builder.ts    # Carving helpers (shells, walls, furniture)
+    │   │   ├── test_map.ts         # Phase 1 hand-made fixture
+    │   │   ├── proc_gen.ts  building_gen.ts  furnisher.ts  map_types.ts  # Phase 5 generator
+    │   ├── entities/
+    │   │   ├── actor.ts  movement.ts  separation.ts   # Spatial entity, collision, stairs
+    │   │   ├── player_controller.ts                   # Intent → stance/move/combat/actions
+    │   │   ├── body_health.ts  body_penalties.ts      # 12 regions, wounds, treatment, penalties
+    │   │   ├── survival_vitals.ts                     # Endurance, hunger, thirst, fatigue, pain, infection
+    │   │   ├── inventory.ts  actions.ts  interactions.ts  ui_commands.ts
+    │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
+    │   ├── combat/
+    │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
+    │   │   ├── firearms.ts         # Scatter cone, raycast shots, reload
+    │   │   └── damage.ts           # Shared damage + wound creation
+    │   └── ai/
+    │       ├── pathfinder.ts  binary_heap.ts  steering.ts   # 3D A* across floors/stairs/doors
+    │       ├── perception.ts  zombie_fsm.ts  zombie_modes.ts # Senses + FSM
+    │       ├── meta_director.ts                             # Off-screen hordes, meta-events
+    │       └── npc_brain.ts  npc_trade.ts                   # Survivor AI + barter
+    └── view/
+        ├── iso_renderer.ts         # Application, camera, zoom, rebuild scheduling
+        ├── textures.ts  color.ts   # Procedural atlas (normal + desaturated fog variants)
+        ├── tile_layer.ts           # Pooled architecture sprites inside the viewport
+        ├── actor_layer.ts          # Player / NPC / zombie / corpse graphics
+        ├── depth_sorter.ts         # zIndex keys for the single sorted scene
+        ├── cutaway.ts              # Multi-floor cutaway + occluder fading
+        ├── lighting_mask.ts        # UNSEEN / FOG / VISIBLE / ABOVE tint rules
+        ├── combat_overlay.ts       # Aim arc, tracers
+        ├── debug_overlay.ts        # F2: sound rings, AI paths, hordes
+        ├── input.ts                # Keyboard/mouse → PlayerIntent
+        └── ui/                     # DOM overlay UI
+            ├── hud_overlay.ts  body_diagram_ui.ts  inventory_ui.ts
+            ├── character_ui.ts  menu_ui.ts  dom.ts
+```
+
+---
+
+## 3. SHARED DATA CONTRACTS (`src/core/types.ts`)
+
+```typescript
+export interface Vec2 { x: number; y: number; }
+export interface Vec3 { x: number; y: number; z: number; }
+
+// A tile stores only its NORTH and WEST edge. The south edge of (x,y) is the north edge
+// of (x,y+1); the east edge is the west edge of (x+1,y). One structure per edge.
+export enum TileFlags {
+  NONE = 0, SOLID_FLOOR = 1<<0, WALL_NORTH = 1<<1, WALL_WEST = 1<<2,
+  WINDOW_NORTH = 1<<3, WINDOW_WEST = 1<<4, DOOR_NORTH = 1<<5, DOOR_WEST = 1<<6,
+  STAIRS_UP = 1<<7,      // part of a stair run at this level
+  STAIRS_DOWN = 1<<8,    // stairwell opening above a run (no floor)
+  BLOCKS_VISION = 1<<9, BLOCKS_MOVEMENT = 1<<10, INTERIOR_TILE = 1<<11,
+  OPEN_NORTH = 1<<12, OPEN_WEST = 1<<13,       // door/window open
+  BROKEN_NORTH = 1<<14, BROKEN_WEST = 1<<15,   // door/window destroyed
+  ROOF = 1<<16,                                // render-only roof slab
+}
+export enum SeenState { UNSEEN = 0, FOG = 1, VISIBLE = 2 }
+
+// Storage is struct-of-arrays per chunk; TileCell is a read-only snapshot.
+export interface TileCell {
+  floorId: number; northId: number; westId: number; furnitureId: number;
+  flags: number;
+  barricadeNorth: number; barricadeWest: number;  // plank HP per edge (25 per plank, max 100)
+  edgeHpNorth: number; edgeHpWest: number;        // door 60 / window 8
+  buildingId: number;                             // 0 = outdoors (drives cutaway)
+  seenState: SeenState;
+}
+
+export enum BodyRegionId { Head='HEAD', Neck='NECK', TorsoUpper='TORSO_UPPER', TorsoLower='TORSO_LOWER',
+  ArmLeft='ARM_L', HandLeft='HAND_L', ArmRight='ARM_R', HandRight='HAND_R',
+  LegLeft='LEG_L', FootLeft='FOOT_L', LegRight='LEG_R', FootRight='FOOT_R' }   // 12 regions
+
+export type WoundType = 'SCRATCH' | 'LACERATION' | 'DEEP_WOUND' | 'BITE' | 'FRACTURE';
+export interface Wound {
+  type: WoundType; bleedRate: number /* health per SIM second */; pain: number;
+  isBandaged: boolean; bandageDirty: boolean; isDisinfected: boolean; isStitched: boolean; isSplinted: boolean;
+  causesZombieInfection: boolean; age: number; bandageAge: number; healRemaining: number; // game seconds
+}
+```
+
+**Edge semantics** (`tile_flags.ts`): WALL blocks movement + vision. DOOR blocks both unless
+open/broken. WINDOW blocks movement unless open/broken, never blocks vision (glass).
+Any barricade (> 0 HP) blocks movement; barricade **≥ 30 HP (2 planks)** blocks vision.
+
+---
+
+## 4. CORE SYSTEM SPECIFICATIONS
+
+### A. Isometric projection (`iso_math.ts`)
+- `TILE_WIDTH = 64`, `TILE_HEIGHT = 32`, `FLOOR_HEIGHT_PX = 96`.
+- World→screen: `sx = (x − y)·32`, `sy = (x + y)·16 − z·96`. Screen→world on floor z:
+  `ay = sy + z·96; x = ½(sx/32 + ay/16); y = ½(ay/16 − sx/32)`.
+- Depth key: `z·100000 + (tileX + tileY)·100 + layerOffset (+ fraction·20)` using **integer tile
+  coordinates** (continuous x+y mis-sorts actors against thin walls). Layers: floor 0, stairs 5,
+  walls 10/11, planks 15, furniture 30, corpses 40, actors 50–70.
+- Input mapping: W = world (−1,−1) = straight up the screen; D = (+1,−1); S/A mirror.
+
+### B. Multi-floor world
+- `WorldGrid` = grid of **32 × 32 × 4** chunks (z = 0..3). Out-of-bounds reads are empty air.
+- **Stairs** (`StairRun {x,y,z,dir,length}`): bottom tile (x,y,z), ascends `length` tiles in `dir`,
+  exits onto the landing at z+1. Run tiles carry `STAIRS_UP`; tiles above carry `STAIRS_DOWN`
+  (no floor). Runs are enclosed by railings; elevation `pos.z = z + progress` is continuous.
+- **Cutaway:** while the viewer stands on an `INTERIOR_TILE` at floor L, every tile/wall above L
+  belonging to the same `buildingId`, or within 6 tiles, is culled. Upper geometry that would
+  cover the player on screen is faded to α = 0.28; walls in front of the player on its own
+  floor fade too. Unexplored floor on the viewer’s storey renders black (hides the storey below).
+- **Procedural furnishing:** rooms come from BSP subdivision with one door per split
+  (guaranteed connectivity). Furniture is placed flush against walls (north/west preferred),
+  never on door or stair clearance tiles, and is rejected if it disconnects any free room tile.
+
+### C. Vision (`fov.ts`)
+- 95° cone around `facing`, range `18 · (0.3 + 0.7·ambient)` tiles (+trait bonus), plus a 360°
+  awareness radius of 1.8 tiles. Occlusion via exact thin-wall DDA rays to the tile centre and
+  4 inset corners (permissive). Recomputed every 3 ticks (20 Hz) and on floor change.
+- Vertical sightlines: a visible tile with no floor (open air beside an upper storey, or a
+  stairwell) also reveals the tile below — looking out of a z=1 window shows the street.
+- Render states: UNSEEN = black; FOG = static architecture only, desaturated at 35 %;
+  VISIBLE = full colour × daylight; dynamic actors render **only** on VISIBLE tiles.
+- Daylight: `0.15 + 0.85·(½ − ½cos(2π·t/day))` → 1.0 at noon, 0.15 at midnight.
+
+### D. Anatomical health & vitals
+| Wound | Bleed (HP/s) | Pain | Heal (game h) | Zombie infection chance |
+|---|---|---|---|---|
+| Scratch | 0.04 (clots after 30 s) | 10 | 4 | 15 % |
+| Laceration | 0.18 (**neck 1.75 → death < 60 s**) | 20 | 10 | 25 % |
+| Deep wound | 0.45 (needs stitches) | 35 | 24 | — |
+| Bite | 0.30 | 30 | 30 | **95 %** |
+| Fracture | 0 | 50 | 72 (needs splint) | — |
+- Treatments: bandage (laceration ×0.04, bite ×0.08, deep ×0.3 bleed; dirty ×2), disinfect,
+  stitch (stops bleeding), splint. Bandages turn dirty after 2 game hours.
+- Penalties: melee swing speed ×0.65 per injured arm; firearm scatter +25 % per injured arm;
+  leg/foot wounds slow movement; unsplinted leg fracture → ×0.4 speed and **no sprint**.
+- Infection reaches 100 (death) over 2 game days. Vitals: hunger +100/41.7 h,
+  thirst +100/25 h, fatigue +100/16.7 h; hunger/thirst > 60 lower the endurance cap and > 50
+  slow its recovery.
+
+### E. Deliberate combat
+- Movement: walk 2.8, sprint 4.6 (drains 8 endurance/s), sneak 1.3, `AIM_STANCE` = 45 % of walk.
+- Melee: windup = 40 % of swing time, endurance cost `2 + 3.5·weight`; below 25 endurance swing
+  speed −35 % and damage −50 %. A swing that hits nothing smashes a closed window in reach.
+- Shove (Space): 120° arc, 1.25 tiles, 55 % knockdown → `PRONE` 2.5 s (Brutes need 2 shoves
+  within 4 s). Space over a prone zombie = Ground Stomp to the HEAD for 3.0× damage.
+- 9mm pistol (Left-Click while aiming): hitscan with scatter `6° × injuries × (1.6 → 0.6 aim
+  settle) × skill`, bullets stop at walls/doors, shatter glass, 80-tile gunshot.
+
+### F. Sound & zombies
+- Radii: sneak 2, walk 5, sprint 12, melee 8, window smash 25, 9mm 80, shotgun 120,
+  rummage 4, hammering 18, bash 10, shriek 65, meta-event 160.
+- Hearing: `radius · archetype.hearing · 0.65^walls · 0.6^floors` (dormant ×0.6).
+  Shrieks and meta-events ignore occlusion.
+- Sight: archetype range × `(0.35 + 0.65·ambient)`, ×0.55 vs sneaking, ×0.85 vs indoor
+  targets, cone 100–130°, plus 1.2-tile proximity sense (0.72 vs sneakers).
+- FSM: `DORMANT → WANDER → INVESTIGATE_SOUND → PURSUE → ATTACK`, plus `BASH`, `SCREAM`, `PRONE`.
+  A* (≤ 6 path requests per tick) treats closed doors/windows/barricades as bashable edges.
+- MetaDirector: hordes live 10–26 tiles outside the map; noise with radius ≥ 30 pulls every
+  horde within 2.5× radius at 1.4 tiles/s; they materialise on the nearest street-edge tile
+  (≤ 160 active zombies). Sirens/helicopters every 5–9 game hours.
+
+---
+
+## 5. PHASE-BY-PHASE IMPLEMENTATION PLAN
+Feed phases sequentially; do not advance until every verification criterion passes.
+
+### PHASE 1 — 3D Isometric Grid, Multi-Floor Cutaway & Movement
+**Build:** scaffold (`package.json`, 3 tsconfigs, `vite.config.ts`, `index.html`), `core/*`
+(types, iso_math, rng, clock), `chunk_manager`, `tile_flags`, `stairs`, `world_builder`,
+`test_map`, `actor`, `movement`, minimal `game_state`/`sim_loop`/`intent`, and the view
+(`iso_renderer`, `textures`, `tile_layer`, `actor_layer`, `depth_sorter`, `cutaway`, `input`).
+**Test map** (1 chunk): street + sidewalks (y 22–28), yard, 2-storey house `x,y ∈ [10,18)`,
+front door `DOOR_NORTH (14,18,0)`, 3-tile stair run ascending south from `(11,11,0)` to the
+landing `(11,14,1)`, furnished z=1, roof at z=2.
+**Verify:** `npm run dev` shows a PixiJS v8 canvas at 60 fps · WASD movement collides with thin
+walls and passes open doorways (E opens doors) · entering the ground floor hides z ≥ 1 ·
+climbing the stairs elevates smoothly to z = 1, reveals that storey and still hides the roof.
+**Tests:** `iso_math`, `chunk_manager`, `movement`.
+
+### PHASE 2 — Vision Cone, Line-of-Sight & Time/Lighting
+**Build:** `raycast`, `fov`, `clock` daylight, `lighting_mask`; 5 DORMANT dummy zombies on the
+test map (kitchen, living room, upstairs, behind the west wall, across the yard).
+**Verify:** the cone sweeps with the mouse and through windows · zombies behind the player or
+behind walls/closed doors are never drawn, even in FOG rooms · looking through a window reveals
+that room only. **Tests:** `fov`, `clock_rng_bus`.
+
+### PHASE 3 — Anatomical Health, Survival Vitals & Deliberate Combat
+**Build:** `event_bus` sound events, `body_health`, `body_penalties`, `survival_vitals`,
+`combat_resolver`, `firearms`, `damage`, `actions`, `hud_overlay`, `body_diagram_ui` (H).
+**Verify:** RMB enters AIM_STANCE; LMB swings and drains endurance · Space shoves to PRONE;
+Space over a prone zombie stomps the head · a zombie hit creates a specific wound on a specific
+region that bleeds until bandaged in the H menu. **Tests:** `body_health`, `combat`.
+
+### PHASE 4 — Zombie Ecology, Sound Bus & Off-Screen Meta-Director
+**Build:** `zombies_registry`, `perception`, `pathfinder`, `steering`, `zombie_fsm`,
+`zombie_modes`, `meta_director`, `debug_overlay` (F2).
+**Verify:** sneaking behind shamblers avoids detection; sprinting or smashing a window makes
+them path into the house (via stairs to z=1) · a pistol shot shows an 80-tile ring in F2 and
+hordes reach the street edges within 30 s · screamers shriek and pull dormant zombies into
+INVESTIGATE_SOUND. **Tests:** `pathfinder`, `zombie_ai`, `meta_director`.
+
+### PHASE 5 — Hybrid Procedural Map, Looting & Carpentry/Barricading
+**Build:** `buildings_registry`, `furniture_registry`, `proc_gen`, `building_gen`, `furnisher`,
+`inventory`, `interactions` (E: 2.0 s scavenge, rummage radius 4), `construction` (B: hammer +
+2 nails + 1 plank → +25 HP, max 4 planks, hammering radius 18), `inventory_ui` (I).
+**Neighbourhood:** 96×96 tiles (3×3 chunks), minor roads at 20–22 / 73–75 and a 5-lane main cross
+at 44–48 (all reach the map edge), 16 lots → 9 two-storey houses, a 2-storey clinic, a 2-storey
+hardware store, a corner grocery and 4 parks; hardware store and clinic pharmacy have
+guaranteed hammer/nails/planks and bandage/disinfectant/sutures/splint.
+**Verify:** deterministic from seed with furnished multi-storey rooms and clear doors/stairs ·
+tools from the hardware store, medicine from the clinic · B boards ground-floor windows
+(visible planks, vision blocked at 2+ planks, zombies must bash through). **Tests:** `proc_gen`,
+`inventory_construction`.
+
+### PHASE 6 — Learn-by-Doing Progression, Rare Human NPCs, Save/Load
+**Build:** `skills_registry`, `skills_tracker`, `skill_hooks`, `npc_brain`, `npc_trade`,
+`save_load`, `character_ui` (C), barter mode of `inventory_ui` (T), F5/F9 in `main.ts`.
+XP thresholds `[0,60,160,320,560,900,1350,1950,2700,3600,4800]`; awards in `skills_registry`.
+NPCs (1–2): FRIENDLY_TRADER (markup 1.15), CAUTIOUS_NEUTRAL (1.5), HOSTILE_RAIDER; flee when > 3
+zombies within 5 tiles, fight closer threats, bandage themselves when safe.
+**Verify:** actions raise XP bars and mechanical stats · NPCs fight, flee and trade · F5 saves the
+whole world (floors, zombies, barricades, wounds, RNG) and F9 restores it exactly (hash-equal
+continuation). **Tests:** `skills`, `npc`, `save_load`, `architecture`.
+
+---
+
+## 6. CONTROLS
+`WASD` move · `Shift` sprint · `Q` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
+shove / stomp · `E` interact (doors, windows, containers) · `B` barricade · `R` reload ·
+`H` health · `I` inventory · `C` skills · `T` trade · `F2` debug · `F5`/`F9` quick save/load ·
+`P` pause · `Esc` close panels · mouse wheel zoom. URL: `?seed=N&map=test|neighborhood&autostart`.
+
+---
+
+## 7. CHANGE LOG vs. revision 1
+1. Body regions are **12**, not 11 (the enum always listed 12).
+2. Test chunk is 32×32×**4** like every chunk (roof at z=2, z=3 empty) — one chunk format.
+3. Added door/window **open** and **broken** flags; barricades and structural HP are per edge
+   (a tile can own both a north and a west window); `lightLevel` is derived, not stored.
+4. Stairs are an explicit enclosed 3-tile `StairRun` (a 1-tile jump from (11,11,0) to (11,12,1)
+   cannot be climbed “smoothly”).
+5. Depth keys use integer tile coordinates; continuous `x+y` sorts actors wrongly against thin walls.
+6. Defined sim-second vs game-second units, the 60 Hz fixed step and `PlayerIntent`.
+7. `rng.ts` moves to Phase 1 and the event bus to Phase 3 (knockdown rolls and pistol noise
+   need them before Phases 4–5).
+8. “Recursive shadowcasting” replaced by edge-aware DDA ray sampling, which is exact for thin
+   walls; vertical sightlines defined via open-air tiles.
+9. Player sprint (4.6) > Sprinter (4.2) so escape is possible but costly.
+10. UI panels are DOM overlays (accessible, cheap) — PixiJS draws only the world.
+11. Save/load produces strings in the sim; `localStorage` lives in `main.ts` (headless rule).
+12. Sneak is `Q` (C is the character sheet; Ctrl+W closes browser tabs); `E` also opens doors.
+13. Crate building and furniture moving are out of v0.1 scope (backlog); carpentry XP comes from
+    planks.
+14. Headless and 300-line rules are machine-enforced (`tsconfig.sim.json`, architecture tests).

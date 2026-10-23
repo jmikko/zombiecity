@@ -1,0 +1,99 @@
+import { clamp } from '../../core/vec';
+import { totalPain, type BodyHealth } from './body_health';
+
+/**
+ * Interconnected survival meters (all 0..100).
+ *  endurance: 100 = fresh, 0 = exhausted (stamina)
+ *  fatigue / hunger / thirst / pain / zombieInfection: 0 = fine, 100 = critical
+ */
+export interface Vitals {
+  endurance: number;
+  fatigue: number;
+  hunger: number;
+  thirst: number;
+  pain: number;
+  zombieInfection: number;
+}
+
+export interface Activity {
+  moving: boolean;
+  sprinting: boolean;
+  aiming: boolean;
+}
+
+/** Game-second rates (1 game minute per real second). */
+const HUNGER_PER_GAME_SEC = 1 / 1500;   // ~41 game hours to starving
+const THIRST_PER_GAME_SEC = 1 / 900;    // 25 game hours to parched
+const FATIGUE_PER_GAME_SEC = 1 / 600;   // ~16.7 waking hours to exhausted
+/** Bite infection runs its course in two game days. */
+export const INFECTION_PER_GAME_SEC = 100 / (2 * 86400);
+
+/** Sim-second rates. */
+const SPRINT_DRAIN = 8;
+const REGEN_IDLE = 5;
+const REGEN_WALK = 3;
+const REGEN_AIM = 2;
+const STARVATION_DAMAGE = 0.05;
+
+export const LOW_ENDURANCE = 25;
+
+export function createVitals(): Vitals {
+  return { endurance: 100, fatigue: 10, hunger: 15, thirst: 15, pain: 0, zombieInfection: 0 };
+}
+
+/** High hunger/thirst caps how far endurance can recover. */
+export function maxEndurance(v: Vitals): number {
+  return 100 - 0.6 * Math.max(0, Math.max(v.hunger, v.thirst) - 60);
+}
+
+/** Recovery multiplier from hunger, thirst and fatigue. */
+export function enduranceRegenMult(v: Vitals): number {
+  const need = Math.max(v.hunger, v.thirst);
+  const needMult = 1 - 0.5 * clamp((need - 50) / 50, 0, 1);
+  const fatigueMult = v.fatigue > 70 ? 0.7 : 1;
+  return needMult * fatigueMult;
+}
+
+export function updateVitals(
+  v: Vitals, body: BodyHealth, dtSim: number, dtGame: number, act: Activity, fitnessLevel = 0,
+): void {
+  v.hunger = clamp(v.hunger + dtGame * HUNGER_PER_GAME_SEC, 0, 100);
+  v.thirst = clamp(v.thirst + dtGame * THIRST_PER_GAME_SEC, 0, 100);
+  v.fatigue = clamp(v.fatigue + dtGame * FATIGUE_PER_GAME_SEC * (act.sprinting ? 1.5 : 1), 0, 100);
+  if (act.sprinting) {
+    v.endurance -= SPRINT_DRAIN * (1 - 0.04 * fitnessLevel) * dtSim;
+  } else {
+    const base = act.aiming ? REGEN_AIM : act.moving ? REGEN_WALK : REGEN_IDLE;
+    v.endurance += base * enduranceRegenMult(v) * (1 + 0.06 * fitnessLevel) * dtSim;
+  }
+  v.endurance = clamp(v.endurance, 0, maxEndurance(v));
+  v.pain = totalPain(body);
+  if (body.zombieInfected) v.zombieInfection = clamp(v.zombieInfection + dtGame * INFECTION_PER_GAME_SEC, 0, 100);
+  if (v.hunger >= 100 || v.thirst >= 100) body.health = Math.max(0, body.health - STARVATION_DAMAGE * dtSim);
+}
+
+export function spendEndurance(v: Vitals, amount: number): void {
+  v.endurance = Math.max(0, v.endurance - amount);
+}
+
+export function consumeFood(v: Vitals, food: { hunger: number; thirst: number }): void {
+  v.hunger = clamp(v.hunger + food.hunger, 0, 100);
+  v.thirst = clamp(v.thirst + food.thirst, 0, 100);
+}
+
+export function isWellFed(v: Vitals): boolean {
+  return v.hunger < 80 && v.thirst < 80;
+}
+
+/** Short status labels ("moodles") for the HUD. */
+export function moodles(v: Vitals, bleeding: boolean): string[] {
+  const out: string[] = [];
+  if (bleeding) out.push('Bleeding');
+  if (v.endurance < LOW_ENDURANCE) out.push('Exhausted');
+  if (v.hunger > 60) out.push(v.hunger > 85 ? 'Starving' : 'Hungry');
+  if (v.thirst > 60) out.push(v.thirst > 85 ? 'Parched' : 'Thirsty');
+  if (v.fatigue > 70) out.push('Tired');
+  if (v.pain > 30) out.push(v.pain > 65 ? 'Agony' : 'Pain');
+  if (v.zombieInfection > 15) out.push(v.zombieInfection > 60 ? 'Fever' : 'Queasy');
+  return out;
+}

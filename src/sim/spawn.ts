@@ -1,0 +1,53 @@
+import type { GameState, MapKind, NpcArchetype } from './game_state';
+import { emptyStateShell, allocId } from './game_state';
+import { buildTestMap } from './world/test_map';
+import { generateNeighborhood } from './world/proc_gen';
+import type { MapResult } from './world/map_types';
+import { furnitureDef } from '../data/furniture_registry';
+import { createPlayer, createNpc, spawnZombie } from './spawn_entities';
+import { createHorde } from './ai/meta_director';
+import { EventBus } from '../core/event_bus';
+import type { SimEvents } from './events';
+import type { ZombieType } from '../data/zombies_registry';
+
+/** New-game construction: map, player, containers, zombies, NPCs, hordes. */
+
+export interface NewGameOptions {
+  seed: number;
+  map: MapKind;
+  occupation?: string;
+  traits?: string[];
+  spawnZombies?: boolean;
+  spawnNpcs?: boolean;
+  hordes?: number;
+}
+
+export function buildMap(kind: MapKind, seed: number): MapResult {
+  return kind === 'test' ? buildTestMap() : generateNeighborhood(seed);
+}
+
+export function createGameState(opts: NewGameOptions): GameState {
+  const map = buildMap(opts.map, opts.seed);
+  const shell = emptyStateShell(opts.seed, opts.map, map.world);
+  const state = { ...shell, player: null as unknown as GameState['player'] } as GameState;
+  state.player = createPlayer(state, map.playerSpawn, opts.occupation ?? 'unemployed', opts.traits ?? []);
+  state.player.actor.facing = { x: -0.7071, y: -0.7071 };
+  state.buildings = map.buildings;
+  for (const c of map.containers) {
+    const def = furnitureDef(map.world.get('furnitureId', c.x, c.y, c.z));
+    state.containers.push({
+      id: allocId(state), x: c.x, y: c.y, z: c.z, name: def?.container ?? def?.name ?? 'Container',
+      items: c.loot.map((s) => ({ ...s })), searched: false,
+    });
+  }
+  if (opts.spawnZombies !== false) {
+    for (const z of map.zombieSpawns) spawnZombie(state, z.type as ZombieType, { x: z.x, y: z.y, z: z.z }, z.dormant);
+  }
+  if (opts.spawnNpcs !== false) {
+    for (const n of map.npcSpawns) createNpc(state, { x: n.x, y: n.y, z: n.z }, n.archetype as NpcArchetype);
+  }
+  const hordes = opts.hordes ?? (opts.map === 'neighborhood' ? 3 : 2);
+  const ctx = { state, bus: new EventBus<SimEvents>() };
+  for (let i = 0; i < hordes; i++) state.director.hordes.push(createHorde(ctx, state.rng.int(6, 10)));
+  return state;
+}

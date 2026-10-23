@@ -1,0 +1,43 @@
+import { Rng } from '../core/rng';
+import { WorldGrid, type WorldData } from './world/chunk_manager';
+import { SAVE_VERSION, type GameState } from './game_state';
+
+/**
+ * Lossless (de)serialization of the complete headless GameState: the
+ * multi-floor world (typed arrays as base64), every entity with its AI, wounds
+ * and inventory, containers, hordes, clock and RNG state. Storage (localStorage,
+ * file download) is the view layer's job; this module only produces strings.
+ */
+
+interface SavedState extends Omit<GameState, 'world' | 'rng'> {
+  world: WorldData;
+  rngState: number;
+}
+
+export function serializeGameState(state: GameState): string {
+  const { world, rng, ...rest } = state;
+  const saved: SavedState = { ...rest, world: world.toData(), rngState: rng.state };
+  return JSON.stringify(saved);
+}
+
+export function deserializeGameState(json: string): GameState {
+  const saved = JSON.parse(json) as SavedState;
+  if (saved.version !== SAVE_VERSION) throw new Error(`Unsupported save version ${saved.version}`);
+  const { world, rngState, ...rest } = saved;
+  const rng = new Rng(0);
+  rng.state = rngState >>> 0;
+  return { ...rest, world: WorldGrid.fromData(world), rng };
+}
+
+/** Stable hash of a serialized state, for determinism checks. */
+export function hashState(state: GameState): string {
+  const text = serializeGameState(state);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = Math.imul(h2 + c, 2246822519) >>> 0;
+  }
+  return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+}

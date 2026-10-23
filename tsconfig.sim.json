@@ -1,0 +1,10 @@
+{
+  "//": "Headless enforcement: core/data/sim compile WITHOUT the DOM lib, so any use of window/document/localStorage is a type error.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src/core", "src/data", "src/sim"],
+  "exclude": ["src/**/*.test.ts"]
+}

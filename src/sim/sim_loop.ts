@@ -1,0 +1,120 @@
+import { EventBus } from '../core/event_bus';
+import { SIM_DT, GAME_SECONDS_PER_TICK, advanceClock, ambientLight } from '../core/clock';
+import type { Vec3 } from '../core/types';
+import type { GameState, Human } from './game_state';
+import type { SimContext } from './context';
+import type { MessageTone, SimEvents, SoundType } from './events';
+import type { PlayerIntent } from './intent';
+import { updatePlayer } from './entities/player_controller';
+import { updateBody, regenerateHealth } from './entities/body_health';
+import { updateVitals, isWellFed } from './entities/survival_vitals';
+import { skillLevel, traitBonus } from './entities/skills_tracker';
+import { separateActors } from './entities/separation';
+import { attachSkillHooks, trackPassiveSkills } from './entities/skill_hooks';
+import { killHumanIfDead, } from './combat/damage';
+import { skillsOf } from './combat/combat_resolver';
+import { computeFov, applyVisibility, visionRange } from './world/fov';
+import { viewLevel } from './entities/actor';
+import { attachHearing, updateZombies } from './ai/zombie_fsm';
+import { attachDirector, updateDirector } from './ai/meta_director';
+import { updateNpcs } from './ai/npc_brain';
+
+export interface DebugSound { origin: Vec3; radius: number; type: SoundType; age: number; }
+export interface LogMessage { text: string; tone: MessageTone; tick: number; }
+
+const FOV_INTERVAL_TICKS = 3;
+const MAX_CORPSES = 80;
+
+/**
+ * Deterministic fixed-step simulation. Owns the transient runtime pieces
+ * (event bus, visibility cache, debug/sound history) around a GameState.
+ * Recreate it after loading a save; it re-wires its subscribers.
+ */
+export class Simulation implements SimContext {
+  readonly bus = new EventBus<SimEvents>();
+  visible = new Set<number>();
+  sounds: DebugSound[] = [];
+  messages: LogMessage[] = [];
+  /** Bumped whenever the visible set or the world's static layout changes. */
+  worldVersion = 0;
+
+  constructor(public state: GameState) {
+    attachHearing(this);
+    attachDirector(this);
+    attachSkillHooks(this);
+    this.bus.on('SOUND_EMITTED', (s) => {
+      this.sounds.push({ origin: s.origin, radius: s.radius, type: s.sourceType, age: 0 });
+      if (this.sounds.length > 64) this.sounds.shift();
+    });
+    this.bus.on('MESSAGE', (m) => {
+      this.messages.push({ text: m.text, tone: m.tone, tick: this.state.tick });
+      if (this.messages.length > 40) this.messages.shift();
+    });
+    this.bus.on('EDGE_BROKEN', () => this.worldVersion++);
+    this.bus.on('PLANK_NAILED', () => this.worldVersion++);
+    this.bus.on('ACTOR_DIED', (e) => {
+      if (e.actorId === this.state.player.actor.id) this.state.gameOver = e.cause;
+    });
+    this.refreshFov();
+  }
+
+  step(intent: PlayerIntent): void {
+    const s = this.state;
+    if (s.gameOver) return;
+    s.tick++;
+    advanceClock(s.clock, GAME_SECONDS_PER_TICK);
+    const dt = SIM_DT;
+    const lvlBefore = viewLevel(s.player.actor);
+    updatePlayer(this, intent, dt);
+    updateNpcs(this, dt);
+    updateZombies(this, dt);
+    separateActors(this.state, dt);
+    for (const h of [s.player as Human, ...s.npcs]) this.updateHuman(h, dt);
+    trackPassiveSkills(this, dt);
+    updateDirector(this, dt);
+    this.pruneCorpses(dt);
+    if (s.tick % FOV_INTERVAL_TICKS === 0 || viewLevel(s.player.actor) !== lvlBefore) this.refreshFov();
+    for (const snd of this.sounds) snd.age += dt;
+    this.sounds = this.sounds.filter((snd) => snd.age < 2.5);
+  }
+
+  private updateHuman(h: Human, dt: number): void {
+    if (h.actor.dead) return;
+    const moving = Math.abs(h.actor.vel.x) + Math.abs(h.actor.vel.y) > 0.05;
+    const s = skillsOf(h);
+    updateBody(h.body, dt, GAME_SECONDS_PER_TICK);
+    updateVitals(h.vitals, h.body, dt, GAME_SECONDS_PER_TICK, {
+      moving, sprinting: h.actor.stance === 'SPRINT' && moving, aiming: h.actor.stance === 'AIM_STANCE',
+    }, skillLevel(s, 'Fitness'));
+    regenerateHealth(h.body, dt, isWellFed(h.vitals));
+    if (h.vitals.zombieInfection >= 100) h.body.health = 0;
+    killHumanIfDead(this, h, h.vitals.zombieInfection >= 100 ? 'Succumbed to the infection' : 'Bled out');
+  }
+
+  private pruneCorpses(dt: number): void {
+    let corpses = 0;
+    for (const z of this.state.zombies) if (z.actor.dead) { z.corpseAge += dt; corpses++; }
+    if (corpses <= MAX_CORPSES) return;
+    let oldest = -1;
+    let age = -1;
+    this.state.zombies.forEach((z, i) => { if (z.actor.dead && z.corpseAge > age) { age = z.corpseAge; oldest = i; } });
+    if (oldest >= 0) this.state.zombies.splice(oldest, 1);
+  }
+
+  /** Recompute the player's field of view and update tile seen-states. */
+  refreshFov(): void {
+    const p = this.state.player;
+    const a = p.actor;
+    const range = visionRange(ambientLight(this.state.clock), traitBonus(p.skills, 'sightBonus'));
+    const next = a.dead ? [] : computeFov(this.state.world, a.pos.x, a.pos.y, viewLevel(a), a.facing, range);
+    this.visible = applyVisibility(this.state.world, this.visible, next);
+    this.worldVersion++;
+  }
+
+  /** Is the tile under an actor currently visible to the player? */
+  isVisible(x: number, y: number, z: number): boolean {
+    const w = this.state.world;
+    if (!w.inBounds(Math.floor(x), Math.floor(y), z)) return false;
+    return this.visible.has(w.index(Math.floor(x), Math.floor(y), z));
+  }
+}

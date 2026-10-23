@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** Machine-enforced AGENTS.md rules. */
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : [];
+  });
+}
+
+const ROOT = join(__dirname, '..', 'src');
+const headless = ['core', 'data', 'sim'].flatMap((d) => files(join(ROOT, d)));
+
+describe('architecture rules', () => {
+  it('no source file exceeds 300 lines', () => {
+    const tooLong = files(ROOT)
+      .map((f) => ({ f, n: readFileSync(f, 'utf8').split('\n').length }))
+      .filter((x) => x.n > 300);
+    expect(tooLong).toEqual([]);
+  });
+
+  it('core/data/sim never import pixi.js or the view', () => {
+    const bad = headless.filter((f) => /from\s+['"](pixi\.js|.*\/view\/)/.test(readFileSync(f, 'utf8')));
+    expect(bad).toEqual([]);
+  });
+
+  it('core/data/sim never touch DOM globals or nondeterministic APIs', () => {
+    const pattern = /\b(window|document|navigator|globalThis)\s*[.[]|\b(localStorage|sessionStorage|requestAnimationFrame)\b|Math\.random|Date\.now|performance\.now/;
+    const bad = headless.filter((f) => {
+      const code = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      return pattern.test(code);
+    });
+    expect(bad).toEqual([]);
+  });
+});

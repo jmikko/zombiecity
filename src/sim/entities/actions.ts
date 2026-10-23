@@ -1,0 +1,140 @@
+import type { SimContext } from '../context';
+import { emitSound, message } from '../context';
+import type { Human, TimedAction } from '../game_state';
+import type { BodyRegionId } from '../../core/types';
+import {
+  applyBandage, applySplint, disinfect, stitch, removeBandage, region, REGION_NAMES, type MedicalAction,
+} from './body_health';
+import { countOf, removeItem, SCAVENGE_TIME, SCAVENGE_SOUND_RADIUS } from './inventory';
+import { addPlank, canBarricade, BARRICADE_TIME } from '../world/construction';
+import { finishReload, RELOAD_TIME, reloadAmount } from '../combat/firearms';
+import { skillLevel } from './skills_tracker';
+import { skillsOf } from '../combat/combat_resolver';
+
+/** Timed actions: scavenging, barricading, reloading, medical treatment. */
+
+export const MEDICAL_TIME = 2.5;
+
+export function startAction(h: Human, action: Omit<TimedAction, 'elapsed' | 'soundTimer'>): void {
+  h.action = { ...action, elapsed: 0, soundTimer: 0 };
+}
+
+export function startLoot(h: Human, containerId: number): void {
+  startAction(h, { kind: 'LOOT', duration: SCAVENGE_TIME, containerId });
+}
+
+export function startBarricade(h: Human, edge: TimedAction['edge']): void {
+  const time = BARRICADE_TIME * (1 - 0.06 * skillLevel(skillsOf(h), 'Carpentry'));
+  startAction(h, { kind: 'BARRICADE', duration: time, edge });
+}
+
+export function startReload(ctx: SimContext, h: Human): boolean {
+  if (reloadAmount(h) <= 0) {
+    if (h === ctx.state.player) message(ctx, 'No ammunition to load.', 'warn');
+    return false;
+  }
+  startAction(h, { kind: 'RELOAD', duration: RELOAD_TIME });
+  return true;
+}
+
+/** Item consumed by a medical action (null = none needed). */
+export function medicalItemFor(action: MedicalAction, items: Human['inventory']['items']): string | null | undefined {
+  switch (action) {
+    case 'BANDAGE': return countOf(items, 'Bandage') > 0 ? 'Bandage' : undefined;
+    case 'DIRTY_BANDAGE': return countOf(items, 'RippedSheet') > 0 ? 'RippedSheet' : undefined;
+    case 'DISINFECT': return countOf(items, 'Disinfectant') > 0 ? 'Disinfectant' : undefined;
+    case 'STITCH': return countOf(items, 'SutureNeedle') > 0 ? 'SutureNeedle' : undefined;
+    case 'SPLINT': return countOf(items, 'Splint') > 0 ? 'Splint' : undefined;
+    case 'REMOVE_BANDAGE': return null;
+  }
+}
+
+export function startMedical(ctx: SimContext, h: Human, action: MedicalAction, regionId: BodyRegionId): boolean {
+  const itemId = medicalItemFor(action, h.inventory.items);
+  if (itemId === undefined) {
+    if (h === ctx.state.player) message(ctx, 'You lack the supplies for that.', 'warn');
+    return false;
+  }
+  if (region(h.body, regionId).wounds.length === 0) return false;
+  const time = action === 'REMOVE_BANDAGE' ? 0.6 : MEDICAL_TIME * (1 - 0.08 * skillLevel(skillsOf(h), 'FirstAid'));
+  startAction(h, { kind: 'MEDICAL', duration: time, medical: { action, region: regionId, itemId } });
+  return true;
+}
+
+function applyMedical(ctx: SimContext, h: Human, a: TimedAction): void {
+  const m = a.medical;
+  if (!m) return;
+  let ok = false;
+  switch (m.action) {
+    case 'BANDAGE': ok = applyBandage(h.body, m.region, false); break;
+    case 'DIRTY_BANDAGE': ok = applyBandage(h.body, m.region, true); break;
+    case 'DISINFECT': ok = disinfect(h.body, m.region); break;
+    case 'STITCH': ok = stitch(h.body, m.region); break;
+    case 'SPLINT': ok = applySplint(h.body, m.region); break;
+    case 'REMOVE_BANDAGE': ok = removeBandage(h.body, m.region); break;
+  }
+  if (!ok) {
+    if (h === ctx.state.player) message(ctx, 'That treatment does nothing here.', 'warn');
+    return;
+  }
+  if (m.itemId) removeItem(h.inventory.items, m.itemId, 1);
+  ctx.bus.emit('MEDICAL_APPLIED', { actorId: h.actor.id, action: m.action, region: m.region });
+  if (h === ctx.state.player) message(ctx, `Treated ${REGION_NAMES[m.region].toLowerCase()} (${m.action.toLowerCase().replace('_', ' ')}).`, 'good');
+}
+
+function complete(ctx: SimContext, h: Human, a: TimedAction): void {
+  switch (a.kind) {
+    case 'LOOT': {
+      const c = ctx.state.containers.find((it) => it.id === a.containerId);
+      if (!c) return;
+      c.searched = true;
+      ctx.bus.emit('CONTAINER_SEARCHED', { actorId: h.actor.id, containerId: c.id });
+      return;
+    }
+    case 'BARRICADE': {
+      if (!a.edge) return;
+      const hp = addPlank(ctx.state.world, a.edge, h.inventory.items);
+      if (hp === null) {
+        if (h === ctx.state.player) message(ctx, `Cannot barricade: ${canBarricade(ctx.state.world, a.edge, h.inventory.items)}`, 'warn');
+        return;
+      }
+      emitSound(ctx, h.actor.pos, 'HAMMERING', h.actor.id);
+      ctx.bus.emit('PLANK_NAILED', { actorId: h.actor.id, edge: a.edge, hp });
+      if (h === ctx.state.player) message(ctx, `Plank nailed (${hp / 25}/4).`, 'good');
+      return;
+    }
+    case 'RELOAD': {
+      const n = finishReload(h);
+      if (h === ctx.state.player && n > 0) message(ctx, `Reloaded ${n} rounds.`);
+      return;
+    }
+    case 'MEDICAL':
+      applyMedical(ctx, h, a);
+  }
+}
+
+/** Advance the current timed action; emits periodic noise. */
+export function updateAction(ctx: SimContext, h: Human, dt: number): void {
+  const a = h.action;
+  if (!a) return;
+  a.elapsed += dt;
+  a.soundTimer -= dt;
+  if (a.soundTimer <= 0) {
+    if (a.kind === 'LOOT') {
+      emitSound(ctx, h.actor.pos, 'RUMMAGE', h.actor.id, SCAVENGE_SOUND_RADIUS);
+      a.soundTimer = 1.0;
+    } else if (a.kind === 'BARRICADE' && a.elapsed > 0) {
+      emitSound(ctx, h.actor.pos, 'HAMMERING', h.actor.id);
+      a.soundTimer = 0.8;
+    } else a.soundTimer = 1.0;
+  }
+  if (a.elapsed >= a.duration) {
+    h.action = null;
+    complete(ctx, h, a);
+  }
+}
+
+/** Movement cancels everything except reloading. */
+export function cancelOnMove(h: Human): void {
+  if (h.action && h.action.kind !== 'RELOAD') h.action = null;
+}

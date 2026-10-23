@@ -1,0 +1,132 @@
+import { Sprite, type Container } from 'pixi.js';
+import { SeenState, TileFlags } from '../core/types';
+import { worldToScreen } from '../core/iso_math';
+import type { WorldGrid } from '../sim/world/chunk_manager';
+import { edgeStructure, barricadeHp, EDGE_MASKS } from '../sim/world/tile_flags';
+import { plankCount } from '../sim/world/construction';
+import { stairProgress, findRunAt, type StairRun } from '../sim/world/stairs';
+import { WallMat } from '../data/materials';
+import type { TextureBank, WallState } from './textures';
+import { visibilityOf, tintFor, variantFor, bestSeen, type TileVisibility } from './lighting_mask';
+import { isCut, occludesViewer, FADE_ALPHA, type Cutaway } from './cutaway';
+import { depthFloor, depthStairs, depthWall, depthPlanks, depthFurniture } from './depth_sorter';
+
+/** Pooled sprites for static architecture inside the camera window. */
+
+export interface TileView {
+  cut: Cutaway;
+  ambient: number;
+  /** World-pixel rectangle that must be covered (camera viewport + margin). */
+  minSX: number; maxSX: number; minSY: number; maxSY: number;
+}
+
+export class TileLayer {
+  private pool: Sprite[] = [];
+  private used = 0;
+
+  constructor(private scene: Container, private bank: TextureBank) {}
+
+  private sprite(key: string, x: number, y: number, z: number, tint: number, alpha: number, zIndex: number): void {
+    const e = this.bank.get(key);
+    if (!e) return;
+    let s = this.pool[this.used];
+    if (!s) {
+      s = new Sprite(e.texture);
+      s.roundPixels = true;
+      this.pool.push(s);
+      this.scene.addChild(s);
+    }
+    this.used++;
+    const p = worldToScreen(x, y, z);
+    s.texture = e.texture;
+    s.x = p.x + e.ox;
+    s.y = p.y + e.oy;
+    s.tint = tint;
+    s.alpha = alpha;
+    s.zIndex = zIndex;
+    s.visible = true;
+  }
+
+  rebuild(world: WorldGrid, v: TileView): void {
+    this.used = 0;
+    const c = v.cut;
+    // Tile range whose projection may intersect the viewport, per level.
+    for (let z = 0; z < world.levels; z++) {
+      const off = z * 96;
+      const a0 = (v.minSY + off - 140) / 16;   // (x + y) range
+      const a1 = (v.maxSY + off + 140) / 16;
+      const b0 = (v.minSX - 64) / 32;          // (x - y) range
+      const b1 = (v.maxSX + 64) / 32;
+      const xMin = Math.max(0, Math.floor((a0 + b0) / 2));
+      const xMax = Math.min(world.width - 1, Math.ceil((a1 + b1) / 2));
+      for (let x = xMin; x <= xMax; x++) {
+        const yMin = Math.max(0, Math.floor(Math.max(a0 - x, x - b1)));
+        const yMax = Math.min(world.height - 1, Math.ceil(Math.min(a1 - x, x - b0)));
+        for (let y = yMin; y <= yMax; y++) this.tile(world, v, x, y, z, z > c.level);
+      }
+    }
+    for (let i = this.used; i < this.pool.length; i++) (this.pool[i] as Sprite).visible = false;
+  }
+
+  private tile(world: WorldGrid, v: TileView, x: number, y: number, z: number, above: boolean): void {
+    const c = v.cut;
+    const f = world.flags(x, y, z);
+    if (f === 0) return;
+    const interior = (f & TileFlags.INTERIOR_TILE) !== 0;
+    const seen = world.seen(x, y, z);
+    const ownCut = above && isCut(world, c, x, y, z);
+    const vis = visibilityOf(seen, above);
+    const fade = (isWall: boolean): number => (occludesViewer(c, x, y, z, isWall) ? FADE_ALPHA : 1);
+    if (vis === 'UNSEEN' && z > 0 && z === c.level && (f & TileFlags.SOLID_FLOOR)) {
+      // Unexplored floor on the viewer's storey hides the storey below.
+      this.sprite(`floor:${world.get('floorId', x, y, z)}:normal`, x, y, z, 0x000000, 1, depthFloor(x, y, z));
+    }
+    if (!ownCut && vis !== 'UNSEEN') {
+      const tint = tintFor(vis, v.ambient, interior);
+      const variant = variantFor(vis);
+      if (f & TileFlags.STAIRS_UP) {
+        const ri = findRunAt(world, x, y, z);
+        const run = world.stairs[ri] as StairRun | undefined;
+        const k = run ? Math.min(2, Math.max(0, Math.floor(stairProgress(run, x + 0.5, y + 0.5) * 3))) : 0;
+        this.sprite(`stair:${k}:${variant}`, x, y, z, tint, fade(false), depthStairs(x, y, z));
+      } else if (f & (TileFlags.SOLID_FLOOR | TileFlags.ROOF)) {
+        const id = world.get('floorId', x, y, z);
+        this.sprite(`floor:${id}:${variant}`, x, y, z, tint, above ? fade(false) : 1, depthFloor(x, y, z));
+      }
+      const fid = world.get('furnitureId', x, y, z);
+      if (fid > 0) this.sprite(`furn:${fid}:${variant}`, x, y, z, tint, fade(true), depthFurniture(x, y, z));
+    }
+    this.edge(world, v, x, y, z, 'N', above, seen, fade(true));
+    this.edge(world, v, x, y, z, 'W', above, seen, fade(true));
+  }
+
+  private edge(
+    world: WorldGrid, v: TileView, x: number, y: number, z: number, edge: 'N' | 'W', above: boolean, seen: SeenState, alpha: number,
+  ): void {
+    const s = edgeStructure(world, x, y, z, edge);
+    if (s === 'NONE') return;
+    const nx = edge === 'W' ? x - 1 : x;
+    const ny = edge === 'N' ? y - 1 : y;
+    if (above && isCut(world, v.cut, x, y, z, nx, ny)) return;
+    const vis: TileVisibility = visibilityOf(bestSeen(seen, world.seen(nx, ny, z)), above);
+    if (vis === 'UNSEEN') return;
+    const m = EDGE_MASKS[edge];
+    const f = world.flags(x, y, z);
+    let st: WallState = 'solid';
+    if (s === 'WINDOW') st = f & m.broken ? 'window_broken' : f & m.open ? 'window_open' : 'window';
+    if (s === 'DOOR') st = f & m.broken ? 'door_broken' : f & m.open ? 'door_open' : 'door';
+    const mat = world.get(edge === 'N' ? 'northId' : 'westId', x, y, z) || WallMat.SIDING;
+    const interior = world.has(x, y, z, TileFlags.INTERIOR_TILE) || world.has(nx, ny, z, TileFlags.INTERIOR_TILE);
+    const tint = tintFor(vis, v.ambient, interior);
+    this.sprite(`wall:${edge}:${mat}:${st}:${variantFor(vis)}`, x, y, z, tint, alpha, depthWall(x, y, z, edge));
+    if (barricadeHp(world, x, y, z, edge) > 0) {
+      const n = Math.min(4, plankCount(world, { x, y, z, edge }));
+      this.sprite(`planks:${edge}:${n}`, x, y, z, tint, alpha, depthPlanks(x, y, z));
+    }
+  }
+
+  destroy(): void {
+    for (const s of this.pool) s.destroy();
+    this.pool = [];
+  }
+}

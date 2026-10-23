@@ -1,0 +1,111 @@
+import type { SimContext } from '../context';
+import { emitSound } from '../context';
+import type { Human, PlayerState } from '../game_state';
+import type { PlayerIntent } from '../intent';
+import type { Stance } from '../../core/types';
+import { normalize } from '../../core/vec';
+import { faceToward } from './actor';
+import { moveActor } from './movement';
+import { canSprint, moveSpeedMult } from './body_health';
+import { encumbranceSpeedMult } from './inventory';
+import { skillLevel, traitMult, type SkillsState } from './skills_tracker';
+import { applyUiCommand } from './ui_commands';
+import { cancelOnMove, startReload, updateAction } from './actions';
+import { interact, tryBarricade } from './interactions';
+import { updateCombat, startMeleeSwing, shoveOrStomp, skillsOf } from '../combat/combat_resolver';
+import { fireWeapon } from '../combat/firearms';
+import { weaponOf } from '../../data/items_registry';
+import { SOUND_RADII, type SoundType } from '../events';
+
+/** Translate PlayerIntent into movement, stance, combat and actions. */
+
+export const WALK_SPEED = 2.8;
+export const SPRINT_SPEED = 4.6;
+export const SNEAK_SPEED = 1.3;
+export const AIM_SPEED_MULT = 0.45;
+export const STRIDE = 0.9;
+
+export function stanceSpeed(stance: Stance): number {
+  switch (stance) {
+    case 'SPRINT': return SPRINT_SPEED;
+    case 'SNEAK': return SNEAK_SPEED;
+    case 'AIM_STANCE': return WALK_SPEED * AIM_SPEED_MULT;
+    case 'PRONE': return 0;
+    default: return WALK_SPEED;
+  }
+}
+
+/** Final movement speed for a human in a stance (injuries, load, exhaustion). */
+export function humanMoveSpeed(h: Human, stance: Stance): number {
+  const s = skillsOf(h);
+  let v = stanceSpeed(stance) * moveSpeedMult(h.body) * encumbranceSpeedMult(h.inventory, skillLevel(s, 'Strength'));
+  if (h.vitals.endurance < 10 && stance !== 'SPRINT') v *= 0.8;
+  return v;
+}
+
+export function footstepRadius(stance: Stance, skills: SkillsState | null): number {
+  const type: SoundType = stance === 'SPRINT' ? 'SPRINT_STEP' : stance === 'SNEAK' ? 'SNEAK_STEP' : 'WALK_STEP';
+  let r: number = SOUND_RADII[type];
+  if (stance === 'SNEAK') r *= 1 - 0.06 * skillLevel(skills, 'Sneaking');
+  return r * traitMult(skills, 'noiseMult');
+}
+
+/** Move a human with a stance, emitting footsteps. Returns distance moved. */
+export function walkHuman(ctx: SimContext, h: Human, dirX: number, dirY: number, stance: Stance, dt: number): number {
+  const a = h.actor;
+  const n = normalize(dirX, dirY);
+  const speed = humanMoveSpeed(h, stance);
+  const ox = a.pos.x;
+  const oy = a.pos.y;
+  moveActor(ctx.state.world, a, n.x * speed * dt, n.y * speed * dt);
+  const dx = a.pos.x - ox;
+  const dy = a.pos.y - oy;
+  a.vel = { x: dx / dt, y: dy / dt };
+  const moved = Math.sqrt(dx * dx + dy * dy);
+  h.stepAccum += moved;
+  if (h.stepAccum >= STRIDE) {
+    h.stepAccum = 0;
+    const type: SoundType = stance === 'SPRINT' ? 'SPRINT_STEP' : stance === 'SNEAK' ? 'SNEAK_STEP' : 'WALK_STEP';
+    emitSound(ctx, a.pos, type, a.id, footstepRadius(stance, skillsOf(h)), 0.3);
+  }
+  return moved;
+}
+
+export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number): void {
+  const p: PlayerState = ctx.state.player;
+  const a = p.actor;
+  if (a.dead) return;
+  for (const cmd of intent.commands) applyUiCommand(ctx, cmd);
+
+  if (intent.aimAt) faceToward(a, intent.aimAt.x, intent.aimAt.y);
+  const moving = Math.abs(intent.moveX) + Math.abs(intent.moveY) > 1e-6;
+  const sprintOk = canSprint(p.body) && p.vitals.endurance > 5;
+  let stance: Stance;
+  if (intent.aim) stance = 'AIM_STANCE';
+  else if (moving && intent.sprint && sprintOk) stance = 'SPRINT';
+  else if (intent.sneak) stance = 'SNEAK';
+  else stance = moving ? 'WALK' : 'STAND';
+  a.stance = stance;
+
+  if (moving) {
+    cancelOnMove(p);
+    walkHuman(ctx, p, intent.moveX, intent.moveY, stance, dt);
+  } else {
+    a.vel = { x: 0, y: 0 };
+  }
+
+  if (stance === 'AIM_STANCE') p.combat.aimTime += moving ? dt * 0.4 : dt;
+  else p.combat.aimTime = 0;
+
+  updateCombat(ctx, p, dt, true);
+  if (intent.attack && !p.action) {
+    const w = weaponOf(p.equipped);
+    if (w.kind === 'FIREARM' && stance === 'AIM_STANCE') fireWeapon(ctx, p, true);
+    else startMeleeSwing(ctx, p);
+  }
+  if (intent.shove && !p.action) shoveOrStomp(ctx, p);
+  if (intent.interact && !p.action) interact(ctx, p);
+  if (intent.barricade && !p.action) tryBarricade(ctx, p);
+  if (intent.reload && !p.action) startReload(ctx, p);
+  updateAction(ctx, p, dt);
+}

@@ -1,0 +1,191 @@
+import type { EdgeRef, Vec2, Vec3, BodyRegionId } from '../core/types';
+import { Rng } from '../core/rng';
+import { createClock, type ClockState } from '../core/clock';
+import type { WorldGrid } from './world/chunk_manager';
+import type { BuildingInfo } from './world/map_types';
+import type { Actor } from './entities/actor';
+import type { BodyHealth, MedicalAction } from './entities/body_health';
+import type { Vitals } from './entities/survival_vitals';
+import type { Container, Inventory } from './entities/inventory';
+import type { SkillsState } from './entities/skills_tracker';
+import type { ZombieType } from '../data/zombies_registry';
+
+/** Root serializable state. Everything the simulation needs lives here. */
+
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL';
+
+export interface TimedAction {
+  kind: ActionKind;
+  elapsed: number;       // sim seconds
+  duration: number;
+  soundTimer: number;
+  containerId?: number;
+  edge?: EdgeRef;
+  medical?: { action: MedicalAction; region: BodyRegionId; itemId: string | null };
+}
+
+export interface CombatState {
+  cooldown: number;          // sim seconds until next swing / shot
+  windup: number;            // > 0 while a melee swing is travelling
+  swingWeapon: string | null;
+  aimTime: number;           // seconds spent steady in aim stance
+  shoveCooldown: number;
+  lastShoveTarget: number;
+}
+
+export interface Human {
+  actor: Actor;
+  name: string;
+  body: BodyHealth;
+  vitals: Vitals;
+  inventory: Inventory;
+  equipped: string | null;   // item id in hand (null = fists)
+  loadedAmmo: number;
+  action: TimedAction | null;
+  combat: CombatState;
+  stepAccum: number;         // distance since last footstep sound
+}
+
+export interface PlayerState extends Human {
+  skills: SkillsState;
+}
+
+export type NpcArchetype = 'FRIENDLY_TRADER' | 'CAUTIOUS_NEUTRAL' | 'HOSTILE_RAIDER';
+export type NpcMode = 'GUARD' | 'FIGHT' | 'FLEE' | 'HEAL' | 'TRADE' | 'HOSTILE';
+
+export interface NpcBrain {
+  mode: NpcMode;
+  timer: number;
+  targetId: number;
+  path: number[];            // flattened [x, y, z, ...] tile waypoints
+  pathIdx: number;
+  repathTimer: number;
+  goal: Vec3 | null;
+}
+
+export interface NpcState extends Human {
+  archetype: NpcArchetype;
+  brain: NpcBrain;
+  home: Vec3;
+  hostile: boolean;
+}
+
+export type ZombieMode =
+  'DORMANT' | 'WANDER' | 'INVESTIGATE_SOUND' | 'PURSUE' | 'ATTACK' | 'BASH' | 'SCREAM' | 'PRONE';
+
+export interface ZombieAI {
+  mode: ZombieMode;
+  resumeMode: ZombieMode;    // mode to return to after PRONE / SCREAM / BASH
+  timer: number;
+  target: Vec3 | null;       // investigate / last-known position
+  targetId: number;          // pursued actor id, -1 = none
+  lostTimer: number;
+  path: number[];
+  pathIdx: number;
+  needsPath: boolean;
+  repathTimer: number;
+  wanderDir: Vec2;
+  bash: EdgeRef | null;
+  screamCooldown: number;
+  senseTimer: number;
+  stuckTimer: number;
+  lastPos: Vec2;
+  heardIntensity: number;
+}
+
+export interface ZombieState {
+  actor: Actor;
+  type: ZombieType;
+  hp: number;
+  maxHp: number;
+  ai: ZombieAI;
+  attackCooldown: number;
+  attackWindup: number;
+  shoveHits: number;
+  shoveDecay: number;
+  corpseAge: number;
+}
+
+export interface Horde {
+  id: number;
+  x: number;
+  y: number;
+  count: number;
+  target: Vec3 | null;
+}
+
+export interface DirectorState {
+  hordes: Horde[];
+  nextEventAt: number;       // game seconds
+  nextRespawnAt: number;
+}
+
+export type MapKind = 'test' | 'neighborhood';
+
+export interface GameState {
+  version: number;
+  seed: number;
+  mapKind: MapKind;
+  tick: number;
+  clock: ClockState;
+  rng: Rng;
+  nextId: number;
+  world: WorldGrid;
+  buildings: BuildingInfo[];
+  containers: Container[];
+  player: PlayerState;
+  npcs: NpcState[];
+  zombies: ZombieState[];
+  director: DirectorState;
+  gameOver: string | null;
+}
+
+export const SAVE_VERSION = 1;
+
+export function allocId(state: GameState): number {
+  return state.nextId++;
+}
+
+export function createCombatState(): CombatState {
+  return { cooldown: 0, windup: 0, swingWeapon: null, aimTime: 0, shoveCooldown: 0, lastShoveTarget: -1 };
+}
+
+export function createDirector(): DirectorState {
+  return { hordes: [], nextEventAt: 6 * 3600 + 8 * 3600, nextRespawnAt: 10 * 3600 };
+}
+
+export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid): Omit<GameState, 'player'> {
+  return {
+    version: SAVE_VERSION,
+    seed,
+    mapKind,
+    tick: 0,
+    clock: createClock(1, 8, 0),
+    rng: new Rng(seed ^ 0x9e3779b9),
+    nextId: 1,
+    world,
+    buildings: [],
+    containers: [],
+    npcs: [],
+    zombies: [],
+    director: createDirector(),
+    gameOver: null,
+  };
+}
+
+/** All living humans (player first, then NPCs). */
+export function livingHumans(state: GameState): Human[] {
+  const out: Human[] = [];
+  if (!state.player.actor.dead) out.push(state.player);
+  for (const n of state.npcs) if (!n.actor.dead) out.push(n);
+  return out;
+}
+
+export function findHuman(state: GameState, id: number): Human | null {
+  if (state.player.actor.id === id) return state.player;
+  return state.npcs.find((n) => n.actor.id === id) ?? null;
+}
+
+export function findZombie(state: GameState, id: number): ZombieState | null {
+  return state.zombies.find((z) => z.actor.id === id) ?? null;
+}

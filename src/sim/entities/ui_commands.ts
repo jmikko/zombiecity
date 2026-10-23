@@ -1,0 +1,101 @@
+import type { SimContext } from '../context';
+import { message } from '../context';
+import type { PlayerState } from '../game_state';
+import { allocId } from '../game_state';
+import type { UiCommand } from '../intent';
+import { ITEMS } from '../../data/items_registry';
+import { addItem, countOf, removeItem, transferItem, type Container } from './inventory';
+import { consumeFood } from './survival_vitals';
+import { startMedical } from './actions';
+import { viewLevel } from './actor';
+import { dist } from '../../core/vec';
+import { beginTrade, endTrade, executeTrade } from '../ai/npc_trade';
+
+/** Apply discrete UI commands issued by the view (inventory, medical, trade). */
+
+export const CONTAINER_REACH = 2.2;
+
+export function containerInReach(p: PlayerState, c: Container): boolean {
+  return c.z === viewLevel(p.actor) && dist(p.actor.pos.x, p.actor.pos.y, c.x + 0.5, c.y + 0.5) <= CONTAINER_REACH;
+}
+
+/** Unload a firearm's magazine back into the inventory before switching. */
+function unloadFirearm(p: PlayerState): void {
+  const ammo = p.equipped ? ITEMS.get(p.equipped)?.weapon?.ammoItem : undefined;
+  if (ammo && p.loadedAmmo > 0) addItem(p.inventory.items, ammo, p.loadedAmmo);
+  p.loadedAmmo = 0;
+}
+
+function groundPile(ctx: SimContext, p: PlayerState): Container {
+  const tx = Math.floor(p.actor.pos.x);
+  const ty = Math.floor(p.actor.pos.y);
+  const z = viewLevel(p.actor);
+  let pile = ctx.state.containers.find((c) => c.x === tx && c.y === ty && c.z === z && c.name === 'Ground');
+  if (!pile) {
+    pile = { id: allocId(ctx.state), x: tx, y: ty, z, name: 'Ground', items: [], searched: true };
+    ctx.state.containers.push(pile);
+  }
+  return pile;
+}
+
+export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
+  const p = ctx.state.player;
+  if (p.actor.dead) return;
+  switch (cmd.type) {
+    case 'TAKE':
+    case 'PUT': {
+      const c = ctx.state.containers.find((it) => it.id === cmd.containerId);
+      if (!c || !c.searched || !containerInReach(p, c)) return;
+      if (cmd.type === 'PUT' && cmd.itemId === p.equipped && countOf(p.inventory.items, cmd.itemId) <= cmd.count) {
+        unloadFirearm(p);
+        p.equipped = null;
+      }
+      if (cmd.type === 'TAKE') transferItem(c.items, p.inventory.items, cmd.itemId, cmd.count);
+      else transferItem(p.inventory.items, c.items, cmd.itemId, cmd.count);
+      return;
+    }
+    case 'EQUIP': {
+      if (cmd.itemId !== null && countOf(p.inventory.items, cmd.itemId) < 1) return;
+      if (cmd.itemId !== null && !ITEMS.get(cmd.itemId)?.weapon) return;
+      unloadFirearm(p);
+      p.equipped = cmd.itemId;
+      message(ctx, cmd.itemId ? `Equipped ${ITEMS.get(cmd.itemId)?.name}.` : 'Unarmed.');
+      return;
+    }
+    case 'USE': {
+      const def = ITEMS.get(cmd.itemId);
+      if (!def || countOf(p.inventory.items, cmd.itemId) < 1) return;
+      if (def.food) {
+        removeItem(p.inventory.items, cmd.itemId, 1);
+        consumeFood(p.vitals, def.food);
+        message(ctx, `You consume the ${def.name.toLowerCase()}.`, 'good');
+      } else if (def.medical === 'PAINKILLERS') {
+        removeItem(p.inventory.items, cmd.itemId, 1);
+        p.body.painkillerTimer = 4 * 3600;
+        message(ctx, 'You take painkillers.', 'good');
+      }
+      return;
+    }
+    case 'DROP': {
+      if (countOf(p.inventory.items, cmd.itemId) < cmd.count) return;
+      if (cmd.itemId === p.equipped && countOf(p.inventory.items, cmd.itemId) <= cmd.count) {
+        unloadFirearm(p);
+        p.equipped = null;
+      }
+      transferItem(p.inventory.items, groundPile(ctx, p).items, cmd.itemId, cmd.count);
+      return;
+    }
+    case 'MEDICAL':
+      startMedical(ctx, p, cmd.action, cmd.region);
+      return;
+    case 'TALK':
+      beginTrade(ctx, cmd.npcId);
+      return;
+    case 'END_TRADE':
+      endTrade(ctx, cmd.npcId);
+      return;
+    case 'TRADE':
+      executeTrade(ctx, cmd.npcId, cmd.give, cmd.take);
+      return;
+  }
+}
