@@ -34,7 +34,7 @@ export class HudOverlay {
     this.help = el('div', 'hud-help panel-glass', this.root);
   }
 
-  update(sim: Simulation, extra: { debug: boolean; renderer: string; fps: number; paused: boolean }): void {
+  update(sim: Simulation, extra: { debug: boolean; renderer: string; fps: number; paused: boolean; perf?: string }): void {
     const s = sim.state;
     const p = s.player;
     const v = p.vitals;
@@ -52,7 +52,8 @@ export class HudOverlay {
     const amb = ambientLight(s.clock);
     const lvl = viewLevel(p.actor);
     setHtml(this.clock, `<div class="clock-time">${esc(formatTime(s.clock))}</div><div class="clock-sub">${amb > 0.6 ? '☀ Day' : amb > 0.3 ? '◐ Dusk' : '☾ Night'} · Floor ${lvl}${extra.paused ? ' · <b>PAUSED</b>' : ''}</div>` +
-      (extra.debug ? `<div class="clock-sub">${esc(extra.renderer)} · ${extra.fps.toFixed(0)} fps · zombies ${s.zombies.filter((z) => !z.actor.dead).length} · hordes ${s.director.hordes.length}</div>` : ''));
+      (extra.debug ? `<div class="clock-sub">${esc(extra.renderer)} · ${extra.fps.toFixed(0)} fps · zombies ${s.zombies.filter((z) => !z.actor.dead).length} · hordes ${s.director.hordes.length}</div>` +
+        (extra.perf ? `<div class="clock-sub perf">${esc(extra.perf)}</div>` : '') : ''));
     const w = weaponOf(p.equipped);
     const name = p.equipped ? ITEMS.get(p.equipped)?.name ?? p.equipped : 'Fists';
     const ammo = w.kind === 'FIREARM' && w.ammoItem ? ` · ${p.loadedAmmo}/${w.magazine} (+${countOf(p.inventory.items, w.ammoItem)})` : '';

@@ -9,6 +9,7 @@ import { drawLowWall, drawPlanks, drawRailing, drawStairBlock, drawWall, wallFra
 import { drawRoof, roofFrame } from './art/roof_art';
 import { drawFurniture, furnitureFrame } from './art/furniture_art';
 import type { Side } from './art/wall_detail';
+import { aoCode, floorCode, furnCode, lowCode, plankCode, railCode, stairCode, wallCode } from './tex_codes';
 
 export type { WallState } from './art/wall_art';
 export type { Tone } from './art/iso_draw';
@@ -28,6 +29,7 @@ const SIDES: Side[] = ['out', 'in'];
 
 export class TextureBank {
   private map = new Map<string, TexEntry>();
+  private codes = new Map<number, TexEntry>();
   /** Approximate GPU bytes held by baked textures. */
   bytes = 0;
 
@@ -37,17 +39,23 @@ export class TextureBank {
     return this.map.get(key);
   }
 
+  /** Fast numeric lookup (see tex_codes.ts) used by the per-tile rebuild loop. */
+  at(code: number): TexEntry | undefined {
+    return this.codes.get(code);
+  }
+
   get count(): number {
     return this.map.size;
   }
 
-  private bake(key: string, frame: Rectangle, draw: (g: Graphics) => void): TexEntry {
+  private bake(key: string, frame: Rectangle, draw: (g: Graphics) => void, code = -1): TexEntry {
     const g = new Graphics();
     draw(g);
     const texture = this.renderer.generateTexture({ target: g, frame, resolution: RES, antialias: true });
     g.destroy();
     const e = { texture, ox: frame.x, oy: frame.y };
     this.map.set(key, e);
+    if (code >= 0) this.codes.set(code, e);
     this.bytes += Math.ceil(frame.width * RES) * Math.ceil(frame.height * RES) * 4;
     return e;
   }
@@ -55,34 +63,39 @@ export class TextureBank {
   build(): void {
     for (const tone of TONES) {
       const p = paintFor(tone);
+      const t = tone === 'fog' ? 1 : 0;
       for (const id of Object.keys(FLOOR_STYLES).map(Number)) {
-        for (let k = 0; k < floorVariantCount(id); k++) this.bake(`floor:${id}:${k}:${tone}`, new Rectangle(-32, 0, 64, 32), (g) => drawFloor(g, id, k, p));
+        for (let k = 0; k < floorVariantCount(id); k++) this.bake(`floor:${id}:${k}:${tone}`, new Rectangle(-32, 0, 64, 32), (g) => drawFloor(g, id, k, p), floorCode(id, k, t));
       }
       for (const mat of Object.keys(WALL_STYLES).map(Number)) {
         for (const edge of ['N', 'W'] as const) {
           if (mat === WallMat.RAILING) {
             const s = WALL_STYLES[mat]!;
-            this.bake(`rail:${edge}:${tone}`, edge === 'N' ? new Rectangle(-4, -40, 41, 60) : new Rectangle(-37, -40, 41, 60), (g) => drawRailing(g, edge, s.color, s.trim, p));
+            this.bake(`rail:${edge}:${tone}`, edge === 'N' ? new Rectangle(-4, -40, 41, 60) : new Rectangle(-37, -40, 41, 60), (g) => drawRailing(g, edge, s.color, s.trim, p), railCode(edge, t));
             continue;
           }
           for (const side of SIDES) {
-            for (const st of WALL_STATES) this.bake(`wall:${edge}:${mat}:${st}:${side}:${tone}`, wallFrame(edge), (g) => drawWall(g, edge, st, mat, side, p));
-            for (const kind of ['solid', 'window', 'door'] as const) {
+            const si = side === 'in' ? 1 : 0;
+            WALL_STATES.forEach((st, i) => this.bake(`wall:${edge}:${mat}:${st}:${side}:${tone}`, wallFrame(edge), (g) => drawWall(g, edge, st, mat, side, p), wallCode(edge, mat, i, si, t)));
+            (['solid', 'window', 'door'] as const).forEach((kind, i) => {
               const frame = edge === 'N' ? new Rectangle(-4, -26, 40, 46) : new Rectangle(-36, -26, 40, 46);
-              this.bake(`low:${edge}:${mat}:${kind}:${side}:${tone}`, frame, (g) => drawLowWall(g, edge, kind, mat, side, p));
-            }
+              this.bake(`low:${edge}:${mat}:${kind}:${side}:${tone}`, frame, (g) => drawLowWall(g, edge, kind, mat, side, p), lowCode(edge, mat, i, si, t));
+            });
           }
         }
       }
-      for (const def of FURNITURE.values()) this.bake(`furn:${def.id}:${tone}`, furnitureFrame(def), (g) => drawFurniture(g, def, p));
-      for (let k = 0; k < 3; k++) this.bake(`stair:${k}:${tone}`, new Rectangle(-34, -(k + 1) * (H / 3) - 4, 68, (k + 1) * (H / 3) + 40), (g) => drawStairBlock(g, k, p));
+      for (const def of FURNITURE.values()) this.bake(`furn:${def.id}:${tone}`, furnitureFrame(def), (g) => drawFurniture(g, def, p), furnCode(def.id, t));
+      for (let k = 0; k < 3; k++) this.bake(`stair:${k}:${tone}`, new Rectangle(-34, -(k + 1) * (H / 3) - 4, 68, (k + 1) * (H / 3) + 40), (g) => drawStairBlock(g, k, p), stairCode(k, t));
     }
     for (const edge of ['N', 'W'] as const) {
-      for (let n = 1; n <= 4; n++) this.bake(`planks:${edge}:${n}`, wallFrame(edge), (g) => drawPlanks(g, edge, n));
+      for (let n = 1; n <= 4; n++) this.bake(`planks:${edge}:${n}`, wallFrame(edge), (g) => drawPlanks(g, edge, n), plankCode(edge, n));
     }
     // Slightly oversized black diamond that hides the storey below unexplored floor (no seams).
     this.bake('void', new Rectangle(-34, -1, 68, 34), (g) => g.poly([0, -1, 34, 16, 0, 33, -34, 16]).fill(0x000000));
-    for (const side of ['N', 'W', 'S', 'E'] as const) this.bake(`ao:${side}`, new Rectangle(-32, 0, 64, 32), (g) => drawAo(g, side));
+    // Ambient occlusion per 4-bit mask of solid sides (1 = N, 2 = W, 4 = S, 8 = E).
+    for (let m = 1; m < 16; m++) {
+      this.bake(`ao:${m}`, new Rectangle(-32, 0, 64, 32), (g) => (['N', 'W', 'S', 'E'] as const).forEach((side, i) => { if (m & (1 << i)) drawAo(g, side); }), aoCode(m));
+    }
   }
 
   /** Lazily baked hip-roof tile. */
@@ -94,6 +107,7 @@ export class TextureBank {
   destroy(): void {
     for (const e of this.map.values()) e.texture.destroy(true);
     this.map.clear();
+    this.codes.clear();
     this.bytes = 0;
   }
 }

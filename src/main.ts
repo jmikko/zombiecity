@@ -153,7 +153,8 @@ class Game {
     this.uiTimer -= dt;
     if (this.uiTimer <= 0) {
       this.uiTimer = UI_INTERVAL;
-      this.hud.update(sim, { debug: this.renderer.debug.enabled, renderer: this.renderer.rendererName, fps: this.fps, paused: this.paused });
+      const debug = this.renderer.debug.enabled;
+      this.hud.update(sim, { debug, renderer: this.renderer.rendererName, fps: this.fps, paused: this.paused, perf: debug ? this.renderer.perfLine() : undefined });
       this.body.update(sim);
       this.inv.update(sim);
       this.char.update(sim);

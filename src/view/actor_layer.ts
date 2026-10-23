@@ -9,7 +9,9 @@ import { weaponOf } from '../data/items_registry';
 import { furnitureDef } from '../data/furniture_registry';
 import { depthActor, depthCorpse } from './depth_sorter';
 import { shade } from './color';
-import { litBrightness } from './lighting_mask';
+import { TileFlags } from '../core/types';
+import type { WorldGrid } from '../sim/world/chunk_manager';
+import { shadowScreen, type Sun } from './light/shadows';
 import { CharacterArt, LAYERS, type Layer } from './art/character_art';
 import { weaponArtFor, type WeaponArt } from './art/weapon_art';
 import { advancePhase, canonicalDir, dir8, selectPose, swingProgress, type PoseFrame } from './anim/pose';
@@ -43,7 +45,11 @@ export class ActorLayer {
   private seenThisFrame = new Set<number>();
   readonly art = new CharacterArt();
 
-  constructor(private scene: Container) {}
+  private world: WorldGrid | null = null;
+  private sun: Sun = { dx: 0, dy: 0, len: 0, alpha: 0 };
+
+  /** `containerFor(level)` is the depth-sorted object layer of that storey. */
+  constructor(private containerFor: (level: number) => Container) {}
 
   private viewFor(a: Actor, look: () => Appearance): View {
     let v = this.views.get(a.id);
@@ -58,7 +64,6 @@ export class ActorLayer {
       body.addChild(wBack, ...LAYERS.map((l) => parts[l]), wFront);
       const extra = mk();
       root.addChild(shadow, body, extra);
-      this.scene.addChild(root);
       v = { root, body, shadow, wBack, wFront, parts, extra, look: look(), phase: 0, lx: a.pos.x, ly: a.pos.y, swingDur: 0 };
       this.views.set(a.id, v);
     }
@@ -67,11 +72,11 @@ export class ActorLayer {
     return v;
   }
 
-  update(sim: Simulation, ambient: number, viewLvl: number, light?: ActorLight): void {
+  update(sim: Simulation, viewLvl: number, sun: Sun, lightAt: ActorLight): void {
     this.seenThisFrame.clear();
     const s = sim.state;
-    const base = Math.max(0.55, litBrightness(ambient, false));
-    const lightAt: ActorLight = light ?? (() => shade(0xffffff, base));
+    this.world = s.world;
+    this.sun = sun;
     const p = s.player;
     this.drawHuman(p, humanLook(p.actor.id, PLAYER_SHIRT, null), lightAt, true);
     for (const n of s.npcs) {
@@ -150,6 +155,8 @@ export class ActorLayer {
     v.root.x = sp.x;
     v.root.y = sp.y;
     v.root.zIndex = a.dead ? depthCorpse(a.pos.x, a.pos.y, a.level) : depthActor(a.pos.x, a.pos.y, a.level);
+    const layer = this.containerFor(a.level);
+    if (v.root.parent !== layer) layer.addChild(v.root);
     const cd = canonicalDir(dir8(a.facing.x, a.facing.y));
     v.body.scale.x = cd.mirror ? -1 : 1;
     const look = v.look;
@@ -173,9 +180,28 @@ export class ActorLayer {
     v.wFront.visible = front;
     v.wBack.visible = !front;
     v.wFront.tint = v.wBack.tint = light;
-    const lying = pf.pose === 'lie' || pf.pose === 'dead' || pf.pose === 'crawl';
-    v.shadow.scale.set(lying ? 1.5 : look.build === 'BRUTE' ? 1.25 : 1, lying ? 1.3 : 1);
+    this.orientShadow(v, a, pf.pose === 'lie' || pf.pose === 'dead' || pf.pose === 'crawl');
     v.extra.clear();
+  }
+
+  /** Round contact blob indoors / at night; stretched away from the sun outdoors by day. */
+  private orientShadow(v: View, a: Actor, lying: boolean): void {
+    const size = lying ? 1.5 : v.look.build === 'BRUTE' ? 1.25 : 1;
+    const sh = v.shadow;
+    const outdoors = this.world ? !this.world.has(Math.floor(a.pos.x), Math.floor(a.pos.y), a.level, TileFlags.INTERIOR_TILE) : false;
+    if (this.sun.alpha <= 0 || !outdoors || lying) {
+      sh.rotation = 0;
+      sh.position.set(0, 0);
+      sh.scale.set(size, lying ? 1.3 : 1);
+      sh.alpha = 1;
+      return;
+    }
+    const d = shadowScreen(this.sun, this.sun.len * 1.4);
+    const len = Math.hypot(d.x, d.y);
+    sh.rotation = Math.atan2(d.y, d.x);
+    sh.position.set(d.x * 0.45, d.y * 0.45);
+    sh.scale.set(size * Math.max(1, (len + 14) / 26), size * 0.75);
+    sh.alpha = 0.6 + this.sun.alpha;
   }
 
   destroy(): void {
