@@ -117,6 +117,13 @@ function migrate(saved: SavedState): void {
     saved.player.carryBonus ??= 0;
     saved.version = 12;
   }
+  if (saved.version === 12) {
+    saved.mapNotes ??= [];
+    saved.noiseHistory ??= [];
+    saved.lootedBuildings ??= [];
+    saved.player.hotbar ??= [];
+    saved.version = 13;
+  }
 }
 
 export function deserializeGameState(json: string): GameState {

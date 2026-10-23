@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–18 implemented; `npm run check` = 3 strict typechecks + 274 Vitest tests.
+> **Status:** Phases 1–19 implemented; `npm run check` = 3 strict typechecks + 282 Vitest tests.
 
 ---
 
@@ -72,7 +72,7 @@ project-root/
     │   ├── game_state.ts           # Root serializable state + entity interfaces
     │   ├── save_load.ts            # serialize / deserialize / hashState (strings only), version migrations
     │   ├── settings.ts             # Game mode, difficulty presets, living-world flag
-    │   ├── stats.ts  campaign.ts   # Run statistics; campaign objective chain
+    │   ├── stats.ts  campaign.ts  tutorial.ts   # Run statistics; campaign chain, First Night tutorial
     │   ├── sim_loop.ts             # Simulation: tick order, FoV refresh, bodies, corpses
     │   ├── spawn.ts  spawn_county.ts  spawn_entities.ts  # New game (fixed maps / county); factories
     │   ├── context.ts  events.ts  intent.ts  # SimContext, SimEvents + sound radii, PlayerIntent
@@ -88,7 +88,7 @@ project-root/
     │   │   ├── proc_gen.ts  building_gen.ts  furnisher.ts  map_types.ts  # Phase 5 generator
     │   │   ├── proc_population.ts  # Player home, zombies, survivors, raider gang
     │   │   ├── streaming.ts  stream_types.ts  # Sector generation on approach, chunk (de)activation, migrants
-    │   │   ├── environment.ts  seasons.ts  # Weather, utilities, seasons (120-day cycle), freezing
+    │   │   ├── environment.ts  seasons.ts  map_notes.ts # Weather, utilities, seasons, custom map notes & noise
     │   │   └── county/             # County plan (12×12 sectors), terrain fields, road routing,
     │   │                           #   sector generators: town, rural, special (+ shared helpers / props)
     │   ├── entities/
@@ -130,7 +130,7 @@ project-root/
         ├── combat_overlay.ts       # Aim arc, tracers
         ├── hazard_layer.ts         # Fires and ticking distractions
         ├── debug_overlay.ts        # F2: sound rings, AI paths, hordes
-        ├── input.ts                # Keyboard/mouse → PlayerIntent (rebindable keys)
+        ├── input.ts  input_gamepad.ts            # Keyboard/mouse & Gamepad → PlayerIntent (rebindable keys)
         ├── prefs.ts  storage.ts    # Player prefs + key bindings (localStorage); IndexedDB save slots, records
         ├── art/                    # Procedural art baked to textures / contexts (Phase 8)
         │   ├── variants.ts         # PURE: tile hash, variants, art RNG, hip-roof heights
@@ -584,6 +584,21 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   - Off-screen population growth every 2 days if food supply exceeds members.
   - Periodic raider scouting parties directed at high-heat player bases.
 - Save version 12 with lossless v11→v12 migration. **Tests:** `companion_orders`, `factions`.
+
+### PHASE 19 — Game Feel & UX
+- **Tutorial "The First Night" (`tutorial.ts`):**
+  - 5-step interactive survival tutorial: Sneaking (silent movement) -> Scavenging (searching containers) -> First Aid (treating bleeding wounds) -> Barricading (boarding windows) -> Night Defense (surviving approaching threats).
+- **Map Notes & Noise History (`map_notes.ts`):**
+  - Custom map pins with icons (House, Danger, Loot, Car, Note) and colors.
+  - Noise history buffer recording the last 10 acoustic events with radius ≥ 30 (gunshots, alarms, sirens).
+  - Building looting tracking: identifies and marks buildings where all internal containers have been cleared.
+- **Gamepad Input Controller (`input_gamepad.ts`):**
+  - Arcade stick movement (left stick) and twin-stick aiming deflection (right stick > 0.3 or LT).
+  - Standard button bindings: RT attack, LT aim, A interact, B shove, X reload, stick clicks for sprint & sneak.
+- **Inventory & Hotbar QoL:**
+  - Persisted hotbar (slots 1–9) on player state.
+  - Companion carry weight bonus integration (+15 capacity with CARRY order).
+- Save version 13 with lossless v12→v13 migration. **Tests:** `map_notes`, `tutorial`, `view_input_gamepad`.
 
 ---
 

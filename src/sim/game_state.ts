@@ -23,6 +23,7 @@ import type { CropPlot } from './entities/farming';
 import type { VehicleState } from './entities/vehicle';
 import type { AnimalState } from './entities/animals';
 import { createDefaultFactions, type FactionState } from './ai/factions';
+import type { MapNote, MapNoiseRecord } from './world/map_notes';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -77,6 +78,7 @@ export interface PlayerState extends Human {
   flashlightOn: boolean;
   flashlightCharge: number;  // 0..100, drains while on
   carrying: CarriedFurniture | null;
+  hotbar?: (string | null)[];
 }
 
 export type NpcArchetype = 'FRIENDLY_TRADER' | 'CAUTIOUS_NEUTRAL' | 'HOSTILE_RAIDER';
@@ -216,9 +218,12 @@ export interface GameState {
   vehicles: VehicleState[];
   animals: AnimalState[];
   factions: FactionState[];
+  mapNotes: MapNote[];
+  noiseHistory: MapNoiseRecord[];
+  lootedBuildings: number[];
 }
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -263,6 +268,9 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     vehicles: [],
     animals: [],
     factions: createDefaultFactions(),
+    mapNotes: [],
+    noiseHistory: [],
+    lootedBuildings: [],
   };
 }
 
