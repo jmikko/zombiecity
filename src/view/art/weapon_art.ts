@@ -4,17 +4,20 @@ import { project, type P3, type Skeleton } from '../anim/skeleton';
 
 /** Weapons held in the right hand, drawn in the actor's local frame and projected. */
 
-export type WeaponArt = 'none' | 'bat' | 'knife' | 'hammer' | 'crowbar' | 'axe' | 'pistol' | 'shotgun';
+export type WeaponArt = 'none' | 'bat' | 'knife' | 'hammer' | 'crowbar' | 'axe' | 'pistol' | 'shotgun' | 'baton' | 'machete' | 'throwable';
 
 const BY_ITEM: Record<string, WeaponArt> = {
   BaseballBat: 'bat', KitchenKnife: 'knife', Hammer: 'hammer', Crowbar: 'crowbar', FireAxe: 'axe', Pistol9mm: 'pistol', Shotgun: 'shotgun',
+  Nightstick: 'baton', Machete: 'machete', Molotov: 'throwable', AlarmClock: 'throwable', Firecrackers: 'throwable',
 };
 
 export function weaponArtFor(itemId: string | null): WeaponArt {
   return (itemId && BY_ITEM[itemId]) || 'none';
 }
 
-const LENGTH: Record<WeaponArt, number> = { none: 0, bat: 0.36, knife: 0.12, hammer: 0.2, crowbar: 0.3, axe: 0.38, pistol: 0.1, shotgun: 0.42 };
+const LENGTH: Record<WeaponArt, number> = {
+  none: 0, bat: 0.36, knife: 0.12, hammer: 0.2, crowbar: 0.3, axe: 0.38, pistol: 0.1, shotgun: 0.42, baton: 0.28, machete: 0.3, throwable: 0.06,
+};
 const Z = 32; // px of height per tile unit, so directions mix f/r/z sensibly
 
 /** Unit direction (local f, r, z-in-tiles) the weapon points to for a pose. */
@@ -76,6 +79,18 @@ export function drawWeapon(c: GraphicsContext, s: Skeleton, pose: PoseId, kind: 
       seg(0, len, 3, 0x222428);
       const [x, y] = at(0.01);
       c.rect(x - 1.2, y, 2.4, 4).fill(0x2e3034);
+      break;
+    }
+    case 'baton':
+      seg(-0.02, len, 2.6, 0x1c1c1e);
+      break;
+    case 'machete':
+      seg(-0.03, 0.05, 2.2, 0x2a2018);
+      seg(0.05, len, 2.8, 0xc8ccd0);
+      break;
+    case 'throwable': {
+      const [x, y] = at(0.03);
+      c.roundRect(x - 2.5, y - 4, 5, 7, 1.5).fill(0x5a7a4a).stroke({ width: 0.8, color: 0x1a1a1a });
       break;
     }
     case 'shotgun':

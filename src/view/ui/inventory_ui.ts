@@ -1,11 +1,18 @@
 import type { Simulation } from '../../sim/sim_loop';
 import type { UiCommand } from '../../sim/intent';
 import { ITEMS } from '../../data/items_registry';
-import { currentWeight, maxCarryWeight, stacksValue, addItem, removeItem, countOf, type ItemStack } from '../../sim/entities/inventory';
+import { addItem, removeItem, countOf, type ItemStack } from '../../sim/entities/inventory';
+import { carriedWeight, carryCapacity } from '../../sim/entities/wearables';
+import { nearFurniture } from '../../sim/entities/food';
+import { RECIPES, canCraft } from '../../sim/entities/crafting';
+import type { WearSlot } from '../../data/item_types';
+import type { CompanionOrder } from '../../sim/game_state';
+import { renderTrade } from './trade_view';
+import { btn, rows, playerItemButtons, wornSection } from './item_rows';
 import { skillLevel } from '../../sim/entities/skills_tracker';
 import { containerInReach } from '../../sim/entities/ui_commands';
 import { CRATE_PLANKS, CRATE_NAILS } from '../../sim/entities/carpentry';
-import { quoteTrade, canTrade } from '../../sim/ai/npc_trade';
+import { canTrade } from '../../sim/ai/npc_trade';
 import { el, esc, setHtml, onAction } from './dom';
 
 /** I: inventory + container looting; T: NPC barter window. */
@@ -61,6 +68,17 @@ export class InventoryUi {
       case 'unoffer': removeItem(this.give, item, 1); return;
       case 'unwant': removeItem(this.take, item, 1); return;
       case 'crate': this.send({ type: 'BUILD_CRATE' }); return;
+      case 'wear': this.send({ type: 'WEAR', itemId: item }); return;
+      case 'unwear': this.send({ type: 'UNWEAR', slot: item as WearSlot }); return;
+      case 'tear': this.send({ type: 'TEAR', itemId: item }); return;
+      case 'cook': this.send({ type: 'COOK', itemId: item }); return;
+      case 'fill': this.send({ type: 'FILL_BOTTLES' }); return;
+      case 'molotov': this.send({ type: 'CRAFT', recipe: 'MOLOTOV' }); return;
+      case 'order': if (this.npcId !== null) this.send({ type: 'ORDER', npcId: this.npcId, order: item as CompanionOrder }); return;
+      case 'recruit':
+        if (this.npcId !== null) this.send({ type: 'RECRUIT', npcId: this.npcId, gift: this.give });
+        this.give = [];
+        return;
       case 'trade':
         if (this.npcId !== null) this.send({ type: 'TRADE', npcId: this.npcId, give: this.give, take: this.take });
         this.give = [];
@@ -68,54 +86,33 @@ export class InventoryUi {
     }
   }
 
-  private rows(items: readonly ItemStack[], buttons: (s: ItemStack) => string): string {
-    if (items.length === 0) return '<div class="dim">Empty</div>';
-    return items.map((s) => {
-      const d = ITEMS.get(s.itemId);
-      return `<div class="item"><span class="iname" title="${esc(d?.description ?? '')}">${esc(d?.name ?? s.itemId)}${s.count > 1 ? ` ×${s.count}` : ''}</span><span class="iw">${((d?.weight ?? 0) * s.count).toFixed(1)}</span><span class="ib">${buttons(s)}</span></div>`;
-    }).join('');
-  }
-
   update(sim: Simulation): void {
     if (!this.open) return;
     const s = sim.state;
     const p = s.player;
     const inv = p.inventory;
-    const head = `<div class="panel-head"><span>Inventory — ${currentWeight(inv).toFixed(1)} / ${maxCarryWeight(inv, skillLevel(p.skills, 'Strength')).toFixed(1)} kg</span><button data-action="close">✕</button></div>`;
-    const b = (action: string, label: string, item: string, count = 1): string => `<button data-action="${action}" data-item="${esc(item)}" data-count="${count}">${label}</button>`;
+    const now = s.clock.totalSeconds;
+    const str = skillLevel(p.skills, 'Strength');
+    const head = `<div class="panel-head"><span>Inventory — ${carriedWeight(p).toFixed(1)} / ${carryCapacity(p, str).toFixed(1)} kg</span><button data-action="close">✕</button></div>`;
     if (this.npcId !== null) {
       const npc = s.npcs.find((n) => n.actor.id === this.npcId);
       if (!npc || !canTrade(s, npc)) { this.close(); return; }
       this.give = this.give.filter((g) => countOf(inv.items, g.itemId) >= g.count);
       this.take = this.take.filter((t) => countOf(npc.inventory.items, t.itemId) >= t.count);
-      const q = quoteTrade(npc, this.give, this.take);
-      setHtml(this.root, `${head}
-        <div class="cols">
-          <div class="col"><h3>You</h3>${this.rows(inv.items, (st) => b('offer', 'Offer', st.itemId))}</div>
-          <div class="col"><h3>${esc(npc.name)}</h3>${this.rows(npc.inventory.items, (st) => b('want', 'Want', st.itemId))}</div>
-        </div>
-        <div class="cols trade">
-          <div class="col"><h4>Your offer (value ${stacksValue(this.give).toFixed(0)})</h4>${this.rows(this.give, (st) => b('unoffer', '−', st.itemId))}</div>
-          <div class="col"><h4>Their goods (value ${stacksValue(this.take).toFixed(0)}, asks ${q.required.toFixed(0)})</h4>${this.rows(this.take, (st) => b('unwant', '−', st.itemId))}</div>
-        </div>
-        <div class="buttons"><button data-action="trade" ${q.ok ? '' : 'disabled'}>Propose trade</button></div>`);
+      setHtml(this.root, renderTrade(s, npc, this.give, this.take, head));
       return;
     }
     const c = this.containerId !== null ? s.containers.find((it) => it.id === this.containerId) : undefined;
     const reach = c ? containerInReach(p, c) && c.searched : false;
     if (c && !reach) this.containerId = null;
-    const mine = this.rows(inv.items, (st) => {
-      const d = ITEMS.get(st.itemId);
-      const btns: string[] = [];
-      if (d?.weapon) btns.push(p.equipped === st.itemId ? b('equip', 'Unequip', '') : b('equip', 'Equip', st.itemId));
-      if (d?.food || d?.medical === 'PAINKILLERS' || st.itemId === 'Battery') btns.push(b('use', 'Use', st.itemId));
-      if (reach && c) btns.push(b('put', 'Put', st.itemId, st.count));
-      else btns.push(b('drop', 'Drop', st.itemId, st.count));
-      return btns.join('');
-    });
-    const theirs = reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${this.rows(c.items, (st) => b('take', 'Take', st.itemId, st.count))}</div>` : '';
+    const ictx = { reach, stove: !!nearFurniture(s, p, 'STOVE'), toilet: !!nearFurniture(s, p, 'TOILET') };
+    const mine = rows(inv.items, now, p, (st) => playerItemButtons(p, st, ictx));
+    const theirs = reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${rows(c.items, now, p, (st) => btn('take', 'Take', st.itemId, st.count))}</div>` : '';
     const canCrate = countOf(inv.items, 'Hammer') > 0 && countOf(inv.items, 'WoodenPlank') >= CRATE_PLANKS && countOf(inv.items, 'Nails') >= CRATE_NAILS;
-    const craft = `<div class="buttons"><button data-action="crate" ${canCrate ? '' : 'disabled'} title="Builds on the tile you face">Build crate (Hammer, ${CRATE_PLANKS} planks, ${CRATE_NAILS} nails)</button></div>`;
-    setHtml(this.root, `${head}<div class="cols"><div class="col"><h3>You${p.equipped ? ` <span class="dim">(holding ${esc(ITEMS.get(p.equipped)?.name ?? '')})</span>` : ''}</h3>${mine}${craft}</div>${theirs}</div>`);
+    const molotov = RECIPES.find((r) => r.id === 'MOLOTOV');
+    const craft = `<h4>Craft</h4><div class="buttons">${btn('crate', `Build crate (Hammer, ${CRATE_PLANKS} planks, ${CRATE_NAILS} nails)`, '', 1, canCrate, 'Builds on the tile you face')}` +
+      `${btn('molotov', 'Molotov (bottle + gasoline + rag)', '', 1, !!molotov && canCraft(p, molotov))}</div>`;
+    const holding = p.equipped ? ` <span class="dim">(holding ${esc(ITEMS.get(p.equipped)?.name ?? '')})</span>` : '';
+    setHtml(this.root, `${head}<div class="cols"><div class="col"><h3>You${holding}</h3>${mine}${wornSection(p)}${craft}</div>${theirs}</div>`);
   }
 }

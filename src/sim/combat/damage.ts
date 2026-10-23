@@ -2,10 +2,11 @@ import { BodyRegionId, type WoundType } from '../../core/types';
 import type { SimContext } from '../context';
 import { emitSound, message } from '../context';
 import type { Human, ZombieState } from '../game_state';
-import { allocId } from '../game_state';
+import { allocId, livingHumans } from '../game_state';
 import { addItem } from '../entities/inventory';
 import { inflictWound, REGION_NAMES, REGION_ORDER } from '../entities/body_health';
-import { ZOMBIES, KNOCKDOWN_TIME } from '../../data/zombies_registry';
+import { ZOMBIES, KNOCKDOWN_TIME, BLOAT_RADIUS, BLOAT_INFECTION } from '../../data/zombies_registry';
+import { rollProtection, hasFaceGuard } from '../entities/wearables';
 import { ITEMS, type WeaponKind } from '../../data/items_registry';
 import { faceToward } from '../entities/actor';
 
@@ -20,19 +21,20 @@ export function knockDown(z: ZombieState): void {
 
 /** Apply damage to a zombie. Returns true if it died. */
 export function damageZombie(
-  ctx: SimContext, z: ZombieState, amount: number, attackerId: number, knockdownChance: number,
+  ctx: SimContext, z: ZombieState, amount: number, attackerId: number, knockdownChance: number, kind?: WeaponKind,
 ): boolean {
   if (z.actor.dead) return false;
-  z.hp -= amount;
+  const def = ZOMBIES[z.type];
+  z.hp -= amount * (kind ? def.armor?.[kind] ?? 1 : 1);
   if (z.hp <= 0) {
     z.hp = 0;
     z.actor.dead = true;
     z.actor.vel = { x: 0, y: 0 };
     z.ai.path = [];
     ctx.bus.emit('ZOMBIE_KILLED', { zombieId: z.actor.id, killerId: attackerId });
+    if (def.burst) burstBloater(ctx, z);
     return true;
   }
-  const def = ZOMBIES[z.type];
   if (!def.permanentlyProne && z.actor.proneTimer <= 0 && knockdownChance > 0 && ctx.state.rng.chance(knockdownChance)) {
     knockDown(z);
   }
@@ -43,6 +45,22 @@ export function damageZombie(
     z.ai.needsPath = true;
   }
   return false;
+}
+
+/** A bloater pops: infectious bile splashes everyone close by without a face guard. */
+function burstBloater(ctx: SimContext, z: ZombieState): void {
+  const a = z.actor;
+  emitSound(ctx, a.pos, 'BLOAT', a.id);
+  for (const h of livingHumans(ctx.state)) {
+    if (Math.round(h.actor.pos.z) !== Math.round(a.pos.z)) continue;
+    if (Math.hypot(h.actor.pos.x - a.pos.x, h.actor.pos.y - a.pos.y) > BLOAT_RADIUS) continue;
+    h.vitals.sickness = Math.min(100, h.vitals.sickness + 30);
+    const guarded = hasFaceGuard(h);
+    if (!guarded && ctx.state.rng.chance(BLOAT_INFECTION)) h.body.zombieInfected = true;
+    if (h === ctx.state.player) {
+      message(ctx, guarded ? 'The bloater bursts — bile splatters across your visor.' : 'The bloater bursts all over you! You feel sick…', guarded ? 'warn' : 'danger');
+    }
+  }
 }
 
 const DEFAULT_REGION_WEIGHTS: [BodyRegionId, number][] = [
@@ -86,6 +104,11 @@ export function zombieWoundsHuman(ctx: SimContext, z: ZombieState, victim: Human
     const roll = rng.next() / def.damageMult;
     type = roll < 0.18 ? 'BITE' : roll < 0.5 ? 'LACERATION' : 'SCRATCH';
   }
+  const blocked = rollProtection(ctx, victim, regionId, type);
+  if (blocked) {
+    if (victim === ctx.state.player) message(ctx, `Your ${blocked.toLowerCase()} stops the ${type === 'BITE' ? 'bite' : 'claws'}!`, 'good');
+    return;
+  }
   const w = inflictWound(victim.body, regionId, type, rng, { infectious: true });
   ctx.bus.emit('WOUND_INFLICTED', { victimId: victim.actor.id, region: regionId, type, infectious: w.causesZombieInfection });
   if (victim === ctx.state.player) {
@@ -103,6 +126,7 @@ export function weaponWoundsHuman(ctx: SimContext, attacker: Human, victim: Huma
   if (kind === 'FIREARM') type = 'DEEP_WOUND';
   else if (kind === 'BLADE') type = rng.chance(0.3) ? 'DEEP_WOUND' : 'LACERATION';
   else if (kind === 'BLUNT') type = rng.chance(0.1) ? 'FRACTURE' : rng.chance(0.3) ? 'LACERATION' : null;
+  if (type && rollProtection(ctx, victim, regionId, type)) type = null;
   if (type) {
     inflictWound(victim.body, regionId, type, rng);
     ctx.bus.emit('WOUND_INFLICTED', { victimId: victim.actor.id, region: regionId, type, infectious: false });
@@ -112,10 +136,10 @@ export function weaponWoundsHuman(ctx: SimContext, attacker: Human, victim: Huma
   emitSound(ctx, victim.actor.pos, 'MELEE_HIT', attacker.actor.id);
   if (victim === ctx.state.player) message(ctx, `You are hit by ${attacker.name}!`, 'danger');
   for (const n of ctx.state.npcs) {
-    if (n === victim && attacker === ctx.state.player && !n.hostile) {
-      n.hostile = true;
-      message(ctx, `${n.name} turns hostile!`, 'warn');
-    }
+    if (n !== victim || attacker !== ctx.state.player || n.hostile) continue;
+    if (n.companion) { message(ctx, `${n.name}: "Hey! Watch where you swing!"`, 'warn'); continue; }
+    n.hostile = true;
+    message(ctx, `${n.name} turns hostile!`, 'warn');
   }
   killHumanIfDead(ctx, victim, `Killed by ${attacker.name}`);
 }

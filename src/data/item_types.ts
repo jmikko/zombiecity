@@ -1,0 +1,62 @@
+import type { BodyRegionId } from '../core/types';
+
+/** Item definition contracts shared by the item registries. */
+
+export type ItemCategory =
+  | 'WEAPON' | 'FIREARM' | 'AMMO' | 'FOOD' | 'DRINK' | 'MEDICAL' | 'MATERIAL' | 'TOOL'
+  | 'CLOTHING' | 'BAG' | 'THROWABLE';
+export type WeaponKind = 'BLUNT' | 'BLADE' | 'FIREARM' | 'UNARMED';
+export type MedicalKind = 'BANDAGE' | 'DIRTY_BANDAGE' | 'DISINFECTANT' | 'SUTURE' | 'SPLINT' | 'PAINKILLERS';
+export type WearSlot = 'HEAD' | 'NECK' | 'TORSO' | 'HANDS' | 'LEGS' | 'FEET' | 'BACK';
+export type ThrowKind = 'ALARM' | 'FIRECRACKER' | 'MOLOTOV';
+
+export const WEAR_SLOTS: readonly WearSlot[] = ['HEAD', 'NECK', 'TORSO', 'HANDS', 'LEGS', 'FEET', 'BACK'];
+
+export interface WeaponStats {
+  kind: WeaponKind;
+  damage: number;        // base damage in zombie HP units
+  range: number;         // tiles (melee reach or firearm max range)
+  arcDeg: number;        // melee hit arc
+  swingTime: number;     // sim seconds per swing / shot cooldown
+  maxHits: number;       // targets per swing
+  knockdown: number;     // chance to knock down on hit
+  soundRadius: number;   // noise on hit / shot
+  ammoItem?: string;
+  magazine?: number;
+  spreadDeg?: number;    // firearm base scatter (half-angle)
+  pellets?: number;
+}
+
+/** Clothing / armour / bag worn in a slot. Defence values are block chances (0..1). */
+export interface WearStats {
+  slot: WearSlot;
+  covers: BodyRegionId[];
+  bite: number;
+  scratch: number;       // also used against lacerations
+  maxCondition: number;  // blocked attacks wear it down; 0 = destroyed
+  capacity?: number;     // bags: extra carry weight
+  tearable?: boolean;    // can be torn into Ripped Sheets
+  faceGuard?: boolean;   // protects against bloater bursts
+}
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  category: ItemCategory;
+  weight: number;        // kg-ish carry units
+  value: number;         // barter value
+  stackable: boolean;
+  weapon?: WeaponStats;
+  maxCondition?: number; // melee durability in successful hits
+  food?: { hunger: number; thirst: number };
+  perishable?: { freshHours: number; rotHours: number };
+  needsOpener?: boolean; // cans: can opener (or a blade, risking a cut)
+  cookInto?: string;     // raw food -> cooked item id (needs a stove)
+  emptyInto?: string;    // drinking leaves this item behind
+  medical?: MedicalKind;
+  wear?: WearStats;
+  throwable?: { kind: ThrowKind; range: number };
+  repair?: number;       // fraction of max condition restored on the held weapon
+  opener?: boolean;      // can opener
+  description: string;
+}

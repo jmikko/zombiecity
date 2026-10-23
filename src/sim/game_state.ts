@@ -6,13 +6,14 @@ import type { BuildingInfo } from './world/map_types';
 import type { Actor } from './entities/actor';
 import type { BodyHealth, MedicalAction } from './entities/body_health';
 import type { Vitals } from './entities/survival_vitals';
-import type { Container, Inventory } from './entities/inventory';
+import type { Container, Inventory, ItemStack } from './entities/inventory';
+import type { WearSlot } from '../data/item_types';
 import type { SkillsState } from './entities/skills_tracker';
 import type { ZombieType } from '../data/zombies_registry';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
-export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD';
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK';
 
 export interface TimedAction {
   kind: ActionKind;
@@ -22,6 +23,7 @@ export interface TimedAction {
   containerId?: number;
   edge?: EdgeRef;
   tile?: Vec3;
+  itemId?: string;
   medical?: { action: MedicalAction; region: BodyRegionId; itemId: string | null };
 }
 
@@ -45,6 +47,8 @@ export interface Human {
   action: TimedAction | null;
   combat: CombatState;
   stepAccum: number;         // distance since last footstep sound
+  /** Worn clothing / armour / bag per slot (condition tracked on the stack). */
+  worn: Partial<Record<WearSlot, ItemStack>>;
 }
 
 /** Furniture lifted with G: travels with the player, container contents included. */
@@ -59,7 +63,7 @@ export interface PlayerState extends Human {
 }
 
 export type NpcArchetype = 'FRIENDLY_TRADER' | 'CAUTIOUS_NEUTRAL' | 'HOSTILE_RAIDER';
-export type NpcMode = 'GUARD' | 'FIGHT' | 'FLEE' | 'HEAL' | 'TRADE' | 'HOSTILE';
+export type NpcMode = 'GUARD' | 'FIGHT' | 'FLEE' | 'HEAL' | 'TRADE' | 'HOSTILE' | 'FOLLOW' | 'PATROL';
 
 export interface NpcBrain {
   mode: NpcMode;
@@ -72,11 +76,17 @@ export interface NpcBrain {
   fleeDir: Vec2;
 }
 
+export type CompanionOrder = 'FOLLOW' | 'STAY';
+
 export interface NpcState extends Human {
   archetype: NpcArchetype;
   brain: NpcBrain;
   home: Vec3;
   hostile: boolean;
+  companion: boolean;        // recruited: follows / guards for the player
+  order: CompanionOrder;
+  groupId: number;           // raider gang id (0 = loner)
+  alert: Vec3 | null;        // last reported player position from the gang
 }
 
 export type ZombieMode =
@@ -114,6 +124,7 @@ export interface ZombieState {
   shoveHits: number;
   shoveDecay: number;
   corpseAge: number;
+  burnTimer: number;         // > 0 while on fire (sim seconds)
 }
 
 export interface Horde {
@@ -123,6 +134,19 @@ export interface Horde {
   count: number;
   target: Vec3 | null;
 }
+
+/** A thrown distraction on the ground (alarm clock / firecrackers). */
+export interface NoiseMaker {
+  id: number;
+  x: number; y: number; z: number;
+  kind: 'ALARM' | 'FIRECRACKER';
+  delay: number;             // sim seconds until it starts
+  remaining: number;         // sim seconds of noise left
+  pulse: number;             // seconds to the next sound pulse
+}
+
+/** One burning tile (Molotov). */
+export interface Fire { x: number; y: number; z: number; remaining: number; }
 
 export interface DirectorState {
   hordes: Horde[];
@@ -149,10 +173,12 @@ export interface GameState {
   director: DirectorState;
   /** Damage taken by furniture that zombies are smashing, keyed "x,y,z". */
   furnitureHp: Record<string, number>;
+  noiseMakers: NoiseMaker[];
+  fires: Fire[];
   gameOver: string | null;
 }
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -182,6 +208,8 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     zombies: [],
     director: createDirector(),
     furnitureHp: {},
+    noiseMakers: [],
+    fires: [],
     gameOver: null,
   };
 }

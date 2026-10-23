@@ -5,7 +5,9 @@ import type { GameState, Human } from '../game_state';
 import { viewLevel } from './actor';
 import { lineOfSight } from '../world/raycast';
 import { nearbyOpenings, toggleOpening, canBarricade, plankCount, isBroken } from '../world/construction';
-import { isEdgeOpen } from '../world/tile_flags';
+import { isEdgeOpen, isLocked } from '../world/tile_flags';
+import { startForceLock } from './locks';
+import { furnitureDef } from '../../data/furniture_registry';
 import { startBarricade, startLoot } from './actions';
 import { isBed, tryStartSleep } from './rest_and_light';
 import { angleTo, clamp, dist } from '../../core/vec';
@@ -16,11 +18,12 @@ export const INTERACT_REACH = 1.5;
 export const TALK_REACH = 2.5;
 
 export interface Interactable {
-  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED';
+  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL';
   label: string;
   score: number;
   containerId?: number;
   edge?: EdgeRef;
+  tile?: { x: number; y: number; z: number };
 }
 
 function containerScore(h: Human, cx: number, cy: number): number {
@@ -50,12 +53,16 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
   }
   for (let y = Math.floor(a.pos.y) - 1; y <= Math.floor(a.pos.y) + 1; y++) {
     for (let x = Math.floor(a.pos.x) - 1; x <= Math.floor(a.pos.x) + 1; x++) {
-      if (!isBed(state.world.get('furnitureId', x, y, lvl))) continue;
+      const fid = state.world.get('furnitureId', x, y, lvl);
+      const bell = furnitureDef(fid)?.key === 'BELL';
+      if (!isBed(fid) && !bell) continue;
       const nx = clamp(a.pos.x, x, x + 1);
       const ny = clamp(a.pos.y, y, y + 1);
       if (dist(a.pos.x, a.pos.y, nx, ny) > INTERACT_REACH - 0.5) continue;
       const score = containerScore(h, x, y);
-      if (!best || score < best.score) best = { kind: 'BED', label: 'Sleep in bed', score };
+      if (best && score >= best.score) continue;
+      best = bell ? { kind: 'BELL', label: 'Ring the bell (very loud!)', score, tile: { x, y, z: lvl } }
+        : { kind: 'BED', label: 'Sleep in bed', score };
     }
   }
   for (const o of nearbyOpenings(state.world, a.pos.x, a.pos.y, lvl, INTERACT_REACH, a.facing.x, a.facing.y)) {
@@ -66,7 +73,9 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
     const planks = plankCount(state.world, o.ref);
     if (planks > 0) continue;
     const noun = o.kind === 'DOOR' ? 'door' : 'window';
-    best = { kind: o.kind as 'DOOR' | 'WINDOW', label: `${open ? 'Close' : 'Open'} ${noun}`, score, edge: o.ref };
+    const locked = o.kind === 'DOOR' && isLocked(state.world, o.ref.x, o.ref.y, o.ref.z, o.ref.edge);
+    const label = locked ? 'Force the locked door' : `${open ? 'Close' : 'Open'} ${noun}`;
+    best = { kind: o.kind as 'DOOR' | 'WINDOW', label, score, edge: o.ref };
     break;
   }
   return best;
@@ -77,6 +86,15 @@ export function interact(ctx: SimContext, h: Human): void {
   if (!t) return;
   if (t.kind === 'BED') {
     if (h === ctx.state.player) tryStartSleep(ctx, ctx.state.player);
+    return;
+  }
+  if (t.kind === 'BELL' && t.tile) {
+    emitSound(ctx, { x: t.tile.x + 0.5, y: t.tile.y + 0.5, z: t.tile.z }, 'BELL', h.actor.id);
+    message(ctx, 'BONG… BONG… The bell tolls across the whole town.', 'warn');
+    return;
+  }
+  if (t.edge && isLocked(ctx.state.world, t.edge.x, t.edge.y, t.edge.z, t.edge.edge)) {
+    startForceLock(ctx, h, t.edge);
     return;
   }
   if (t.kind === 'CONTAINER' && t.containerId !== undefined) {

@@ -2,7 +2,7 @@ import type { SimContext } from '../context';
 import { message } from '../context';
 import { XP_AWARDS, SKILLS, type SkillId } from '../../data/skills_registry';
 import { grantXp } from './skills_tracker';
-import { loadRatio } from './inventory';
+import { humanLoadRatio } from './wearables';
 import { skillLevel } from './skills_tracker';
 import { viewLevel } from './actor';
 import { dist2 } from '../../core/vec';
@@ -52,7 +52,7 @@ export function trackPassiveSkills(ctx: SimContext, dt: number): void {
   const moving = Math.abs(a.vel.x) + Math.abs(a.vel.y) > 0.05;
   if (!moving) return;
   if (a.stance === 'SPRINT' && p.vitals.endurance > 50) award(ctx, 'Fitness', XP_AWARDS.FITNESS_PER_SEC * dt);
-  if (loadRatio(p.inventory, skillLevel(p.skills, 'Strength')) > 0.6) award(ctx, 'Strength', XP_AWARDS.STRENGTH_LOAD_PER_SEC * dt);
+  if (humanLoadRatio(p, skillLevel(p.skills, 'Strength')) > 0.6) award(ctx, 'Strength', XP_AWARDS.STRENGTH_LOAD_PER_SEC * dt);
   if (a.stance === 'SNEAK') {
     const lvl = viewLevel(a);
     const unawareNearby = ctx.state.zombies.some((z) =>

@@ -1,6 +1,7 @@
 import type { SimContext } from '../context';
 import { message } from '../context';
-import type { NpcMode, NpcState, ZombieState } from '../game_state';
+import type { Human, NpcMode, NpcState, ZombieState } from '../game_state';
+import { raiderTargets, alertGang } from './npc_companion';
 import { viewLevel, faceToward, isProne } from '../entities/actor';
 import { isBleeding, REGION_ORDER, region, effectiveBleed } from '../entities/body_health';
 import { walkHuman } from '../entities/player_controller';
@@ -85,11 +86,21 @@ function fight(ctx: SimContext, n: NpcState, z: ZombieState, dt: number): void {
 }
 
 function hunt(ctx: SimContext, n: NpcState, dt: number): boolean {
-  const p = ctx.state.player;
   const a = n.actor;
-  if (p.actor.dead || viewLevel(p.actor) !== viewLevel(a)) return false;
-  const d = dist(a.pos.x, a.pos.y, p.actor.pos.x, p.actor.pos.y);
-  if (d > NPC_SIGHT || !lineOfSight(ctx.state.world, a.pos.x, a.pos.y, p.actor.pos.x, p.actor.pos.y, viewLevel(a))) return false;
+  const lvl = viewLevel(a);
+  let p: Human | null = null;
+  let d = Infinity;
+  for (const t of raiderTargets(ctx.state)) {
+    if (viewLevel(t.actor) !== lvl) continue;
+    const td = dist(a.pos.x, a.pos.y, t.actor.pos.x, t.actor.pos.y);
+    if (td >= d || td > NPC_SIGHT) continue;
+    if (!lineOfSight(ctx.state.world, a.pos.x, a.pos.y, t.actor.pos.x, t.actor.pos.y, lvl)) continue;
+    p = t;
+    d = td;
+  }
+  if (!p) return false;
+  if (n.brain.mode !== 'HOSTILE') alertGang(ctx, n, { x: p.actor.pos.x, y: p.actor.pos.y, z: viewLevel(p.actor) });
+  n.alert = null;
   setMode(ctx, n, 'HOSTILE');
   faceToward(a, p.actor.pos.x, p.actor.pos.y);
   const w = weaponOf(n.equipped);
@@ -156,6 +167,14 @@ function think(ctx: SimContext, n: NpcState, dt: number): void {
     return;
   }
   if (n.hostile && hunt(ctx, n, dt)) return;
+  if (n.companion && n.order === 'FOLLOW' && followPlayer(ctx, n, dt)) return;
+  if (n.hostile && n.alert) {
+    // A gang member reported the player: go and look.
+    setMode(ctx, n, 'PATROL');
+    if (goTo(ctx, n, Math.floor(n.alert.x), Math.floor(n.alert.y), n.alert.z, 'WALK', dt) ||
+        dist(a.pos.x, a.pos.y, n.alert.x, n.alert.y) < 1.5) n.alert = null;
+    return;
+  }
   setMode(ctx, n, 'GUARD');
   if (dist(a.pos.x, a.pos.y, n.home.x, n.home.y) > 2 || viewLevel(a) !== n.home.z) {
     goTo(ctx, n, Math.floor(n.home.x), Math.floor(n.home.y), n.home.z, 'WALK', dt);
@@ -167,6 +186,21 @@ function think(ctx: SimContext, n: NpcState, dt: number): void {
       a.facing = { x: Math.cos(ang), y: Math.sin(ang) };
     }
   }
+}
+
+/** Companions trail the player (sprinting to catch up) and idle nearby. */
+function followPlayer(ctx: SimContext, n: NpcState, dt: number): boolean {
+  const p = ctx.state.player.actor;
+  const a = n.actor;
+  if (p.dead) return false;
+  setMode(ctx, n, 'FOLLOW');
+  const d = dist(a.pos.x, a.pos.y, p.pos.x, p.pos.y);
+  if (viewLevel(a) === viewLevel(p) && d <= 2.5) {
+    faceToward(a, a.pos.x + p.facing.x, a.pos.y + p.facing.y);
+    return true;
+  }
+  goTo(ctx, n, Math.floor(p.pos.x), Math.floor(p.pos.y), viewLevel(p), d > 8 ? 'SPRINT' : 'WALK', dt);
+  return true;
 }
 
 export function updateNpcs(ctx: SimContext, dt: number): void {

@@ -13,6 +13,7 @@ export interface Vitals {
   thirst: number;
   pain: number;
   zombieInfection: number;
+  sickness: number;          // food poisoning / bloater bile; fades over ~12 game hours
 }
 
 export interface Activity {
@@ -35,18 +36,21 @@ const REGEN_IDLE = 5;
 const REGEN_WALK = 3;
 const REGEN_AIM = 2;
 const STARVATION_DAMAGE = 0.05;
+/** Food sickness fades in ~12 game hours; above 50 it slowly hurts. */
+export const SICKNESS_DECAY_PER_GAME_SEC = 100 / (12 * 3600);
+const SICKNESS_DAMAGE = 0.03;
 /** A full night (8 game hours) clears 100 fatigue. */
 export const SLEEP_RECOVERY_PER_GAME_SEC = 100 / (8 * 3600);
 
 export const LOW_ENDURANCE = 25;
 
 export function createVitals(): Vitals {
-  return { endurance: 100, fatigue: 10, hunger: 15, thirst: 15, pain: 0, zombieInfection: 0 };
+  return { endurance: 100, fatigue: 10, hunger: 15, thirst: 15, pain: 0, zombieInfection: 0, sickness: 0 };
 }
 
 /** High hunger/thirst, and heavy fatigue, cap how far endurance can recover. */
 export function maxEndurance(v: Vitals): number {
-  return 100 - 0.6 * Math.max(0, Math.max(v.hunger, v.thirst) - 60) - 0.5 * Math.max(0, v.fatigue - 70);
+  return 100 - 0.6 * Math.max(0, Math.max(v.hunger, v.thirst) - 60) - 0.5 * Math.max(0, v.fatigue - 70) - 0.3 * v.sickness;
 }
 
 /** Recovery multiplier from hunger, thirst and fatigue. */
@@ -74,6 +78,10 @@ export function updateVitals(
   v.pain = totalPain(body);
   if (body.zombieInfected) v.zombieInfection = clamp(v.zombieInfection + dtGame * INFECTION_PER_GAME_SEC, 0, 100);
   if (v.hunger >= 100 || v.thirst >= 100) body.health = Math.max(0, body.health - STARVATION_DAMAGE * dtSim);
+  if (v.sickness > 0) {
+    v.sickness = Math.max(0, v.sickness - dtGame * SICKNESS_DECAY_PER_GAME_SEC);
+    if (v.sickness > 50) body.health = Math.max(0, body.health - SICKNESS_DAMAGE * dtSim);
+  }
 }
 
 export function spendEndurance(v: Vitals, amount: number): void {
@@ -99,5 +107,6 @@ export function moodles(v: Vitals, bleeding: boolean): string[] {
   if (v.fatigue > 70) out.push('Tired');
   if (v.pain > 30) out.push(v.pain > 65 ? 'Agony' : 'Pain');
   if (v.zombieInfection > 15) out.push(v.zombieInfection > 60 ? 'Fever' : 'Queasy');
+  if (v.sickness > 20) out.push(v.sickness > 60 ? 'Food Poisoning' : 'Nauseous');
   return out;
 }

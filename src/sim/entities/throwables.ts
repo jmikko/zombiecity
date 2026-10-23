@@ -1,0 +1,140 @@
+import type { Vec2 } from '../../core/types';
+import type { SimContext } from '../context';
+import { emitSound, message } from '../context';
+import type { Fire, NoiseMaker, PlayerState } from '../game_state';
+import { allocId, livingHumans } from '../game_state';
+import { ITEMS } from '../../data/items_registry';
+import { countOf, removeItem } from './inventory';
+import { viewLevel } from './actor';
+import { traverse } from '../world/raycast';
+import { edgeBlocksMovement, edgeStructure, barricadeHp, tileWalkable } from '../world/tile_flags';
+import { smashWindow } from '../world/construction';
+import { damageZombie, killHumanIfDead } from '../combat/damage';
+import { clamp } from '../../core/vec';
+
+/** Thrown distractions and fire: alarm clocks, firecrackers, Molotov cocktails. */
+
+export const ALARM_DELAY = 10;
+export const ALARM_DURATION = 12;
+export const FIRECRACKER_DELAY = 1.5;
+export const FIRECRACKER_DURATION = 4;
+export const FIRE_DURATION = 10;
+export const FIRE_ZOMBIE_DPS = 0.8;
+export const BURN_TIME = 8;
+export const BURN_DPS = 0.45;
+export const FIRE_HUMAN_DPS = 4;
+
+/** Where a throw lands: stops just short of walls / closed doors; glass windows shatter. */
+export function landingPoint(ctx: SimContext, ox: number, oy: number, tx: number, ty: number, z: number): Vec2 {
+  const w = ctx.state.world;
+  let lx = tx;
+  let ly = ty;
+  traverse(ox, oy, tx, ty, (cx, cy, edge) => {
+    if (!edgeBlocksMovement(w, cx, cy, z, edge)) return false;
+    if (edgeStructure(w, cx, cy, z, edge) === 'WINDOW' && barricadeHp(w, cx, cy, z, edge) <= 0) {
+      const ref = { x: cx, y: cy, z, edge };
+      if (smashWindow(w, ref)) {
+        emitSound(ctx, { x: cx + 0.5, y: cy + 0.5, z }, 'WINDOW_SMASH', ctx.state.player.actor.id);
+        ctx.bus.emit('EDGE_BROKEN', { edge: ref, kind: 'WINDOW' });
+      }
+      return false;
+    }
+    // Stop on the near side of the blocking edge.
+    const dx = tx - ox;
+    const dy = ty - oy;
+    const t = edge === 'W' ? (cx - ox) / (dx || 1e-9) : (cy - oy) / (dy || 1e-9);
+    const back = 0.35 / Math.max(1e-6, Math.hypot(dx, dy));
+    lx = ox + dx * clamp(t - back, 0, 1);
+    ly = oy + dy * clamp(t - back, 0, 1);
+    return true;
+  });
+  return { x: lx, y: ly };
+}
+
+/** Throw the held throwable at a target point (aim + click). */
+export function throwEquipped(ctx: SimContext, p: PlayerState, target: Vec2): boolean {
+  const id = p.equipped;
+  const t = id ? ITEMS.get(id)?.throwable : undefined;
+  if (!id || !t || countOf(p.inventory.items, id) < 1 || p.combat.cooldown > 0) return false;
+  const a = p.actor;
+  const z = viewLevel(a);
+  const dx = target.x - a.pos.x;
+  const dy = target.y - a.pos.y;
+  const d = Math.hypot(dx, dy);
+  const k = d > t.range ? t.range / d : 1;
+  const land = landingPoint(ctx, a.pos.x, a.pos.y, a.pos.x + dx * k, a.pos.y + dy * k, z);
+  removeItem(p.inventory.items, id, 1);
+  if (countOf(p.inventory.items, id) === 0) p.equipped = null;
+  p.combat.cooldown = 0.8;
+  const lx = Math.floor(land.x);
+  const ly = Math.floor(land.y);
+  if (t.kind === 'MOLOTOV') {
+    igniteArea(ctx, lx, ly, z);
+    emitSound(ctx, { x: land.x, y: land.y, z }, 'WINDOW_SMASH', a.id, 10);
+    emitSound(ctx, { x: land.x, y: land.y, z }, 'FIRE', a.id);
+    return true;
+  }
+  const nm: NoiseMaker = {
+    id: allocId(ctx.state), x: land.x, y: land.y, z, kind: t.kind,
+    delay: t.kind === 'ALARM' ? ALARM_DELAY : FIRECRACKER_DELAY,
+    remaining: t.kind === 'ALARM' ? ALARM_DURATION : FIRECRACKER_DURATION,
+    pulse: 0,
+  };
+  ctx.state.noiseMakers.push(nm);
+  message(ctx, t.kind === 'ALARM' ? 'The alarm clock clatters away… it will ring soon.' : 'The firecrackers fizz…');
+  return true;
+}
+
+/** Set a 3x3 patch of walkable tiles on fire. */
+export function igniteArea(ctx: SimContext, cx: number, cy: number, z: number): void {
+  const w = ctx.state.world;
+  for (let y = cy - 1; y <= cy + 1; y++) {
+    for (let x = cx - 1; x <= cx + 1; x++) {
+      if (!tileWalkable(w, x, y, z)) continue;
+      const existing = ctx.state.fires.find((f) => f.x === x && f.y === y && f.z === z);
+      if (existing) existing.remaining = FIRE_DURATION;
+      else ctx.state.fires.push({ x, y, z, remaining: FIRE_DURATION });
+    }
+  }
+}
+
+function onFire(fires: Fire[], x: number, y: number, z: number): boolean {
+  return fires.some((f) => f.x === Math.floor(x) && f.y === Math.floor(y) && f.z === z);
+}
+
+/** Advance noise makers, fires and burning zombies (sim seconds). */
+export function updateHazards(ctx: SimContext, dt: number): void {
+  const s = ctx.state;
+  for (const nm of s.noiseMakers) {
+    if (nm.delay > 0) { nm.delay -= dt; continue; }
+    nm.remaining -= dt;
+    nm.pulse -= dt;
+    if (nm.pulse <= 0) {
+      nm.pulse = nm.kind === 'ALARM' ? 1 : 0.35;
+      emitSound(ctx, { x: nm.x, y: nm.y, z: nm.z }, nm.kind === 'ALARM' ? 'ALARM' : 'FIRECRACKER', -1);
+    }
+  }
+  s.noiseMakers = s.noiseMakers.filter((nm) => nm.delay > 0 || nm.remaining > 0);
+  if (s.fires.length > 0) {
+    for (const f of s.fires) f.remaining -= dt;
+    s.fires = s.fires.filter((f) => f.remaining > 0);
+    for (const z of s.zombies) {
+      if (z.actor.dead) continue;
+      if (onFire(s.fires, z.actor.pos.x, z.actor.pos.y, viewLevel(z.actor))) {
+        z.burnTimer = BURN_TIME;
+        damageZombie(ctx, z, FIRE_ZOMBIE_DPS * dt, s.player.actor.id, 0);
+      }
+    }
+    for (const h of livingHumans(s)) {
+      if (!onFire(s.fires, h.actor.pos.x, h.actor.pos.y, viewLevel(h.actor))) continue;
+      h.body.health = Math.max(0, h.body.health - FIRE_HUMAN_DPS * dt);
+      if (h === s.player && s.tick % 60 === 0) message(ctx, 'You are burning! Get out of the fire!', 'danger');
+      killHumanIfDead(ctx, h, 'Burned to death');
+    }
+  }
+  for (const z of s.zombies) {
+    if (z.actor.dead || z.burnTimer <= 0) continue;
+    z.burnTimer -= dt;
+    damageZombie(ctx, z, BURN_DPS * dt, s.player.actor.id, 0);
+  }
+}

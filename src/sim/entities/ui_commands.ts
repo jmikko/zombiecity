@@ -5,13 +5,17 @@ import { allocId } from '../game_state';
 import type { UiCommand } from '../intent';
 import { ITEMS } from '../../data/items_registry';
 import { addItem, countOf, removeItem, transferItem, type Container } from './inventory';
-import { consumeFood } from './survival_vitals';
 import { startMedical } from './actions';
 import { viewLevel } from './actor';
 import { dist } from '../../core/vec';
 import { beginTrade, endTrade, executeTrade } from '../ai/npc_trade';
 import { insertBattery, wake } from './rest_and_light';
 import { startBuildCrate } from './carpentry';
+import { wear, unwear, tearIntoRags } from './wearables';
+import { repairWeapon } from './item_condition';
+import { eatItem, startCook, fillBottles } from './food';
+import { craft } from './crafting';
+import { recruit, orderCompanion } from '../ai/npc_companion';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -58,7 +62,8 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     }
     case 'EQUIP': {
       if (cmd.itemId !== null && countOf(p.inventory.items, cmd.itemId) < 1) return;
-      if (cmd.itemId !== null && !ITEMS.get(cmd.itemId)?.weapon) return;
+      const eq = cmd.itemId !== null ? ITEMS.get(cmd.itemId) : undefined;
+      if (cmd.itemId !== null && !eq?.weapon && !eq?.throwable) return;
       unloadFirearm(p);
       p.equipped = cmd.itemId;
       message(ctx, cmd.itemId ? `Equipped ${ITEMS.get(cmd.itemId)?.name}.` : 'Unarmed.');
@@ -68,9 +73,9 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       const def = ITEMS.get(cmd.itemId);
       if (!def || countOf(p.inventory.items, cmd.itemId) < 1) return;
       if (def.food) {
-        removeItem(p.inventory.items, cmd.itemId, 1);
-        consumeFood(p.vitals, def.food);
-        message(ctx, `You consume the ${def.name.toLowerCase()}.`, 'good');
+        eatItem(ctx, p, cmd.itemId);
+      } else if (def.repair) {
+        repairWeapon(ctx, p, cmd.itemId);
       } else if (cmd.itemId === 'Battery') {
         insertBattery(ctx, p);
       } else if (def.medical === 'PAINKILLERS') {
@@ -91,6 +96,33 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     }
     case 'MEDICAL':
       startMedical(ctx, p, cmd.action, cmd.region);
+      return;
+    case 'WEAR':
+      wear(ctx, p, cmd.itemId);
+      return;
+    case 'UNWEAR':
+      unwear(ctx, p, cmd.slot);
+      return;
+    case 'TEAR':
+      tearIntoRags(ctx, p, cmd.itemId);
+      return;
+    case 'REPAIR':
+      repairWeapon(ctx, p, cmd.itemId);
+      return;
+    case 'COOK':
+      if (!p.action) startCook(ctx, p, cmd.itemId);
+      return;
+    case 'FILL_BOTTLES':
+      fillBottles(ctx, p);
+      return;
+    case 'CRAFT':
+      craft(ctx, p, cmd.recipe);
+      return;
+    case 'RECRUIT':
+      recruit(ctx, cmd.npcId, cmd.gift);
+      return;
+    case 'ORDER':
+      orderCompanion(ctx, cmd.npcId, cmd.order);
       return;
     case 'BUILD_CRATE':
       if (!p.action) startBuildCrate(ctx, p);

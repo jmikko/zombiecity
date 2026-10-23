@@ -12,16 +12,16 @@ export const WINDOW_HP = 8;
 
 export type EdgeStructure = 'NONE' | 'WALL' | 'WINDOW' | 'DOOR';
 
-interface EdgeMasks { wall: number; window: number; door: number; open: number; broken: number; }
+interface EdgeMasks { wall: number; window: number; door: number; open: number; broken: number; locked: number; }
 
 export const EDGE_MASKS: Record<Edge, EdgeMasks> = {
   N: {
     wall: TileFlags.WALL_NORTH, window: TileFlags.WINDOW_NORTH, door: TileFlags.DOOR_NORTH,
-    open: TileFlags.OPEN_NORTH, broken: TileFlags.BROKEN_NORTH,
+    open: TileFlags.OPEN_NORTH, broken: TileFlags.BROKEN_NORTH, locked: TileFlags.LOCKED_NORTH,
   },
   W: {
     wall: TileFlags.WALL_WEST, window: TileFlags.WINDOW_WEST, door: TileFlags.DOOR_WEST,
-    open: TileFlags.OPEN_WEST, broken: TileFlags.BROKEN_WEST,
+    open: TileFlags.OPEN_WEST, broken: TileFlags.BROKEN_WEST, locked: TileFlags.LOCKED_WEST,
   },
 };
 
@@ -42,6 +42,12 @@ export function barricadeHp(world: WorldGrid, x: number, y: number, z: number, e
 export function isEdgeOpen(world: WorldGrid, x: number, y: number, z: number, edge: Edge): boolean {
   const m = EDGE_MASKS[edge];
   return (world.flags(x, y, z) & (m.open | m.broken)) !== 0;
+}
+
+/** A closed, intact door that is locked. */
+export function isLocked(world: WorldGrid, x: number, y: number, z: number, edge: Edge): boolean {
+  const m = EDGE_MASKS[edge];
+  return (world.flags(x, y, z) & m.locked) !== 0 && !isEdgeOpen(world, x, y, z, edge);
 }
 
 /** True when actors cannot cross this edge. */
@@ -87,7 +93,7 @@ export function edgeMidpoint(ref: EdgeRef): { x: number; y: number } {
 export function setEdgeStructure(world: WorldGrid, ref: EdgeRef, s: EdgeStructure, material = 0): void {
   const m = EDGE_MASKS[ref.edge];
   if (material > 0) world.set(ref.edge === 'N' ? 'northId' : 'westId', ref.x, ref.y, ref.z, material);
-  world.clearFlags(ref.x, ref.y, ref.z, m.wall | m.window | m.door | m.open | m.broken);
+  world.clearFlags(ref.x, ref.y, ref.z, m.wall | m.window | m.door | m.open | m.broken | m.locked);
   const hpField = ref.edge === 'N' ? 'edgeHpN' : 'edgeHpW';
   world.set(hpField, ref.x, ref.y, ref.z, 0);
   if (s === 'WALL') world.addFlags(ref.x, ref.y, ref.z, m.wall);

@@ -6,7 +6,7 @@ import type { SoundType } from '../../sim/events';
 export type SfxName =
   | 'step' | 'stepHeavy' | 'stepSoft' | 'gunshot' | 'shotgun' | 'hit' | 'glass' | 'door' | 'rummage'
   | 'hammer' | 'bash' | 'shriek' | 'scrape' | 'groan' | 'hurt' | 'siren' | 'helicopter' | 'horde'
-  | 'click' | 'whoosh' | 'chime';
+  | 'click' | 'whoosh' | 'chime' | 'alarm' | 'crack' | 'fire' | 'bell' | 'pry' | 'splat';
 
 /** Which recipe plays for each simulated sound (null = handled elsewhere / silent). */
 export const SFX_FOR: Record<SoundType, SfxName | null> = {
@@ -23,6 +23,13 @@ export const SFX_FOR: Record<SoundType, SfxName | null> = {
   SHRIEK: 'shriek',
   DOOR: 'door',
   FURNITURE: 'scrape',
+  PRY: 'pry',
+  LOCKPICK: 'click',
+  ALARM: 'alarm',
+  FIRECRACKER: 'crack',
+  FIRE: 'fire',
+  BELL: 'bell',
+  BLOAT: 'splat',
   META_EVENT: null,          // the META_EVENT bus event picks siren vs helicopter
 };
 

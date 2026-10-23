@@ -1,17 +1,17 @@
 import { Rng } from '../../core/rng';
-import { TileFlags, type Vec3 } from '../../core/types';
+import { TileFlags } from '../../core/types';
 import { WorldGrid } from './chunk_manager';
 import { FloorMat } from '../../data/materials';
 import { BUILDINGS, NEIGHBORHOOD_LOTS, CAR_LOOT, type BuildingKind } from '../../data/buildings_registry';
 import { furnitureByKey } from '../../data/furniture_registry';
-import { ZOMBIES, ZOMBIE_TYPES } from '../../data/zombies_registry';
 import { paintGround, placeFurniture, inRect, type Rect } from './world_builder';
 import { generateBuilding, type BuildingPlan } from './building_gen';
 import { furnishRoom, doorClearance, rollLoot, type FurnishContext } from './furnisher';
 import { runEntry, runLanding, type Dir4 } from './stairs';
 import { tileWalkable } from './tile_flags';
-import type { MapResult, ContainerSpawn, ZombieSpawn, NpcSpawn, BuildingInfo } from './map_types';
+import type { MapResult, ContainerSpawn, BuildingInfo } from './map_types';
 import { addItem } from '../entities/inventory';
+import { populate } from './proc_population';
 
 /**
  * Hybrid procedural neighbourhood (96 x 96 tiles = 3 x 3 chunks):
@@ -136,13 +136,32 @@ function decorateOutdoors(world: WorldGrid, rng: Rng, lots: Rect[], containers: 
   }
 }
 
-function randomTile(rng: Rng, world: WorldGrid, pred: (x: number, y: number, z: number) => boolean, z = 0): Vec3 | null {
-  for (let i = 0; i < 400; i++) {
-    const x = rng.int(0, world.width - 1);
-    const y = rng.int(0, world.height - 1);
-    if (pred(x, y, z)) return { x: x + 0.5, y: y + 0.5, z };
+/** Two fuel pumps on the forecourt in front of each gas station. */
+function placePumps(world: WorldGrid, rng: Rng, plans: BuildingPlan[], lots: Rect[]): void {
+  const pump = furnitureByKey('PUMP').id;
+  for (const p of plans.filter((it) => it.kind === 'GAS_STATION')) {
+    const lot = lots.find((l) => inRect(l, p.rect.x0, p.rect.y0));
+    if (!lot) continue;
+    let placed = 0;
+    for (let tries = 0; tries < 60 && placed < 2; tries++) {
+      const x = rng.int(lot.x0 + 1, lot.x1 - 2);
+      const y = rng.int(lot.y0 + 1, lot.y1 - 2);
+      if (inRect({ x0: p.rect.x0 - 1, y0: p.rect.y0 - 1, x1: p.rect.x1 + 1, y1: p.rect.y1 + 1 }, x, y)) continue;
+      if (world.get('floorId', x, y, 0) !== FloorMat.GRASS || world.has(x, y, 0, TileFlags.BLOCKS_MOVEMENT)) continue;
+      world.set('floorId', x, y, 0, FloorMat.CONCRETE);
+      placeFurniture(world, x, y, 0, pump);
+      placed++;
+    }
   }
-  return null;
+}
+
+/** Lock some front doors: 40% of houses, 60% of other buildings, never the player's home. */
+function lockFrontDoors(world: WorldGrid, rng: Rng, plans: BuildingPlan[], home: BuildingPlan | undefined): void {
+  for (const p of plans) {
+    if (p === home || !rng.chance(p.kind === 'HOUSE' ? 0.4 : 0.6)) continue;
+    const d = p.frontDoor;
+    world.addFlags(d.x, d.y, d.z, d.edge === 'N' ? TileFlags.LOCKED_NORTH : TileFlags.LOCKED_WEST);
+  }
 }
 
 export function generateNeighborhood(seed: number): MapResult {
@@ -170,44 +189,9 @@ export function generateNeighborhood(seed: number): MapResult {
   for (const p of plans) furnishBuilding(world, rng, p, containers);
   decorateOutdoors(world, rng, yards, containers);
 
-  const isFree = (x: number, y: number, z: number): boolean => tileWalkable(world, x, y, z) &&
-    !world.has(x, y, z, TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN);
-  const houses = plans.filter((p) => p.kind === 'HOUSE');
-  const home = houses.sort((a, b) => Math.abs(a.rect.x0 - 44) + Math.abs(a.rect.y0 - 44) - (Math.abs(b.rect.x0 - 44) + Math.abs(b.rect.y0 - 44)))[0] ?? plans[0];
-  let playerSpawn: Vec3 = { x: 46.5, y: 46.5, z: 0 };
-  if (home) {
-    const living = home.rooms.find((r) => r.z === 0) ?? home.rooms[0];
-    const t = living && randomTile(rng, world, (x, y, z) => inRect(living.rect, x, y) && isFree(x, y, z), 0);
-    if (t) playerSpawn = t;
-  }
-  const farFromPlayer = (x: number, y: number): boolean => Math.hypot(x - playerSpawn.x, y - playerSpawn.y) > 14;
-  const zombieSpawns: ZombieSpawn[] = [];
-  const type = (): string => rng.weighted(ZOMBIE_TYPES, (t) => ZOMBIES[t].spawnWeight);
-  for (let i = 0; i < 30; i++) {
-    const t = randomTile(rng, world, (x, y, z) => isFree(x, y, z) && !world.has(x, y, z, TileFlags.INTERIOR_TILE) && farFromPlayer(x, y));
-    if (t) zombieSpawns.push({ ...t, type: type(), dormant: rng.chance(0.55) });
-  }
-  for (const p of plans) {
-    if (p === home) continue;
-    for (let i = 0; i < rng.int(0, 2); i++) {
-      const room = rng.pick(p.rooms);
-      const t = randomTile(rng, world, (x, y, z) => inRect(room.rect, x, y) && isFree(x, y, z), room.z);
-      if (t) zombieSpawns.push({ ...t, type: type(), dormant: true });
-    }
-  }
-  const npcSpawns: NpcSpawn[] = [];
-  const grocery = plans.find((p) => p.kind === 'GROCERY') ?? plans[plans.length - 1];
-  const spawnIn = (p: BuildingPlan | undefined, archetype: string): void => {
-    if (!p) return;
-    const room = p.rooms.find((r) => r.z === 0) ?? p.rooms[0];
-    const t = room && randomTile(rng, world, (x, y, z) => inRect(room.rect, x, y) && isFree(x, y, z), 0);
-    if (t) npcSpawns.push({ ...t, archetype });
-  };
-  spawnIn(grocery, 'FRIENDLY_TRADER');
-  if (rng.chance(0.75)) {
-    const others = plans.filter((p) => p !== grocery && p !== home && farFromPlayer(p.rect.x0, p.rect.y0));
-    if (others.length > 0) spawnIn(rng.pick(others), rng.chance(0.5) ? 'CAUTIOUS_NEUTRAL' : 'HOSTILE_RAIDER');
-  }
+  placePumps(world, rng, plans, lots);
+  const pop = populate(world, rng, plans);
+  lockFrontDoors(world, rng, plans, pop.home);
   const buildings: BuildingInfo[] = plans.map((p) => ({ id: p.id, kind: p.kind, rect: p.rect, floors: p.floors }));
-  return { world, playerSpawn, containers, zombieSpawns, npcSpawns, buildings };
+  return { world, playerSpawn: pop.playerSpawn, containers, zombieSpawns: pop.zombieSpawns, npcSpawns: pop.npcSpawns, buildings };
 }

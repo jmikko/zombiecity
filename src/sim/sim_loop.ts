@@ -19,6 +19,7 @@ import { viewLevel } from './entities/actor';
 import { attachHearing, updateZombies } from './ai/zombie_fsm';
 import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
+import { updateHazards } from './entities/throwables';
 
 export interface DebugSound { origin: Vec3; radius: number; type: SoundType; age: number; }
 export interface LogMessage { text: string; tone: MessageTone; tick: number; }
@@ -78,6 +79,7 @@ export class Simulation implements SimContext {
     updateSleep(this, s.player);
     updateFlashlight(this, s.player, GAME_SECONDS_PER_TICK);
     trackPassiveSkills(this, dt);
+    updateHazards(this, dt);
     updateDirector(this, dt);
     this.pruneCorpses(dt);
     if (s.tick % FOV_INTERVAL_TICKS === 0 || viewLevel(s.player.actor) !== lvlBefore) this.refreshFov();

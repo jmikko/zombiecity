@@ -139,7 +139,7 @@ export class CharacterArt {
         if (look.hair === 2) break; // bald
         const back = project([s.head[0] - 0.035, 0, s.head[2] + 2], a);
         const r = b.head * (look.hair === 1 ? 1.05 : 0.95);
-        if (look.zombie) {
+        if (look.zombie && look.hair !== 3) {
           const rr = artRng(look.hair + 5);
           for (let i = 0; i < 4; i++) c.circle(back[0] + (rr() - 0.5) * 6, back[1] - 2 + (rr() - 0.5) * 3, 2.2).fill(0xffffff);
         } else {

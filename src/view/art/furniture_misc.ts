@@ -173,8 +173,46 @@ const car: Draw = (g, d, p) => {
   g.ellipse(x, y, 4, 2).fill({ color: p(rust), alpha: 0.6 });
 };
 
+const pew: Draw = (g, d, p) => {
+  boxE(g, ext(0.06, 0.94, 0.3, 0.75), 9, d.color, p);
+  boxE(g, ext(0.06, 0.94, 0.22, 0.32), 20, shade(d.color, 0.9), p);
+  for (const u of [0.06, 0.88]) boxE(g, ext(u, u + 0.06, 0.22, 0.75), 14, shade(d.color, 0.8), p);
+};
+
+const gunLocker: Draw = (g, d, p) => {
+  const e = ext(0.12, 0.88, 0.1, 0.4);
+  boxE(g, e, d.height, d.color, p);
+  const f = faceS(e);
+  panel(g, f, 0.05, 0.95, 3, d.height - 4, shade(d.color, S), p, 'none');
+  g.poly(wallQuad(f, 0.15, 0.85, 16, d.height - 10)).fill(p(0x1a2028));
+  for (const t of [0.3, 0.5, 0.7]) wallLine(g, f, t, 18, t, d.height - 12).stroke({ width: 2, color: p(0x2a2c30) });
+  const [x, y] = f(0.88, 26);
+  g.rect(x - 1.5, y - 3, 3, 6).fill(p(0xc8b070));
+};
+
+const pump: Draw = (g, d, p) => {
+  boxE(g, ext(0.2, 0.8, 0.2, 0.8), 4, 0x8a8a84, p);
+  const e = ext(0.32, 0.68, 0.36, 0.64);
+  boxE(g, e, d.height - 4, d.color, p, 4);
+  const f = faceS(e);
+  g.poly(wallQuad(f, 0.15, 0.85, 24, 32)).fill(p(0x1c2a20));
+  g.poly(wallQuad(f, 0.2, 0.8, 8, 14)).fill(p(0xe8e4d8));
+  const [x, y] = faceE(e)(0.5, 18);
+  g.moveTo(x, y).quadraticCurveTo(x + 8, y + 6, x + 4, y + 16).stroke({ width: 2, color: p(0x1a1a1a) });
+};
+
+const bell: Draw = (g, d, p) => {
+  const wood = 0x5a3e24;
+  for (const u of [0.2, 0.74]) boxE(g, ext(u, u + 0.06, 0.45, 0.55), d.height, wood, p);
+  boxE(g, ext(0.18, 0.82, 0.45, 0.55), 4, wood, p, d.height - 4);
+  const [x, y] = topAt(ext(0.2, 0.8, 0.45, 0.55), 0.5, 0.5, d.height - 8);
+  g.poly([x - 4, y, x + 4, y, x + 9, y + 16, x - 9, y + 16]).fill(p(d.color)).stroke({ width: 1, color: p(shade(d.color, 0.5)) });
+  g.ellipse(x, y + 16, 9, 2.5).fill(p(shade(d.color, 0.6)));
+  g.poly([x - 2, y + 2, x, y + 2, x - 4, y + 14, x - 6, y + 14]).fill({ color: 0xffffff, alpha: 0.25 });
+};
+
 export const MISC_DRAWS: Record<string, Draw> = {
   SHELF: shelf, PHARMACY_SHELF: pharmacyShelf, CRATE: crate, TOOL_RACK: toolRack, WORKBENCH: workbench,
   CHECKOUT: checkout, HOSPITAL_BED: hospitalBed, FILING_CABINET: filingCabinet, LOCKER: locker,
-  TREE: tree, BUSH: bush, CAR: car,
+  TREE: tree, BUSH: bush, CAR: car, PEW: pew, GUN_LOCKER: gunLocker, PUMP: pump, BELL: bell,
 };

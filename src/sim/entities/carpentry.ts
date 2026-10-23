@@ -27,7 +27,7 @@ const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
 /** Indoor furniture can be lifted and smashed; trees, bushes and wrecks cannot. */
 export function isMovable(furnitureId: number): boolean {
   const d = furnitureDef(furnitureId);
-  return !!d && !d.outdoor;
+  return !!d && !d.outdoor && !d.fixed;
 }
 
 /** The tile directly in front of the actor. */

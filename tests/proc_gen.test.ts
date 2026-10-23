@@ -20,7 +20,7 @@ function reachable(world: WorldGrid, sx: number, sy: number, sz: number): Set<nu
   while (queue.length) {
     const [x, y, z] = queue.pop()!;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      if (isNode(world, x + dx, y + dy, z) && crossingCost(world, x, y, x + dx, y + dy, z, HUMAN_PATH) !== Infinity) push(x + dx, y + dy, z);
+      if (isNode(world, x + dx, y + dy, z) && crossingCost(world, x, y, x + dx, y + dy, z, { ...HUMAN_PATH, canPickLocks: true }) !== Infinity) push(x + dx, y + dy, z);
     }
     for (const r of world.stairs as StairRun[]) {
       const top = runTop(r);

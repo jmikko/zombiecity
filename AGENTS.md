@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–8 implemented; `npm run check` = 3 strict typechecks + 164 Vitest tests.
+> **Status:** Phases 1–9 implemented; `npm run check` = 3 strict typechecks + 190 Vitest tests.
 
 ---
 
@@ -58,10 +58,13 @@ project-root/
     │   ├── clock.ts                # 60 Hz clock, day/time, ambient daylight curve
     │   ├── vec.ts  base64.ts       # Small math helpers; typed-array codec for saves
     ├── data/                       # Static registries (pure data)
-    │   ├── items_registry.ts       # Weapons, ammo, food, medical, materials
+    │   ├── item_types.ts           # ItemDef / WeaponStats / WearStats contracts
+    │   ├── items_registry.ts       # Weapons, ammo, food, medical, materials (+ merges items_gear)
+    │   ├── items_gear.ts           # Clothing, armour, bags, repair, perishables, throwables
     │   ├── zombies_registry.ts     # Shambler, Sprinter, Brute, Screamer, Crawler
     │   ├── skills_registry.ts      # Skills, XP thresholds/awards, occupations, traits
-    │   ├── buildings_registry.ts   # Building archetypes, room programs, furniture rules, loot tables
+    │   ├── buildings_registry.ts   # Building archetypes, guaranteed loot, lot mix, car loot
+    │   ├── rooms_registry.ts       # Room types: floor, furniture rules, loot tables
     │   ├── furniture_registry.ts   # Furniture defs (containers, heights)
     │   └── materials.ts            # Floor / wall material ids and colours
     ├── sim/
@@ -80,6 +83,7 @@ project-root/
     │   │   ├── world_builder.ts    # Carving helpers (shells, walls, furniture)
     │   │   ├── test_map.ts         # Phase 1 hand-made fixture
     │   │   ├── proc_gen.ts  building_gen.ts  furnisher.ts  map_types.ts  # Phase 5 generator
+    │   │   ├── proc_population.ts  # Player home, zombies, survivors, raider gang
     │   ├── entities/
     │   │   ├── actor.ts  movement.ts  separation.ts   # Spatial entity, collision, stairs
     │   │   ├── player_controller.ts                   # Intent → stance/move/combat/actions
@@ -88,6 +92,10 @@ project-root/
     │   │   ├── inventory.ts  actions.ts  interactions.ts  ui_commands.ts
     │   │   ├── rest_and_light.ts                      # Sleeping in beds, battery flashlight
     │   │   ├── carpentry.ts                           # Crates, lifting/placing furniture, furniture HP
+    │   │   ├── wearables.ts  item_condition.ts        # Clothing/armour/bags; weapon durability
+    │   │   ├── food.ts  crafting.ts  locks.ts         # Spoilage/cooking; recipes; locked doors
+    │   │   ├── throwables.ts                          # Alarm clocks, firecrackers, Molotovs, fire
+    │   │   ├── item_info.ts                           # Read-only UI facts: spoil clocks, condition, gear compare, notes
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -97,7 +105,8 @@ project-root/
     │       ├── pathfinder.ts  binary_heap.ts  steering.ts   # 3D A* across floors/stairs/doors
     │       ├── perception.ts  zombie_fsm.ts  zombie_modes.ts # Senses + FSM
     │       ├── meta_director.ts                             # Off-screen hordes, meta-events
-    │       └── npc_brain.ts  npc_trade.ts                   # Survivor AI + barter
+    │       ├── npc_brain.ts  npc_trade.ts                   # Survivor AI + barter
+    │       └── npc_companion.ts                             # Recruiting, orders, raider gangs
     └── view/
         ├── iso_renderer.ts         # Application, camera, zoom, shake, per-storey containers, rebuild scheduling
         ├── textures.ts  tex_codes.ts  color.ts  # Baked texture bank (normal + fog tone) + numeric lookup codes
@@ -108,6 +117,7 @@ project-root/
         ├── lighting_mask.ts        # UNSEEN / FOG / VISIBLE / ABOVE visibility rules
         ├── frame_stats.ts          # F2 view / rebuild timing
         ├── combat_overlay.ts       # Aim arc, tracers
+        ├── hazard_layer.ts         # Fires and ticking distractions
         ├── debug_overlay.ts        # F2: sound rings, AI paths, hordes
         ├── input.ts                # Keyboard/mouse → PlayerIntent
         ├── art/                    # Procedural art baked to textures / contexts (Phase 8)
@@ -125,6 +135,7 @@ project-root/
         └── ui/                     # DOM overlay UI
             ├── hud_overlay.ts  body_diagram_ui.ts  inventory_ui.ts
             ├── character_ui.ts  menu_ui.ts  dom.ts
+            ├── item_rows.ts  trade_view.ts  # Inventory rows, worn gear; barter/recruit view
 ```
 
 ---
@@ -380,14 +391,58 @@ enforced by `tests/architecture.test.ts` and unit-tested in `tests/view_*.test.t
   Target ≤ 4 ms view, ≤ 2 ms rebuild on a mid-range laptop, < 64 MB textures, WebGPU + WebGL.
 **Tests:** `view_art`, `view_anim`, `view_light`, `view_fx`, `architecture`.
 
+### PHASE 9 — Survival Depth, New Buildings, New Enemies & Survivors
+**Items (56 total).** Every item is obtainable (test-enforced).
+- **Clothing/armour** in 7 slots (HEAD, NECK, TORSO, HANDS, LEGS, FEET, BACK). Each piece covers
+  body regions with block chances vs bites and scratches/lacerations (bullets/knives use 60 % of the
+  bite value; fractures are never blocked), scaled by condition `0.5 + 0.5·cond/max`. Blocking costs
+  condition (bites 6–12, others 3–8); at 0 the piece is destroyed. Worn gear weighs 50 %.
+  The player starts in Hoodie + Jeans + Sneakers; cloth items tear into 2–3 Ripped Sheets.
+- **Bags** add carry capacity (School +6, Duffel +10, Hiking +15).
+- **Weapon durability:** melee weapons lose 1 condition per successful swing and break at 0;
+  Duct Tape (+40 %) / Wood Glue (+30 %) repair the held weapon.
+- **Food:** perishables keep `bornAt` (oldest wins on merge): FRESH → STALE (60 % nutrition,
+  15 % mild sickness) → ROTTEN (30 %, +45 sickness). Raw meat: 50 % sickness unless cooked on a
+  stove (5 s). Cans need a Can Opener (a knife/machete/screwdriver works with a 30 % hand cut).
+  Water leaves an Empty Bottle; refill at a toilet tank. New vital `sickness` fades over ~12 game
+  hours, hurts above 50 and lowers the endurance cap.
+- **Locked doors:** 40 % of house and 60 % of other front doors (never the player's home). Crowbar
+  pries (4 s, noise 12, always works), Screwdriver picks (6 s, quiet, 45 % + 5 %/Sneaking). L locks /
+  unlocks a door from inside. Humans can't path through locked doors; zombies bash them as usual.
+- **Distractions (aim + click with the item readied):** Alarm Clock (8 tiles, rings after 10 s for
+  12 s, radius 30), Firecrackers (12 tiles, 1.5 s fuse, radius 35 — loud enough to pull hordes),
+  Molotov (10 tiles; 3×3 fire for 10 s: zombies take 0.8/s and keep burning 8 s at 0.45/s; humans in
+  fire take 4/s). Throws stop at walls and shatter glass. Molotov = Empty Bottle + Gasoline + Rag.
+**Buildings.** Police station (armory with guaranteed pistol/ammo/vest/riot helmet, locker room,
+riot-cop zombies), gas station (pumps outside, gasoline/firecrackers/duct tape), school
+(classrooms, cafeteria, nurse), church (pews and a bell: E rings it, radius 120). Lot mix: 7 civic
+buildings, 6 houses, 3 parks.
+**Enemies.** Riot Cop (armour: blunt ×0.5, blade/firearm ×0.6; headshots ignore it; needs 2 shoves),
+Bloater (bursts on death: +30 sickness and 35 % infection within 1.8 tiles unless a face-guard
+helmet is worn), Stalker (fast; sees a lit flashlight from any direction at 2.2× range).
+**Survivors.** Each map has a trader, a cautious survivor and a raider gang (2–3, shared `groupId`)
+in the school/church. Cautious survivors join for a gift worth ≥ 25 (max 2 companions); companions
+follow (sprinting to catch up) or hold position, fight nearby zombies, swap items for free and shrug
+off friendly fire. Raiders hunt the player and companions and alert gang members within 30 tiles.
+**Item info UI** (pure helpers in `item_info.ts`, rendered by `item_rows.ts`): perishables show
+"fresh · 9h" → "stale in 4h" (≤ 6 h, yellow) → "stale · rots in 16h" → "rotten"; non-perishable
+food shows "keeps". Weapons and protective clothing show a condition bar (green > 60 %, yellow,
+red ≤ 25 %; "about to break" ≤ 15 %) and the HUD shows the held weapon's condition; the player is
+warned once when it drops to 25 %. Unworn clothing in any list shows slot, condition-scaled
+bite/scratch block and ▲/▼/= vs the worn piece. Notes explain missing can openers, raw food,
+throw range/effect and repair amount. The H screen lists the pieces covering each region and
+marks unprotected regions with a dashed outline.
+Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_survivors`, `item_info`.
+
 ---
 
 ## 6. CONTROLS
 `WASD` move · `Shift` sprint · `Q` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
 shove / stomp · `E` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
-`R` reload · `F` flashlight · `G` lift / place furniture · `M` mute · `H` health ·
-`I` inventory (+ build crate) · `C` skills · `T` trade · `F2` debug · `F5`/`F9` quick save/load ·
-`P` pause · `F4` weather (view only) · `Esc` close panels · mouse wheel zoom. URL: `?seed=N&map=test|neighborhood&autostart`.
+`R` reload · `F` flashlight · `G` lift / place furniture · `L` lock door · `M` mute · `H` health ·
+`I` inventory (wear, cook, repair, craft, build crate) · `C` skills · `T` trade / recruit ·
+`F2` debug · `F4` weather (view only) · `F5`/`F9` quick save/load ·
+`P` pause · `Esc` close panels · mouse wheel zoom. URL: `?seed=N&map=test|neighborhood&autostart`.
 
 ---
 

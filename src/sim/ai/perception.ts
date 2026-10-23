@@ -1,11 +1,11 @@
 import type { GameState, Human, ZombieState } from '../game_state';
 import { livingHumans } from '../game_state';
 import type { SoundEvent } from '../events';
-import { ZOMBIES } from '../../data/zombies_registry';
+import { ZOMBIES, LIGHT_SEEKER_RANGE_MULT } from '../../data/zombies_registry';
 import { viewLevel } from '../entities/actor';
 import { lineOfSight, countBlockingEdges } from '../world/raycast';
 import { ambientLight } from '../../core/clock';
-import { targetLight } from '../entities/rest_and_light';
+import { targetLight, flashlightActive } from '../entities/rest_and_light';
 import { angleTo, degToRad } from '../../core/vec';
 import { TileFlags } from '../../core/types';
 
@@ -24,7 +24,13 @@ export function zombieSightRange(state: GameState, z: ZombieState, target: Human
   if (t.stance === 'SNEAK') r *= 0.55;
   if (state.world.has(Math.floor(t.pos.x), Math.floor(t.pos.y), viewLevel(t), TileFlags.INTERIOR_TILE)) r *= 0.85;
   if (z.ai.mode === 'DORMANT') r *= DORMANT_SIGHT_MULT;
+  if (def.lightSeeker && seesBeam(state, target)) r *= LIGHT_SEEKER_RANGE_MULT;
   return r;
+}
+
+/** A lit flashlight carried by this human. */
+function seesBeam(state: GameState, target: Human): boolean {
+  return target === state.player && flashlightActive(state.player);
 }
 
 /** Can this zombie currently see the human? */
@@ -39,7 +45,8 @@ export function zombieCanSee(state: GameState, z: ZombieState, target: Human): b
   const proximity = d <= (sneaking ? PROXIMITY_SENSE * 0.6 : PROXIMITY_SENSE);
   if (!proximity) {
     if (d > zombieSightRange(state, z, target)) return false;
-    if (angleTo(a.facing, dx, dy) > degToRad(ZOMBIES[z.type].sightConeDeg / 2)) return false;
+    const omni = ZOMBIES[z.type].lightSeeker && seesBeam(state, target);
+    if (!omni && angleTo(a.facing, dx, dy) > degToRad(ZOMBIES[z.type].sightConeDeg / 2)) return false;
   }
   return lineOfSight(state.world, a.pos.x, a.pos.y, t.pos.x, t.pos.y, viewLevel(a));
 }

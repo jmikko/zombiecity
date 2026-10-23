@@ -7,7 +7,7 @@ export interface ContainerSpawn { x: number; y: number; z: number; loot: ItemSta
 
 export interface ZombieSpawn { x: number; y: number; z: number; type: string; dormant: boolean; }
 
-export interface NpcSpawn { x: number; y: number; z: number; archetype: string; }
+export interface NpcSpawn { x: number; y: number; z: number; archetype: string; groupId?: number; }
 
 export interface BuildingInfo { id: number; kind: string; rect: Rect; floors: number; }
 

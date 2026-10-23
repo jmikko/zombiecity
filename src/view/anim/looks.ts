@@ -43,10 +43,17 @@ export function humanLook(id: number, shirt: number | null, marker: number | nul
   };
 }
 
-const BUILD_OF: Record<string, Build> = { SHAMBLER: 'SHAMBLER', SPRINTER: 'SPRINTER', BRUTE: 'BRUTE', SCREAMER: 'SCREAMER', CRAWLER: 'CRAWLER' };
+const BUILD_OF: Record<string, Build> = {
+  SHAMBLER: 'SHAMBLER', SPRINTER: 'SPRINTER', BRUTE: 'BRUTE', SCREAMER: 'SCREAMER', CRAWLER: 'CRAWLER', RIOT: 'RIOT', BLOATER: 'BLOATER', STALKER: 'STALKER',
+};
 
 export function zombieLook(id: number, type: string, skinColor: number): Appearance {
   const h = actorHash(id);
+  if (type === 'RIOT') {
+    // Riot cop: dark armoured uniform and a helmet (cap-style hair layer).
+    return { build: 'RIOT', zombie: true, hair: 3, stains: (h >>> 7) % 3, shirt: 0x2f3d58, pants: 0x222a38, skin: grime(skinColor, 0.15), hairColor: 0x1c2230, marker: null };
+  }
+  if (type === 'BLOATER') skinColor = 0x8f9a4a;
   return {
     build: BUILD_OF[type] ?? 'SHAMBLER', zombie: true, hair: (h >>> 3) % 3, stains: (h >>> 7) % 3,
     shirt: grime(pick(SHIRTS, h >>> 5), 0.45), pants: grime(pick(PANTS, h >>> 9), 0.35),

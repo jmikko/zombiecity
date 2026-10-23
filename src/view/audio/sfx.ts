@@ -57,7 +57,8 @@ function voiceTone(e: AudioEngine, out: AudioNode, t0: number, f0: number, f1: n
 export const SFX_DURATION: Record<SfxName, number> = {
   step: 0.12, stepHeavy: 0.15, stepSoft: 0.1, gunshot: 0.7, shotgun: 1.0, hit: 0.25, glass: 0.9, door: 0.4,
   rummage: 0.6, hammer: 0.5, bash: 0.4, shriek: 1.4, scrape: 0.6, groan: 1.4, hurt: 0.35, siren: 4.2,
-  helicopter: 4.2, horde: 2.6, click: 0.08, whoosh: 0.25, chime: 0.6,
+  helicopter: 4.2, horde: 2.6, click: 0.08, whoosh: 0.25, chime: 0.6, alarm: 0.9, crack: 0.15, fire: 1.2,
+  bell: 4.5, pry: 0.7, splat: 0.6,
 };
 
 export function playRecipe(e: AudioEngine, name: SfxName, out: AudioNode): void {
@@ -135,6 +136,28 @@ export function playRecipe(e: AudioEngine, name: SfxName, out: AudioNode): void 
       return;
     case 'click': tone(e, out, t, 'square', 1800, 1200, 0.03, 0.15, 0.001); return;
     case 'whoosh': noiseBurst(e, out, t, 0.18, 'bandpass', 1200, 0.9, 0.25, 0.04); return;
+    case 'alarm':
+      for (let i = 0; i < 4; i++) tone(e, out, t + i * 0.2, 'square', 2100, 2100, 0.08, 0.2, 0.002);
+      return;
+    case 'crack':
+      noiseBurst(e, out, t, 0.06, 'highpass', 1500, 0.6, 1.0, 0.001);
+      tone(e, out, t, 'sine', 300, 80, 0.06, 0.6, 0.001);
+      return;
+    case 'fire':
+      noiseBurst(e, out, t, 1.0, 'bandpass', 900, 0.6, 0.35, 0.15);
+      for (let i = 0; i < 5; i++) noiseBurst(e, out, t + Math.random() * 0.9, 0.03, 'highpass', 3000, 0.8, 0.3, 0.001);
+      return;
+    case 'bell':
+      for (const [f, g] of [[220, 0.6], [440, 0.3], [660, 0.18], [1100, 0.1]] as const) tone(e, out, t, 'sine', f, f * 0.995, 4.2, g, 0.003);
+      return;
+    case 'pry':
+      tone(e, out, t, 'sawtooth', 160, 90, 0.45, 0.25, 0.05);
+      noiseBurst(e, out, t + 0.45, 0.15, 'lowpass', 1200, 0.7, 0.8, 0.002);
+      return;
+    case 'splat':
+      noiseBurst(e, out, t, 0.4, 'lowpass', 500, 1.2, 0.9, 0.002);
+      tone(e, out, t, 'sine', 120, 40, 0.3, 0.6, 0.002);
+      return;
     case 'chime':
       tone(e, out, t, 'sine', 880, 880, 0.4, 0.25);
       tone(e, out, t + 0.12, 'sine', 1320, 1320, 0.4, 0.2);

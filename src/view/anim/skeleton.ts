@@ -6,7 +6,7 @@ import { FRAME_COUNTS, type PoseId } from './pose';
  * them into screen offsets for a facing angle plus a depth (toward camera).
  */
 
-export type Build = 'HUMAN' | 'SHAMBLER' | 'SPRINTER' | 'BRUTE' | 'SCREAMER' | 'CRAWLER';
+export type Build = 'HUMAN' | 'SHAMBLER' | 'SPRINTER' | 'BRUTE' | 'SCREAMER' | 'CRAWLER' | 'RIOT' | 'BLOATER' | 'STALKER';
 
 export interface BuildDef { sh: number; hp: number; scale: number; lean: number; head: number; limb: number; }
 
@@ -17,6 +17,9 @@ export const BUILDS: Readonly<Record<Build, BuildDef>> = {
   BRUTE: { sh: 0.2, hp: 0.13, scale: 1.16, lean: 0.05, head: 6.6, limb: 7.2 },
   SCREAMER: { sh: 0.1, hp: 0.065, scale: 1.04, lean: -0.01, head: 5.8, limb: 3.2 },
   CRAWLER: { sh: 0.12, hp: 0.08, scale: 0.95, lean: 0, head: 6, limb: 4.2 },
+  RIOT: { sh: 0.16, hp: 0.1, scale: 1.05, lean: 0.04, head: 6.8, limb: 5.6 },
+  BLOATER: { sh: 0.15, hp: 0.17, scale: 1.02, lean: 0.03, head: 6, limb: 5.4 },
+  STALKER: { sh: 0.11, hp: 0.065, scale: 1.06, lean: 0.12, head: 5.6, limb: 3.4 },
 };
 
 export type Joint = 'head' | 'neck' | 'shL' | 'shR' | 'elL' | 'elR' | 'haL' | 'haR' | 'hipL' | 'hipR' | 'knL' | 'knR' | 'ftL' | 'ftR';
