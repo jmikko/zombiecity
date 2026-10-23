@@ -15,12 +15,6 @@ export function shade(c: number, f: number): number {
   return pack(r * f, g * f, b * f);
 }
 
-export function mix(a: number, b: number, t: number): number {
-  const [r1, g1, b1] = rgb(a);
-  const [r2, g2, b2] = rgb(b);
-  return pack(r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t);
-}
-
 /** Pull a colour toward its own luminance grey. */
 export function desaturate(c: number, amount = 0.85): number {
   const [r, g, b] = rgb(c);

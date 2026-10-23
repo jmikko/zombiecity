@@ -6,6 +6,8 @@
 > Revision 2 corrects contradictions in the original plan (body-region count, chunk depth,
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
+>
+> **Status:** Phases 1–6 implemented; `npm run check` = 3 strict typechecks + 116 Vitest tests.
 
 ---
 
@@ -154,9 +156,10 @@ export interface Wound {
 }
 ```
 
-**Edge semantics** (`tile_flags.ts`): WALL blocks movement + vision. DOOR blocks both unless
-open/broken. WINDOW blocks movement unless open/broken, never blocks vision (glass).
-Any barricade (> 0 HP) blocks movement; barricade **≥ 30 HP (2 planks)** blocks vision.
+**Edge semantics** (`tile_flags.ts`): WALL blocks movement + vision (stair *railings* block
+movement only). DOOR blocks both unless open/broken. WINDOW blocks movement unless open/broken,
+never blocks vision (glass). Any barricade (> 0 HP) blocks movement; barricade
+**≥ 30 HP (2 planks)** blocks vision.
 
 ---
 
@@ -178,8 +181,11 @@ Any barricade (> 0 HP) blocks movement; barricade **≥ 30 HP (2 planks)** block
   (no floor). Runs are enclosed by railings; elevation `pos.z = z + progress` is continuous.
 - **Cutaway:** while the viewer stands on an `INTERIOR_TILE` at floor L, every tile/wall above L
   belonging to the same `buildingId`, or within 6 tiles, is culled. Upper geometry that would
-  cover the player on screen is faded to α = 0.28; walls in front of the player on its own
-  floor fade too. Unexplored floor on the viewer’s storey renders black (hides the storey below).
+  cover the player on screen is faded to α = 0.28. Indoors, the walls of the viewer’s building
+  that stand between the player and the camera render as low stubs (PZ-style wall cutaway);
+  outdoors, walls covering the player fade. Unexplored floor on the viewer’s storey renders
+  black (hides the storey below). Storeys above the viewer follow building discovery: hidden
+  until any tile of (or beside) the building was seen, fogged while out of view, lit in view.
 - **Procedural furnishing:** rooms come from BSP subdivision with one door per split
   (guaranteed connectivity). Furniture is placed flush against walls (north/west preferred),
   never on door or stair clearance tiles, and is rejected if it disconnects any free room tile.
@@ -291,6 +297,8 @@ tools from the hardware store, medicine from the clinic · B boards ground-floor
 XP thresholds `[0,60,160,320,560,900,1350,1950,2700,3600,4800]`; awards in `skills_registry`.
 NPCs (1–2): FRIENDLY_TRADER (markup 1.15), CAUTIOUS_NEUTRAL (1.5), HOSTILE_RAIDER; flee when > 3
 zombies within 5 tiles, fight closer threats, bandage themselves when safe.
+Flee has hysteresis (≥ 4 s, until ≤ 2 zombies within 8 tiles) and re-homes the NPC; dead
+survivors leave a lootable “Body of …” container with their gear.
 **Verify:** actions raise XP bars and mechanical stats · NPCs fight, flee and trade · F5 saves the
 whole world (floors, zombies, barricades, wounds, RNG) and F9 restores it exactly (hash-equal
 continuation). **Tests:** `skills`, `npc`, `save_load`, `architecture`.
@@ -325,3 +333,7 @@ shove / stomp · `E` interact (doors, windows, containers) · `B` barricade · `
 13. Crate building and furniture moving are out of v0.1 scope (backlog); carpentry XP comes from
     planks.
 14. Headless and 300-line rules are machine-enforced (`tsconfig.sim.json`, architecture tests).
+15. Defined how upper storeys render from outside (building discovery) and indoors (wall
+    cutaway) — the original cutaway rule only covered hiding storeys above the player.
+16. Loading restores the saved VISIBLE set instead of recomputing FoV, so a loaded game is
+    hash-identical to the uninterrupted run.

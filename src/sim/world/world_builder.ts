@@ -17,10 +17,6 @@ export function inRect(r: Rect, x: number, y: number): boolean {
   return x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
 }
 
-export function rectsOverlap(a: Rect, b: Rect): boolean {
-  return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-}
-
 /** Ground everything at level 0 with a material. */
 export function paintGround(world: WorldGrid, r: Rect, floorMat: number): void {
   for (let y = r.y0; y < r.y1; y++) {

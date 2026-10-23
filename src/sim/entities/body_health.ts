@@ -52,7 +52,7 @@ export function region(body: BodyHealth, id: BodyRegionId): RegionState {
   return r;
 }
 
-export interface InflictOptions { infectious?: boolean; dirtyBandageFree?: boolean; }
+export interface InflictOptions { infectious?: boolean; }
 
 /** Create a wound, apply its immediate damage, and roll zombie infection. */
 export function inflictWound(body: BodyHealth, id: BodyRegionId, type: WoundType, rng: Rng, opts: InflictOptions = {}): Wound {

@@ -88,9 +88,9 @@ export class Simulation implements SimContext {
     updateVitals(h.vitals, h.body, dt, GAME_SECONDS_PER_TICK, {
       moving, sprinting: h.actor.stance === 'SPRINT' && moving, aiming: h.actor.stance === 'AIM_STANCE',
     }, skillLevel(s, 'Fitness'));
-    regenerateHealth(h.body, dt, isWellFed(h.vitals));
     if (h.vitals.zombieInfection >= 100) h.body.health = 0;
     killHumanIfDead(this, h, h.vitals.zombieInfection >= 100 ? 'Succumbed to the infection' : 'Bled out');
+    if (!h.actor.dead) regenerateHealth(h.body, dt, isWellFed(h.vitals));
   }
 
   private pruneCorpses(dt: number): void {

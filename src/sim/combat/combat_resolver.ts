@@ -38,6 +38,13 @@ export function meleeEnduranceCost(itemId: string | null): number {
   return 2 + itemWeight(itemId) * 3.5;
 }
 
+/** Melee stats of a held item; firearms are swung as a weak pistol-whip. */
+export function meleeProfile(itemId: string | null): WeaponStats {
+  const w = weaponOf(itemId);
+  if (w.kind !== 'FIREARM') return w;
+  return { ...w, kind: 'BLUNT', damage: 0.5, range: 0.9, arcDeg: 60, swingTime: 0.7, maxHits: 1, knockdown: 0.2, soundRadius: 8 };
+}
+
 /** Sim seconds per swing, after injuries, exhaustion and skill. */
 export function swingDuration(h: Human, weapon: WeaponStats): number {
   const s = skillsOf(h);
@@ -59,8 +66,7 @@ export function meleeDamage(ctx: SimContext, h: Human, weapon: WeaponStats): num
 export function startMeleeSwing(ctx: SimContext, h: Human): boolean {
   if (h.combat.cooldown > 0 || h.combat.windup > 0 || h.actor.dead || isProne(h.actor)) return false;
   const held = h.equipped;
-  const w = weaponOf(held);
-  const weapon = w.kind === 'FIREARM' ? { ...w, kind: 'BLUNT' as const, damage: 0.5, range: 0.9, arcDeg: 60, swingTime: 0.7, soundRadius: 8 } : w;
+  const weapon = meleeProfile(held);
   const duration = swingDuration(h, weapon);
   h.combat.windup = duration * IMPACT_FRACTION;
   h.combat.cooldown = duration;
@@ -102,11 +108,9 @@ export function meleeTargets(ctx: SimContext, h: Human, range: number, arcDeg: n
 }
 
 /** Resolve a swing at its impact moment. */
-export function resolveMelee(ctx: SimContext, h: Human, includeHumans: boolean, onlyTargetId = -1): void {
-  const w0 = weaponOf(h.combat.swingWeapon);
-  const w = w0.kind === 'FIREARM' ? { ...w0, kind: 'BLUNT' as const, damage: 0.5, range: 0.9, arcDeg: 60, maxHits: 1, knockdown: 0.2 } : w0;
-  let targets = meleeTargets(ctx, h, w.range, w.arcDeg, includeHumans);
-  if (onlyTargetId >= 0) targets = targets.filter((t) => t.actor.id === onlyTargetId || t.zombie !== undefined);
+export function resolveMelee(ctx: SimContext, h: Human, includeHumans: boolean): void {
+  const w = meleeProfile(h.combat.swingWeapon);
+  const targets = meleeTargets(ctx, h, w.range, w.arcDeg, includeHumans);
   const s = skillsOf(h);
   let hits = 0;
   for (const t of targets.slice(0, w.maxHits)) {

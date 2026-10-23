@@ -74,4 +74,17 @@ describe('rare human NPCs', () => {
     run(sim, 60 * 4);
     expect(totalBleed(npc.body)).toBeLessThan(0.02);
   });
+
+  it('leaves a lootable body with its gear when killed', () => {
+    const sim = quietSim();
+    placePlayer(sim, 2.5, 30.5);
+    const raider = createNpc(sim.state, { x: 5.5, y: 6.5, z: 0 }, 'HOSTILE_RAIDER');
+    raider.body.health = 0;
+    run(sim, 1);
+    expect(raider.actor.dead).toBe(true);
+    const body = sim.state.containers.find((c) => c.name === `Body of ${raider.name}`)!;
+    expect(body).toBeDefined();
+    expect(countOf(body.items, 'Pistol9mm')).toBe(1);
+    expect(countOf(body.items, 'Ammo9mm')).toBe(12);   // 12 carried, loaded into the gun, returned on death
+  });
 });

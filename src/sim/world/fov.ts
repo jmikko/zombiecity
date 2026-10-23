@@ -76,20 +76,14 @@ export function computeFov(world: WorldGrid, ex: number, ey: number, z: number, 
  * Returns the new set for the caller to keep.
  */
 export function applyVisibility(world: WorldGrid, previous: Iterable<number>, next: number[]): Set<number> {
-  const plane = world.width * world.height;
-  const decode = (i: number): [number, number, number] => {
-    const z = Math.floor(i / plane);
-    const rem = i - z * plane;
-    return [rem % world.width, Math.floor(rem / world.width), z];
-  };
   for (const i of previous) {
-    const [x, y, z] = decode(i);
-    world.set('seen', x, y, z, SeenState.FOG);
+    const t = decodeIndex(world, i);
+    world.set('seen', t.x, t.y, t.z, SeenState.FOG);
   }
   const set = new Set<number>();
   for (const i of next) {
-    const [x, y, z] = decode(i);
-    world.set('seen', x, y, z, SeenState.VISIBLE);
+    const t = decodeIndex(world, i);
+    world.set('seen', t.x, t.y, t.z, SeenState.VISIBLE);
     set.add(i);
   }
   return set;

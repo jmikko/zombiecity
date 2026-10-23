@@ -17,7 +17,6 @@ export const FloorMat = {
   DIRT: 11,
   ROAD_LINE: 12,
 } as const;
-export type FloorMatId = (typeof FloorMat)[keyof typeof FloorMat];
 
 export interface FloorStyle { name: string; color: number; accent: number; }
 

@@ -2,9 +2,11 @@ import { BodyRegionId, type WoundType } from '../../core/types';
 import type { SimContext } from '../context';
 import { emitSound, message } from '../context';
 import type { Human, ZombieState } from '../game_state';
+import { allocId } from '../game_state';
+import { addItem } from '../entities/inventory';
 import { inflictWound, REGION_NAMES, REGION_ORDER } from '../entities/body_health';
 import { ZOMBIES, KNOCKDOWN_TIME } from '../../data/zombies_registry';
-import type { WeaponKind } from '../../data/items_registry';
+import { ITEMS, type WeaponKind } from '../../data/items_registry';
 import { faceToward } from '../entities/actor';
 
 /** Shared damage application for zombies and humans. */
@@ -59,6 +61,17 @@ export function killHumanIfDead(ctx: SimContext, h: Human, cause: string): void 
   h.actor.dead = true;
   h.actor.vel = { x: 0, y: 0 };
   h.action = null;
+  if (h !== ctx.state.player) {
+    // Survivors leave their gear behind on the body.
+    const items = h.inventory.items.map((s) => ({ ...s }));
+    const ammo = h.equipped ? ITEMS.get(h.equipped)?.weapon?.ammoItem : undefined;
+    if (ammo && h.loadedAmmo > 0) addItem(items, ammo, h.loadedAmmo);
+    h.inventory.items = [];
+    ctx.state.containers.push({
+      id: allocId(ctx.state), x: Math.floor(h.actor.pos.x), y: Math.floor(h.actor.pos.y), z: Math.round(h.actor.pos.z),
+      name: `Body of ${h.name}`, items, searched: false,
+    });
+  }
   ctx.bus.emit('ACTOR_DIED', { actorId: h.actor.id, cause });
 }
 

@@ -6,7 +6,7 @@ import { isBleeding, REGION_ORDER, region, effectiveBleed } from '../entities/bo
 import { walkHuman } from '../entities/player_controller';
 import { startMedical, updateAction } from '../entities/actions';
 import { countOf } from '../entities/inventory';
-import { updateCombat, startMeleeSwing, shoveOrStomp } from '../combat/combat_resolver';
+import { updateCombat, startMeleeSwing, shoveOrStomp, meleeProfile } from '../combat/combat_resolver';
 import { fireWeapon } from '../combat/firearms';
 import { lineOfSight } from '../world/raycast';
 import { toggleOpening } from '../world/construction';
@@ -77,8 +77,7 @@ function fight(ctx: SimContext, n: NpcState, z: ZombieState, dt: number): void {
   const a = n.actor;
   faceToward(a, z.actor.pos.x, z.actor.pos.y);
   const d = dist(a.pos.x, a.pos.y, z.actor.pos.x, z.actor.pos.y);
-  const w = weaponOf(n.equipped);
-  const reach = (w.kind === 'FIREARM' ? 0.9 : w.range) + z.actor.radius;
+  const reach = meleeProfile(n.equipped).range + z.actor.radius;
   if (isProne(z.actor) && d <= 1.0) { shoveOrStomp(ctx, n); return; }
   if (d <= 0.75 && n.combat.cooldown > 0.2 && n.combat.shoveCooldown <= 0) { shoveOrStomp(ctx, n); return; }
   if (d <= reach * 0.9) startMeleeSwing(ctx, n);

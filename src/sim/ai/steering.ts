@@ -16,10 +16,6 @@ export interface FollowResult { status: FollowStatus; edge?: EdgeRef; }
 
 const ARRIVE_DIST = 0.3;
 
-export function pathRemaining(f: PathFollower): number {
-  return Math.max(0, f.path.length / 3 - f.pathIdx);
-}
-
 export function currentWaypoint(f: PathFollower): [number, number, number] | null {
   const i = f.pathIdx * 3;
   if (i + 2 >= f.path.length) return null;

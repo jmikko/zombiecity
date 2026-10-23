@@ -3,8 +3,6 @@ import type { WorldGrid } from './chunk_manager';
 import { edgeBlocksVision, edgeBlocksMovement } from './tile_flags';
 import { TileFlags } from '../../core/types';
 
-export type EdgeTest = (world: WorldGrid, x: number, y: number, z: number, edge: Edge) => boolean;
-
 /**
  * Edge-aware grid traversal (Amanatides & Woo DDA) on one floor level.
  * Walks every tile the segment (x0,y0)->(x1,y1) passes through. For each

@@ -48,10 +48,6 @@ export function viewLevel(a: Actor): number {
   return Math.round(a.pos.z);
 }
 
-export function tileOf(a: Actor): { x: number; y: number; z: number } {
-  return { x: Math.floor(a.pos.x), y: Math.floor(a.pos.y), z: viewLevel(a) };
-}
-
 export function faceToward(a: Actor, tx: number, ty: number): void {
   const n = normalize(tx - a.pos.x, ty - a.pos.y);
   if (n.x !== 0 || n.y !== 0) a.facing = n;
@@ -65,7 +61,3 @@ export function isProne(a: Actor): boolean {
   return a.proneTimer > 0 || a.stance === 'PRONE';
 }
 
-/** True when both actors are on the same perceptual floor. */
-export function sameLevel(a: Actor, b: Actor): boolean {
-  return viewLevel(a) === viewLevel(b);
-}

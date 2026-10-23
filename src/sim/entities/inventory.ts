@@ -58,10 +58,6 @@ export function countOf(items: readonly ItemStack[], itemId: string): number {
   return n;
 }
 
-export function hasItem(items: readonly ItemStack[], itemId: string, count = 1): boolean {
-  return countOf(items, itemId) >= count;
-}
-
 export function addItem(items: ItemStack[], itemId: string, count = 1): void {
   if (count <= 0) return;
   const def = itemDef(itemId);

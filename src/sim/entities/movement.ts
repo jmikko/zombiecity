@@ -138,13 +138,3 @@ function stairStep(world: WorldGrid, a: Actor, dx: number, dy: number): void {
   }
 }
 
-/** Is a circle at (x, y) on `level` free of walls/obstacles? (spawn checks) */
-export function isPositionFree(world: WorldGrid, x: number, y: number, level: number, radius: number): boolean {
-  const probe: Actor = {
-    id: -1, kind: 'ZOMBIE', pos: { x, y, z: level }, level, stairRun: -1, facing: { x: 0, y: 1 },
-    stance: 'STAND', radius, vel: { x: 0, y: 0 }, push: { x: 0, y: 0 }, proneTimer: 0, dead: false,
-  };
-  if (!tileWalkable(world, Math.floor(x), Math.floor(y), level)) return false;
-  resolve(world, probe, x, y);
-  return Math.abs(probe.pos.x - x) < 1e-6 && Math.abs(probe.pos.y - y) < 1e-6;
-}

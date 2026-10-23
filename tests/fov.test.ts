@@ -63,6 +63,13 @@ describe('vision cone & shadowcasting', () => {
     expect(has(world, v, 16, 21, 0)).toBe(true);             // ground below it
   });
 
+  it('stair railings block movement but not sight', () => {
+    const { world } = buildTestMap();
+    const v = computeFov(world, 10.5, 12.5, 0, { x: 1, y: 0 }, 18);   // hall, looking east across the stair run
+    expect(has(world, v, 12, 12, 0)).toBe(true);
+    expect(has(world, v, 11, 12, 0)).toBe(true);
+  });
+
   it('range shrinks at night', () => {
     expect(visionRange(1)).toBeCloseTo(18);
     expect(visionRange(0.15)).toBeLessThan(8);

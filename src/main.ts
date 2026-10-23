@@ -1,6 +1,5 @@
 import './style.css';
-import { SIM_DT } from './core/clock';
-import { getTimeOfDay } from './core/clock';
+import { SIM_DT, getTimeOfDay } from './core/clock';
 import { createGameState, type NewGameOptions } from './sim/spawn';
 import { Simulation } from './sim/sim_loop';
 import { serializeGameState, deserializeGameState } from './sim/save_load';

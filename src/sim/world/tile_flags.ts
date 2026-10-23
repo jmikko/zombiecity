@@ -1,5 +1,6 @@
 import { TileFlags, type Edge, type EdgeRef } from '../../core/types';
 import type { WorldGrid } from './chunk_manager';
+import { WallMat } from '../../data/materials';
 
 /** Barricade / structure tuning shared by vision, movement and construction. */
 export const PLANK_HP = 25;
@@ -23,10 +24,6 @@ export const EDGE_MASKS: Record<Edge, EdgeMasks> = {
     open: TileFlags.OPEN_WEST, broken: TileFlags.BROKEN_WEST,
   },
 };
-
-export const ANY_EDGE_STRUCTURE =
-  TileFlags.WALL_NORTH | TileFlags.WALL_WEST | TileFlags.WINDOW_NORTH |
-  TileFlags.WINDOW_WEST | TileFlags.DOOR_NORTH | TileFlags.DOOR_WEST;
 
 export function edgeStructure(world: WorldGrid, x: number, y: number, z: number, edge: Edge): EdgeStructure {
   const f = world.flags(x, y, z);
@@ -56,11 +53,11 @@ export function edgeBlocksMovement(world: WorldGrid, x: number, y: number, z: nu
   return !isEdgeOpen(world, x, y, z, edge);
 }
 
-/** True when sight rays cannot cross this edge. Glass windows are transparent. */
+/** True when sight rays cannot cross this edge. Glass windows and waist-high railings are see-through. */
 export function edgeBlocksVision(world: WorldGrid, x: number, y: number, z: number, edge: Edge): boolean {
   const s = edgeStructure(world, x, y, z, edge);
   if (s === 'NONE') return false;
-  if (s === 'WALL') return true;
+  if (s === 'WALL') return world.get(edge === 'N' ? 'northId' : 'westId', x, y, z) !== WallMat.RAILING;
   if (barricadeHp(world, x, y, z, edge) >= BARRICADE_VISION_THRESHOLD) return true;
   if (s === 'DOOR') return !isEdgeOpen(world, x, y, z, edge);
   return false;
@@ -84,10 +81,6 @@ export function edgeBetween(ax: number, ay: number, bx: number, by: number, z: n
 /** Midpoint of an edge in world tile coordinates. */
 export function edgeMidpoint(ref: EdgeRef): { x: number; y: number } {
   return ref.edge === 'N' ? { x: ref.x + 0.5, y: ref.y } : { x: ref.x, y: ref.y + 0.5 };
-}
-
-export function edgeKey(ref: EdgeRef): string {
-  return `${ref.x},${ref.y},${ref.z},${ref.edge}`;
 }
 
 /** Set a wall/window/door on an edge, replacing whatever structure was there. */
