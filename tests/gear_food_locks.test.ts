@@ -21,7 +21,11 @@ describe('item catalogue', () => {
   it('has 50+ items, every loot entry is real and every item can be obtained', () => {
     expect(ITEMS.size).toBeGreaterThanOrEqual(50);
     // Starting kit, plus water drawn from rivers, lakes and rain barrels.
-    const sources = new Set<string>(['Flashlight', 'Chips', 'Hoodie', 'Jeans', 'Sneakers', 'TaintedWater']);
+    const sources = new Set<string>([
+      'Flashlight', 'Chips', 'Hoodie', 'Jeans', 'Sneakers', 'TaintedWater',
+      'RawFish', 'RawVenison', 'RawRabbit', 'AnimalHide', 'TreeBranch', 'SharpStone',
+      'WildBerries', 'WildMushrooms', 'PoisonousMushrooms',
+    ]);
     for (const r of Object.values(ROOMS)) for (const e of r.loot.entries) { expect(ITEMS.has(e.itemId)).toBe(true); sources.add(e.itemId); }
     for (const e of CAR_LOOT.entries) sources.add(e.itemId);
     for (const b of Object.values(BUILDINGS)) for (const g of b.guaranteed) for (const i of g.items) sources.add(i.itemId);

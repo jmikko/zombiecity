@@ -19,6 +19,9 @@ import { finishPlaceTrap } from './traps';
 import { finishBuildStructure } from './building';
 import { finishTill } from './farming';
 import { vehicleNear, finishHotwire } from './vehicle';
+import { finishButcher } from './animals';
+import { finishFishing } from './fishing';
+import { finishForage } from './foraging';
 
 /** Timed actions: scavenging, barricading, reloading, medical treatment, reading, trap building. */
 
@@ -145,6 +148,15 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
         const v = vehicleNear(ctx.state, h.actor.pos.x, h.actor.pos.y, 0, 3.0);
         if (v) finishHotwire(ctx, ctx.state.player, v);
       }
+      return;
+    case 'BUTCHER':
+      if (a.animalId !== undefined) finishButcher(ctx, h, a.animalId);
+      return;
+    case 'FISH':
+      finishFishing(ctx, h);
+      return;
+    case 'FORAGE':
+      finishForage(ctx, h);
       return;
   }
 }

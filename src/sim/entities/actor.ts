@@ -1,7 +1,7 @@
 import type { Stance, Vec2, Vec3 } from '../../core/types';
 import { normalize } from '../../core/vec';
 
-export type ActorKind = 'PLAYER' | 'ZOMBIE' | 'NPC';
+export type ActorKind = 'PLAYER' | 'ZOMBIE' | 'NPC' | 'ANIMAL';
 
 /**
  * Base spatial entity shared by the player, NPCs and zombies.

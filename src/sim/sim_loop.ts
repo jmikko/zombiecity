@@ -21,6 +21,7 @@ import { updateScent } from './ai/scent';
 import { addChunkHeat, decayChunkHeat } from './ai/zombie_memory';
 import { updateTraps } from './entities/traps';
 import { updateCrops } from './entities/farming';
+import { updateAnimals } from './entities/animals';
 import { updateVehiclePhysics } from './entities/vehicle_physics';
 import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
@@ -106,6 +107,7 @@ export class Simulation implements SimContext {
     updateScent(this, dt);
     updateNpcs(this, dt);
     updateZombies(this, dt);
+    if (s.animals) updateAnimals(this, dt);
     separateActors(this.state, dt);
     updateTraps(this, dt);
     for (const h of [s.player as Human, ...s.npcs]) this.updateHuman(h, dt);

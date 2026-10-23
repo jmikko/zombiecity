@@ -14,6 +14,7 @@ import { angleTo, dist, degToRad } from '../../core/vec';
 import { BodyRegionId } from '../../core/types';
 import { damageZombie, knockDown, weaponWoundsHuman } from './damage';
 import { wearWeapon } from '../entities/item_condition';
+import { damageAnimal, type AnimalState } from '../entities/animals';
 
 /** Deliberate melee: aimed arcs, stamina costs, shoves, knockdowns and stomps. */
 
@@ -77,7 +78,7 @@ export function startMeleeSwing(ctx: SimContext, h: Human): boolean {
   return true;
 }
 
-interface Target { zombie?: ZombieState; human?: Human; actor: Actor; d: number; }
+interface Target { zombie?: ZombieState; human?: Human; animal?: AnimalState; actor: Actor; d: number; }
 
 function inArc(attacker: Actor, target: Actor, range: number, arcDeg: number): number | null {
   if (target.dead || viewLevel(target) !== viewLevel(attacker)) return null;
@@ -105,6 +106,13 @@ export function meleeTargets(ctx: SimContext, h: Human, range: number, arcDeg: n
       if (d !== null && lineOfSight(ctx.state.world, a.pos.x, a.pos.y, other.actor.pos.x, other.actor.pos.y, lvl)) out.push({ human: other, actor: other.actor, d });
     }
   }
+  if (ctx.state.animals) {
+    for (const an of ctx.state.animals) {
+      if (an.dead) continue;
+      const d = inArc(a, an.actor, range, arcDeg);
+      if (d !== null && lineOfSight(ctx.state.world, a.pos.x, a.pos.y, an.actor.pos.x, an.actor.pos.y, lvl)) out.push({ animal: an, actor: an.actor, d });
+    }
+  }
   return out.sort((p, q) => p.d - q.d);
 }
 
@@ -127,6 +135,9 @@ export function resolveMelee(ctx: SimContext, h: Human, includeHumans: boolean):
     } else if (t.human) {
       weaponWoundsHuman(ctx, h, t.human, w.kind, dmg);
       ctx.bus.emit('MELEE_HIT', { attackerId: h.actor.id, targetId: t.actor.id, weaponKind: w.kind, damage: dmg, killed: t.human.actor.dead });
+    } else if (t.animal) {
+      const killed = damageAnimal(ctx, t.animal, dmg, h.actor.id);
+      ctx.bus.emit('MELEE_HIT', { attackerId: h.actor.id, targetId: t.actor.id, weaponKind: w.kind, damage: dmg, killed });
     }
   }
   if (hits > 0) {

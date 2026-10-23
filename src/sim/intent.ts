@@ -61,7 +61,10 @@ export type UiCommand =
   | { type: 'TOGGLE_ENGINE' }
   | { type: 'HOTWIRE'; vehicleId: number }
   | { type: 'REFUEL_VEHICLE'; vehicleId: number }
-  | { type: 'REPAIR_VEHICLE'; vehicleId: number; part: 'engine' | 'tires' | 'body' | 'battery' };
+  | { type: 'REPAIR_VEHICLE'; vehicleId: number; part: 'engine' | 'tires' | 'body' | 'battery' }
+  | { type: 'FORAGE' }
+  | { type: 'FISH' }
+  | { type: 'BUTCHER'; animalId: number };
 
 export function emptyIntent(): PlayerIntent {
   return {

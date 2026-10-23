@@ -13,6 +13,7 @@ import { smashWindow } from '../world/construction';
 import { TileFlags } from '../../core/types';
 import { degToRad } from '../../core/vec';
 import { damageZombie, weaponWoundsHuman } from './damage';
+import { damageAnimal } from '../entities/animals';
 import { skillsOf } from './combat_resolver';
 
 /** Hitscan firearms: scatter cone, wall-aware raycast, acoustic emission. */
@@ -100,19 +101,26 @@ export function fireWeapon(ctx: SimContext, h: Human, includeHumans: boolean): b
     const oy = a.pos.y + dy * (a.radius + 0.05);
     const wallD = rayWallDistance(ctx, ox, oy, angle, weapon.range, z, a.id);
     ctx.bus.emit('SHOT_FIRED', { shooterId: a.id, origin: { x: ox, y: oy, z }, angle, range: wallD });
-    let best: { d: number; zi: number; hi: number } | null = null;
+    let best: { d: number; zi: number; hi: number; ai: number } | null = null;
     ctx.state.zombies.forEach((zz, zi) => {
       if (zz.actor.dead || viewLevel(zz.actor) !== z) return;
       const d = rayHit(ox, oy, dx, dy, zz.actor, wallD);
-      if (d !== null && (!best || d < best.d)) best = { d, zi, hi: -1 };
+      if (d !== null && (!best || d < best.d)) best = { d, zi, hi: -1, ai: -1 };
     });
     const humans = includeHumans ? livingHumans(ctx.state).filter((o) => o !== h) : [];
     humans.forEach((o, hi) => {
       if (viewLevel(o.actor) !== z) return;
       const d = rayHit(ox, oy, dx, dy, o.actor, wallD);
-      if (d !== null && (!best || d < best.d)) best = { d, zi: -1, hi };
+      if (d !== null && (!best || d < best.d)) best = { d, zi: -1, hi, ai: -1 };
     });
-    const hit = best as { d: number; zi: number; hi: number } | null;
+    if (ctx.state.animals) {
+      ctx.state.animals.forEach((an, ai) => {
+        if (an.dead || viewLevel(an.actor) !== z) return;
+        const d = rayHit(ox, oy, dx, dy, an.actor, wallD);
+        if (d !== null && (!best || d < best.d)) best = { d, zi: -1, hi: -1, ai };
+      });
+    }
+    const hit = best as { d: number; zi: number; hi: number; ai: number } | null;
     if (!hit) continue;
     const s = skillsOf(h);
     const headshot = ctx.state.rng.chance(0.12 + 0.02 * skillLevel(s, 'Firearms'));
@@ -120,6 +128,10 @@ export function fireWeapon(ctx: SimContext, h: Human, includeHumans: boolean): b
     if (hit.zi >= 0) {
       const target = ctx.state.zombies[hit.zi]!;
       const killed = damageZombie(ctx, target, dmg, a.id, weapon.knockdown, headshot ? undefined : 'FIREARM');
+      ctx.bus.emit('SHOT_HIT', { shooterId: a.id, targetId: target.actor.id, killed });
+    } else if (hit.ai >= 0) {
+      const target = ctx.state.animals[hit.ai]!;
+      const killed = damageAnimal(ctx, target, dmg, a.id);
       ctx.bus.emit('SHOT_HIT', { shooterId: a.id, targetId: target.actor.id, killed });
     } else {
       const victim = humans[hit.hi]!;

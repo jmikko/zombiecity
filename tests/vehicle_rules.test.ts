@@ -12,6 +12,7 @@ import {
 } from '../src/sim/entities/vehicle';
 import { checkVehicleZombieCollisions } from '../src/sim/entities/vehicle_damage';
 import { serializeGameState, deserializeGameState } from '../src/sim/save_load';
+import { SAVE_VERSION } from '../src/sim/game_state';
 import { XP_THRESHOLDS } from '../src/data/skills_registry';
 
 describe('Vehicle Rules & Mechanics', () => {
@@ -119,7 +120,7 @@ describe('Vehicle Rules & Mechanics', () => {
     delete parsed.player.inVehicleId;
 
     const loaded = deserializeGameState(JSON.stringify(parsed));
-    expect(loaded.version).toBe(10);
+    expect(loaded.version).toBe(SAVE_VERSION);
     expect(loaded.vehicles).toEqual([]);
     expect(loaded.player.inVehicleId).toBeNull();
   });

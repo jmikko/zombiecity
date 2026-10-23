@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–16 implemented; `npm run check` = 3 strict typechecks + 256 Vitest tests.
+> **Status:** Phases 1–17 implemented; `npm run check` = 3 strict typechecks + 265 Vitest tests.
 
 ---
 
@@ -61,7 +61,7 @@ project-root/
     │   ├── item_types.ts           # ItemDef / WeaponStats / WearStats contracts
     │   ├── items_registry.ts       # Weapons, ammo, food, medical, materials (+ merges items_gear)
     │   ├── items_gear.ts  books_registry.ts   # Clothing, armour, bags, repair; literature (+ merges books)
-    │   ├── items_county.ts  vehicles_registry.ts # Hunting/military gear, vehicle archetypes
+    │   ├── items_county.ts  vehicles_registry.ts  animals_registry.ts # County gear, vehicles, wildlife
     │   ├── zombies_registry.ts     # Shambler, Sprinter, Brute, Screamer, Crawler, Riot, Bloater, Stalker, Soldier
     │   ├── skills_registry.ts      # Skills, XP thresholds/awards, occupations, traits
     │   ├── buildings_registry.ts   # Building archetypes, guaranteed loot, lot mix, car loot
@@ -105,7 +105,7 @@ project-root/
     │   │   ├── item_info.ts                           # Read-only UI facts: spoil clocks, condition, gear compare, notes
     │   │   ├── body_temperature.ts  utilities.ts      # Wetness / cold; generators, campfires, barrels, fridges, radio
     │   │   ├── moodles.ts  reading.ts  traps.ts   # Mental vitals, reading, defensive ground traps
-    │   │   ├── building.ts  farming.ts  vehicle.ts    # Base building, farming, vehicles (physics & damage)
+    │   │   ├── building.ts  farming.ts  vehicle.ts  animals.ts  fishing.ts  foraging.ts # Base, vehicles, wilderness
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -113,7 +113,7 @@ project-root/
     │   │   └── damage.ts           # Shared damage + wound creation
     │   └── ai/
     │       ├── pathfinder.ts  binary_heap.ts  steering.ts   # 3D A* across floors/stairs/doors
-    │       ├── perception.ts  zombie_fsm.ts  zombie_modes.ts # Senses + FSM
+    │       ├── perception.ts  zombie_fsm.ts  zombie_modes.ts  animal_brain.ts # Senses + FSM + wildlife AI
 │       ├── scent.ts  zombie_memory.ts                   # Player scent trail, 3h target memory, noise heat
     │       ├── meta_director.ts                             # Off-screen hordes, meta-events
     │       ├── npc_brain.ts  npc_trade.ts                   # Survivor AI + barter
@@ -547,6 +547,25 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   - Vehicle parts take reciprocal damage on collisions; crashing into walls or obstacles at speed inflicts blunt trauma / lacerations on passengers.
   - Swarm attack: at low speeds (< 2 tiles/s), surrounding zombies attack vehicle body and windows, breaking glass and biting occupants once body condition drops to 0.
 - Save version 10 with lossless v9→v10 migration. **Tests:** `vehicle_physics`, `vehicle_rules`.
+
+### PHASE 17 — Wilderness: Animals, Fishing, Hunting & Foraging
+- **Animals Registry (`animals_registry.ts`):** 4 animal archetypes:
+  - Deer (White-tailed deer, 30 HP, speed 4.4, flees from threats at 14 tiles, drops RawVenison + AnimalHide)
+  - Rabbit (Wild rabbit, 10 HP, speed 3.5, flees at 8 tiles, drops RawRabbit + AnimalHide)
+  - Feral dog (25 HP, speed 3.8, aggressive in packs, attacks with bites/scratches, drops RawMeat + AnimalHide)
+  - Crow (5 HP, speed 5.0, perches on ground/trees, scatters noisily with alarm sound radius 10 when disturbed)
+- **Hunting & Butchering (`animals.ts`, `animal_brain.ts`):**
+  - Wildlife can be hunted using melee swings or firearms; bullet rays and melee sweeps hit animal collision cylinders.
+  - Carcasses can be butchered with a blade (Kitchen Knife, Hunting Knife, Machete, Fire Axe) in 10 s, yielding game meat and hides and awarding Foraging & Trapping XP.
+- **Fishing (`fishing.ts`):**
+  - Requires standing adjacent to water (`FloorMat.WATER`), equipped or carrying a Fishing Rod and Bait Worms.
+  - In sub-zero winter temperatures with frozen water, requires an axe or crowbar to cut an ice fishing hole.
+  - 4.0 s timed action; catch chance scales with Foraging skill (0.25 + 0.04 · Foraging), yielding Raw Fish and Foraging XP.
+- **Foraging (`foraging.ts`):**
+  - Available outdoors on natural ground (Grass, Dirt, Forest, Sand); 4.0 s timed search emitting faint rustling sound (radius 4).
+  - Rolls flora and supplies: Tree Branches, Sharp Stones, Bait Worms, Wild Berries, Wild Mushrooms.
+  - Foraging skill below level 3 incurs a 15% risk of gathering Poisonous Mushrooms. Awards Foraging XP.
+- Save version 11 with lossless v10→v11 migration. **Tests:** `animals`, `fishing_foraging`.
 
 ---
 

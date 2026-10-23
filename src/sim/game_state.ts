@@ -21,10 +21,11 @@ import type { TrapState } from './entities/traps';
 import type { StructureId } from '../data/structures_registry';
 import type { CropPlot } from './entities/farming';
 import type { VehicleState } from './entities/vehicle';
+import type { AnimalState } from './entities/animals';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
-export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE';
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE';
 
 export interface TimedAction {
   kind: ActionKind;
@@ -37,6 +38,7 @@ export interface TimedAction {
   itemId?: string;
   medical?: { action: MedicalAction; region: BodyRegionId; itemId: string | null };
   structureId?: StructureId;
+  animalId?: number;
 }
 
 export interface CombatState {
@@ -206,9 +208,10 @@ export interface GameState {
   traps: TrapState[];
   crops: CropPlot[];
   vehicles: VehicleState[];
+  animals: AnimalState[];
 }
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -251,6 +254,7 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     traps: [],
     crops: [],
     vehicles: [],
+    animals: [],
   };
 }
 

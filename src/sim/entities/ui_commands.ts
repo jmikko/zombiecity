@@ -22,6 +22,9 @@ import { placeGenerator, useRadio, buildCampfire, settleCold } from './utilities
 import { startReading } from './reading';
 import { startPlaceTrap } from './traps';
 import { enterVehicle, exitVehicle, toggleEngine, startHotwire, refuelVehicle, repairVehiclePart } from './vehicle';
+import { startForage } from './foraging';
+import { startFishing } from './fishing';
+import { startButcher } from './animals';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -224,6 +227,17 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'REPAIR_VEHICLE': {
       const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
       if (v) repairVehiclePart(ctx, p, v, cmd.part);
+      return;
+    }
+    case 'FORAGE':
+      startForage(ctx, p);
+      return;
+    case 'FISH':
+      startFishing(ctx, p);
+      return;
+    case 'BUTCHER': {
+      const a = ctx.state.animals?.find((it) => it.id === cmd.animalId);
+      if (a) startButcher(ctx, p, a);
       return;
     }
   }

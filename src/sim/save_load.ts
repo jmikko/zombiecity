@@ -104,6 +104,10 @@ function migrate(saved: SavedState): void {
     }
     saved.version = 10;
   }
+  if (saved.version === 10) {
+    saved.animals ??= [];
+    saved.version = 11;
+  }
 }
 
 export function deserializeGameState(json: string): GameState {
