@@ -9,6 +9,7 @@ import { ZOMBIES, KNOCKDOWN_TIME, BLOAT_RADIUS, BLOAT_INFECTION } from '../../da
 import { rollProtection, hasFaceGuard } from '../entities/wearables';
 import { ITEMS, type WeaponKind } from '../../data/items_registry';
 import { faceToward } from '../entities/actor';
+import { difficultyOf } from '../settings';
 
 /** Shared damage application for zombies and humans. */
 
@@ -101,7 +102,9 @@ export function zombieWoundsHuman(ctx: SimContext, z: ZombieState, victim: Human
   let type: WoundType;
   if (z.type === 'BRUTE' && rng.chance(0.12)) type = 'FRACTURE';
   else {
-    const roll = rng.next() / def.damageMult;
+    // Difficulty scales how nasty wounds on the player are (bites / lacerations more likely).
+    const harsh = victim === ctx.state.player ? difficultyOf(ctx.state.settings).damageTakenMult : 1;
+    const roll = rng.next() / (def.damageMult * harsh);
     type = roll < 0.18 ? 'BITE' : roll < 0.5 ? 'LACERATION' : 'SCRATCH';
   }
   const blocked = rollProtection(ctx, victim, regionId, type);

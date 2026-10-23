@@ -23,7 +23,7 @@ const room = (type: RoomType, name: string, floor: number, furniture: FurnitureR
 export const ROOMS: Record<RoomType, RoomDef> = {
   LIVING_ROOM: room('LIVING_ROOM', 'Living Room', FloorMat.WOOD, [F('SOFA', 1, 1), F('TV_STAND', 1, 1), F('BOOKSHELF', 0, 1), F('TABLE', 0, 1)], [0, 2],
     [L('Chips', 3), L('Soda', 2), L('Painkillers', 1), L('RippedSheet', 2), L('Screwdriver', 1), L('Battery', 1), L('AlarmClock', 0.6), L('DuctTape', 0.5)]),
-  KITCHEN: room('KITCHEN', 'Kitchen', FloorMat.TILE, [F('COUNTER', 2, 3), F('FRIDGE', 1, 1), F('STOVE', 1, 1)], [1, 3],
+  KITCHEN: room('KITCHEN', 'Kitchen', FloorMat.TILE, [F('COUNTER', 2, 3), F('FRIDGE', 1, 1), F('STOVE', 1, 1)], [0, 2],
     [L('CannedBeans', 3, 1, 2), L('WaterBottle', 3), L('Soda', 2), L('Apple', 3, 1, 3), L('Bread', 2), L('KitchenKnife', 2), L('Battery', 1),
       L('CanOpener', 1.5), L('RawMeat', 1.2), L('Milk', 1.5), L('CannedSoup', 1.5), L('CannedTuna', 1), L('Crackers', 1)]),
   BEDROOM: room('BEDROOM', 'Bedroom', FloorMat.CARPET, [F('BED', 1, 1), F('DRESSER', 1, 1), F('WARDROBE', 0, 1)], [1, 3],

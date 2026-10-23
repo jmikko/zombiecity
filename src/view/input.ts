@@ -64,6 +64,12 @@ export class InputController {
     return this.mouse;
   }
 
+  /** Forget keys pressed while the game was not running (menus, pause). */
+  clearLatched(): void {
+    this.latched.clear();
+    this.lmbPressed = false;
+  }
+
   /** Queue a UI command for the next tick. */
   command(cmd: UiCommand): void {
     this.pending.push(cmd);

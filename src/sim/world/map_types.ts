@@ -3,7 +3,11 @@ import type { WorldGrid } from './chunk_manager';
 import type { Rect } from './world_builder';
 import type { ItemStack } from '../entities/inventory';
 
-export interface ContainerSpawn { x: number; y: number; z: number; loot: ItemStack[]; }
+export interface ContainerSpawn {
+  x: number; y: number; z: number; loot: ItemStack[];
+  /** Guaranteed items: never thinned by the difficulty loot multiplier. */
+  keep?: string[];
+}
 
 export interface ZombieSpawn { x: number; y: number; z: number; type: string; dormant: boolean; }
 

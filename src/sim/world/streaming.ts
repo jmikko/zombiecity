@@ -76,7 +76,8 @@ export function adoptSector(state: GameState, res: SectorResult): void {
   for (const n of res.npcSpawns) createNpc(state, { x: n.x, y: n.y, z: n.z }, n.archetype as NpcArchetype).groupId = n.groupId ?? 0;
 }
 
-function generateAround(ctx: SimContext, pcx: number, pcy: number): void {
+/** Generate missing sectors near the player — nearest first, one per pass unless `all` (spreads the cost). */
+function generateAround(ctx: SimContext, pcx: number, pcy: number, all: boolean): void {
   const state = ctx.state;
   const st = state.stream as StreamState;
   const plan = countyPlan(state.seed);
@@ -85,14 +86,27 @@ function generateAround(ctx: SimContext, pcx: number, pcy: number): void {
   const s1x = Math.min(plan.size - 1, Math.floor((pcx + GEN_RADIUS) / SECTOR_CHUNKS));
   const s0y = Math.max(0, Math.floor((pcy - GEN_RADIUS) / SECTOR_CHUNKS));
   const s1y = Math.min(plan.size - 1, Math.floor((pcy + GEN_RADIUS) / SECTOR_CHUNKS));
+  const missing: [number, number, number][] = [];
   for (let sy = s0y; sy <= s1y; sy++) {
     for (let sx = s0x; sx <= s1x; sx++) {
-      const idx = sx + sy * plan.size;
-      if (st.generated.includes(idx)) continue;
-      insertSorted(st.generated, idx);
-      adoptSector(state, generateSector(state.world, plan, sx, sy, { density: d.zombieDensity, lootMult: d.lootMult, wantHome: false }));
+      if (st.generated.includes(sx + sy * plan.size)) continue;
+      const dx = (sx + 0.5) * SECTOR_CHUNKS - pcx - 0.5;
+      const dy = (sy + 0.5) * SECTOR_CHUNKS - pcy - 0.5;
+      missing.push([dx * dx + dy * dy, sx, sy]);
     }
   }
+  missing.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
+  for (const [, sx, sy] of all ? missing : missing.slice(0, 1)) {
+    insertSorted(st.generated, sx + sy * plan.size);
+    adoptSector(state, generateSector(state.world, plan, sx, sy, { density: d.zombieDensity, lootMult: d.lootMult, wantHome: false }));
+  }
+}
+
+/** Has the sector containing this chunk been generated? */
+function chunkReady(state: GameState, cx: number, cy: number): boolean {
+  const st = state.stream as StreamState;
+  const size = countyPlan(state.seed).size;
+  return st.generated.includes(Math.floor(cx / SECTOR_CHUNKS) + Math.floor(cy / SECTOR_CHUNKS) * size);
 }
 
 function thaw(ctx: SimContext, chunk: number): void {
@@ -213,12 +227,12 @@ export function updateStreaming(ctx: SimContext, force = false): void {
   const w = state.world;
   const p = state.player.actor.pos;
   const [pcx, pcy] = chunkOfPos(p.x, p.y);
-  generateAround(ctx, pcx, pcy);
+  generateAround(ctx, pcx, pcy, force);
   const cheb = (i: number): number => Math.max(Math.abs((i % w.chunksX) - pcx), Math.abs(Math.floor(i / w.chunksX) - pcy));
   const next = new Set<number>();
   for (let cy = pcy - ACTIVE_RADIUS; cy <= pcy + ACTIVE_RADIUS; cy++) {
     for (let cx = pcx - ACTIVE_RADIUS; cx <= pcx + ACTIVE_RADIUS; cx++) {
-      if (cx >= 0 && cy >= 0 && cx < w.chunksX && cy < w.chunksY) next.add(w.chunkIndex(cx, cy));
+      if (cx >= 0 && cy >= 0 && cx < w.chunksX && cy < w.chunksY && chunkReady(state, cx, cy)) next.add(w.chunkIndex(cx, cy));
     }
   }
   for (const i of st.active) if (cheb(i) <= KEEP_RADIUS) next.add(i);

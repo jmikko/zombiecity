@@ -211,6 +211,8 @@ class Game {
       }
       if (steps === cap) this.acc = 0;
       this.maybeAutosave(sim);
+    } else {
+      this.input.clearLatched();
     }
     this.renderer.render(sim, dt);
     this.audio.update(dt);

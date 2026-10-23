@@ -74,17 +74,18 @@ export class HudOverlay {
     const condLine = cond === null ? '' : `<div class="weapon-cond"><span class="dim">condition</span>${conditionBar(cond)}${cond <= CRITICAL_CONDITION ? ' <span class="bad">about to break!</span>' : cond <= LOW_CONDITION ? ' <span class="warnc">worn — repair it</span>' : ''}</div>`;
     const action = p.action ? `<div class="action"><span>${esc(p.action.kind.toLowerCase())}…</span><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (p.action.elapsed / p.action.duration) * 100).toFixed(0)}%;background:#9ad08a"></div></div></div>` : '';
     const light = hasFlashlight(p)
-      ? `<div class="clock-sub">🔦 ${p.flashlightOn ? '<b>ON</b>' : 'off'} · ${p.flashlightCharge.toFixed(0)}% <kbd>F</kbd></div>` : '';
-    const carry = p.carrying ? `<div class="clock-sub warnc">Carrying ${esc(furnitureDef(p.carrying.furnitureId)?.name ?? 'furniture')} — <kbd>G</kbd> put down</div>` : '';
+      ? `<div class="clock-sub">🔦 ${p.flashlightOn ? '<b>ON</b>' : 'off'} · ${p.flashlightCharge.toFixed(0)}% <kbd>${esc(this.key('flashlight'))}</kbd></div>` : '';
+    const carry = p.carrying ? `<div class="clock-sub warnc">Carrying ${esc(furnitureDef(p.carrying.furnitureId)?.name ?? 'furniture')} — <kbd>${esc(this.key('grab'))}</kbd> put down</div>` : '';
     setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}</div>${condLine}<div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${carriedWeight(p).toFixed(1)}/${carryCapacity(p, skillLevel(p.skills, 'Strength')).toFixed(1)} kg</div>${light}${carry}${action}`);
     const t = findInteractable(s, p);
     const npc = nearestTalkableNpc(s);
     const prompts: string[] = [];
-    if (t) prompts.push(`<kbd>E</kbd> ${esc(t.label)}`);
-    if (t && (t.kind === 'DOOR' || t.kind === 'WINDOW')) prompts.push(`<kbd>B</kbd> Barricade`);
-    if (npc) prompts.push(`<kbd>T</kbd> Talk to ${esc(npc.name)}`);
+    const kb = (a: string): string => `<kbd>${esc(this.key(a))}</kbd>`;
+    if (t) prompts.push(`${kb('interact')} ${esc(t.label)}`);
+    if (t && (t.kind === 'DOOR' || t.kind === 'WINDOW')) prompts.push(`${kb('barricade')} Barricade`);
+    if (npc) prompts.push(`${kb('trade')} Talk to ${esc(npc.name)}`);
     const lift = !p.carrying && liftableInFront(s, p);
-    if (lift) prompts.push(`<kbd>G</kbd> Lift ${esc(furnitureDef(s.world.get('furnitureId', lift.x, lift.y, lift.z))?.name ?? '')}`);
+    if (lift) prompts.push(`${kb('grab')} Lift ${esc(furnitureDef(s.world.get('furnitureId', lift.x, lift.y, lift.z))?.name ?? '')}`);
     if (p.sleeping) prompts.splice(0, prompts.length, '<span class="sleep">Zzz… sleeping (fatigue ' + p.vitals.fatigue.toFixed(0) + ') — move to wake up</span>');
     setHtml(this.prompt, prompts.join(' &nbsp; '));
     const recent = sim.messages.slice(-6);

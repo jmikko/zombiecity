@@ -102,3 +102,39 @@ describe('campaign', () => {
     expect(sim.state.stats.distance).toBeGreaterThan(1);
   });
 });
+
+describe('campaign is always completable', () => {
+  it('every seed has a WKNX console, generator and gasoline, and a base HQ console with a helipad', async () => {
+    const { generateSector } = await import('../src/sim/world/county/sector_gen');
+    const { WorldGrid } = await import('../src/sim/world/chunk_manager');
+    const { furnitureDef } = await import('../src/data/furniture_registry');
+    const { FloorMat } = await import('../src/data/materials');
+    const opts = { density: 1, lootMult: 0.7, wantHome: false };
+    for (let seed = 1; seed <= 12; seed++) {
+      const plan = countyPlan(seed);
+      const keysIn = (w: InstanceType<typeof WorldGrid>, sx: number, sy: number): Set<string> => {
+        const out = new Set<string>();
+        for (let y = sy * SECTOR_SIZE; y < (sy + 1) * SECTOR_SIZE; y++) {
+          for (let x = sx * SECTOR_SIZE; x < (sx + 1) * SECTOR_SIZE; x++) {
+            for (let z = 0; z < 2; z++) { const k = furnitureDef(w.get('furnitureId', x, y, z))?.key; if (k) out.add(k); }
+            if (w.get('floorId', x, y, 0) === FloorMat.HELIPAD) out.add('HELIPAD');
+          }
+        }
+        return out;
+      };
+      const radio = plan.landmarks.find((l) => l.id === 'radio')!;
+      const w1 = new WorldGrid(36, 36, false);
+      const r1 = generateSector(w1, plan, radio.sx, radio.sy, opts);
+      const k1 = keysIn(w1, radio.sx, radio.sy);
+      expect(k1.has('RADIO_CONSOLE'), `seed ${seed} WKNX console`).toBe(true);
+      expect(k1.has('GENERATOR'), `seed ${seed} WKNX generator`).toBe(true);
+      expect(r1.containers.some((c) => c.loot.some((s) => s.itemId === 'Gasoline')), `seed ${seed} gasoline`).toBe(true);
+      const base = plan.landmarks.find((l) => l.id === 'military')!;
+      const w2 = new WorldGrid(36, 36, false);
+      generateSector(w2, plan, base.sx, base.sy, opts);
+      const k2 = keysIn(w2, base.sx, base.sy);
+      expect(k2.has('RADIO_CONSOLE'), `seed ${seed} HQ console`).toBe(true);
+      expect(k2.has('HELIPAD'), `seed ${seed} helipad`).toBe(true);
+    }
+  });
+});

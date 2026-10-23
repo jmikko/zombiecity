@@ -77,7 +77,8 @@ export function createPlayer(state: GameState, pos: Vec3, occupationId: string, 
   return { ...base, skills, sleeping: false, flashlightOn: false, flashlightCharge: 70, carrying: null };
 }
 
-const NPC_NAMES = ['Marla', 'Dex', 'Rosa', 'Abe', 'Tamsin', 'Hugo', 'Ines', 'Wade'];
+const NPC_NAMES = ['Marla', 'Dex', 'Rosa', 'Abe', 'Tamsin', 'Hugo', 'Ines', 'Wade', 'Nell', 'Otis', 'Priya', 'Cole',
+  'June', 'Silas', 'Wren', 'Boyd', 'Lena', 'Mack', 'Odette', 'Ray', 'Sage', 'Trent', 'Vera', 'Zeke'];
 
 const NPC_KITS: Record<NpcArchetype, ItemStack[]> = {
   FRIENDLY_TRADER: [
@@ -102,7 +103,8 @@ const NPC_CLOTHES: Record<NpcArchetype, string[]> = {
 };
 
 export function createNpc(state: GameState, pos: Vec3, archetype: NpcArchetype): NpcState {
-  const name = `${NPC_NAMES[state.npcs.length % NPC_NAMES.length]} (${archetype === 'FRIENDLY_TRADER' ? 'Trader' : archetype === 'HOSTILE_RAIDER' ? 'Raider' : 'Survivor'})`;
+  // Ids keep growing as sectors stream in, so names rarely repeat (the npcs list shrinks when areas are parked).
+  const name = `${NPC_NAMES[state.nextId % NPC_NAMES.length]} (${archetype === 'FRIENDLY_TRADER' ? 'Trader' : archetype === 'HOSTILE_RAIDER' ? 'Raider' : 'Survivor'})`;
   const kit = NPC_KITS[archetype];
   // Traders keep their guns for selling, not fighting.
   const fightKit = archetype === 'FRIENDLY_TRADER' ? kit.filter((s) => ITEMS.get(s.itemId)?.weapon?.kind !== 'FIREARM') : kit;

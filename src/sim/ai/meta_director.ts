@@ -121,7 +121,9 @@ function materialize(ctx: SimContext, h: Horde): void {
 function materializeHere(ctx: SimContext, h: Horde): void {
   const w = ctx.state.world;
   const rng = ctx.state.rng;
-  const room = Math.max(0, MAX_ACTIVE_ZOMBIES + 80 - activeZombies(ctx));
+  // The simulated area holds more of the dead on harder settings.
+  const cap = Math.round((MAX_ACTIVE_ZOMBIES + 80) * Math.max(1, difficultyOf(ctx.state.settings).zombieDensity));
+  const room = Math.max(0, cap - activeZombies(ctx));
   const n = Math.min(h.count, room);
   let placed = 0;
   for (let i = 0; i < n * 4 && placed < n; i++) {

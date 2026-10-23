@@ -58,9 +58,9 @@ function industrial(ctx: SectorCtx): void {
 }
 
 function trailerPark(ctx: SectorCtx): void {
-  for (const ly of [16, 32, 62, 78]) {
+  for (const ly of [20, 66, 80]) {
     for (let lx = 6; lx < 90; lx++) if (lx < ROAD_A - 1 || lx > ROAD_B) setFloor(ctx.world, ctx.ox + lx, ctx.oy + ly, FloorMat.GRAVEL);
-    for (let lx = 6; lx < 86; lx += 11) {
+    for (let lx = 6; lx < 86; lx += 14) {
       for (const dy of [-6, 2]) {
         const r = lr(ctx, lx, ly + dy, lx + 8, ly + dy + 4);
         if (!areaFree(ctx, r, 1, [FloorMat.GRASS, FloorMat.DIRT])) continue;
@@ -69,7 +69,7 @@ function trailerPark(ctx: SectorCtx): void {
     }
   }
   for (let i = 0; i < 5; i++) prop(ctx, 'PICNIC_TABLE', ctx.ox + ctx.rng.int(6, 88), ctx.oy + ctx.rng.int(6, 88));
-  for (let i = 0; i < 4; i++) prop(ctx, 'CAR', ctx.ox + ctx.rng.int(6, 88), ctx.oy + ctx.rng.pick([16, 32, 62, 78]), CAR_LOOT);
+  for (let i = 0; i < 4; i++) prop(ctx, 'CAR', ctx.ox + ctx.rng.int(6, 88), ctx.oy + ctx.rng.pick([20, 66, 80]), CAR_LOOT);
 }
 
 function military(ctx: SectorCtx): void {
@@ -146,6 +146,7 @@ export function genSpecialSector(ctx: SectorCtx): void {
   scatterTrees(ctx, (x, y) => (kind === 'RADIO' ? 0.04 + Math.max(0, fbm(seed, x, y, 70) - 0.3) * 0.4 : 0.01));
   lockFrontDoors(ctx.world, ctx.rng, ctx.buildings, undefined);
   const outdoor: Record<string, number> = { INDUSTRIAL: 16, TRAILER_PARK: 16, MILITARY: 24, RADIO: 4, TRUCK_STOP: 12 };
-  populateZombies(ctx, outdoor[kind] ?? 8, kind === 'MILITARY' ? [1, 3] : [0, 2], kind === 'MILITARY' ? { SOLDIER: 160 } : undefined);
+  const inside: [number, number] = kind === 'MILITARY' ? [1, 3] : kind === 'TRAILER_PARK' ? [0, 1] : [0, 2];
+  populateZombies(ctx, outdoor[kind] ?? 8, inside, kind === 'MILITARY' ? { SOLDIER: 160 } : undefined);
   placeNpcs(ctx);
 }

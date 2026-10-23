@@ -138,7 +138,7 @@ export class MenuUi {
     const q = <T extends HTMLElement>(sel: string): T => this.root.querySelector(sel) as T;
     const radio = (name: string): string => (this.root.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement | null)?.value ?? '';
     const traits = [...this.root.querySelectorAll<HTMLInputElement>('.trait input:checked')].map((i) => i.value);
-    this.hooks.start({
+    const opts: NewGameOptions = {
       seed: Number(q<HTMLInputElement>('#m-seed').value) || 1,
       map: q<HTMLSelectElement>('#m-map').value as MapKind,
       occupation: q<HTMLSelectElement>('#m-occ').value,
@@ -146,8 +146,10 @@ export class MenuUi {
       mode: (radio('mode') || 'SANDBOX') as GameMode,
       difficulty: (radio('diff') || 'SURVIVOR') as DifficultyId,
       livingWorld: q<HTMLInputElement>('#m-living').checked,
-    });
-    this.hide();
+    };
+    // Show progress first: planning the county and generating the home sectors takes a moment.
+    this.card(`<h2>${opts.map === 'county' ? 'Generating the county…' : 'Generating…'}</h2><div class="dim">Seed ${opts.seed}</div>`);
+    setTimeout(() => { this.hooks.start(opts); this.hide(); }, 40);
   }
 }
 
