@@ -15,8 +15,9 @@ import { finishBuildCrate } from './carpentry';
 import { finishCook } from './food';
 import { finishForce, forcingSound } from './locks';
 import { finishReading, canSeeZombie } from './reading';
+import { finishPlaceTrap } from './traps';
 
-/** Timed actions: scavenging, barricading, reloading, medical treatment, reading. */
+/** Timed actions: scavenging, barricading, reloading, medical treatment, reading, trap building. */
 
 export const MEDICAL_TIME = 2.5;
 
@@ -116,7 +117,10 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       return;
     }
     case 'BUILD':
-      if (a.tile && h === ctx.state.player) finishBuildCrate(ctx, ctx.state.player, a.tile);
+      if (a.tile && h === ctx.state.player) {
+        if (a.itemId) finishPlaceTrap(ctx, h, a.tile, a.itemId);
+        else finishBuildCrate(ctx, ctx.state.player, a.tile);
+      }
       return;
     case 'COOK':
       if (a.itemId) finishCook(ctx, h, a.itemId);

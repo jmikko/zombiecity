@@ -4,8 +4,10 @@ import type { Human } from '../game_state';
 import { addItem, countOf, removeItem, type ItemStack } from './inventory';
 import { ITEMS } from '../../data/items_registry';
 
+export type RecipeId = 'MOLOTOV' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST';
+
 /** Simple instant recipes (crates and barricades have their own timed actions). */
-export interface Recipe { id: 'MOLOTOV'; name: string; inputs: ItemStack[]; output: ItemStack; }
+export interface Recipe { id: RecipeId; name: string; inputs: ItemStack[]; output: ItemStack; }
 
 export const RECIPES: readonly Recipe[] = [
   {
@@ -13,13 +15,28 @@ export const RECIPES: readonly Recipe[] = [
     inputs: [{ itemId: 'EmptyBottle', count: 1 }, { itemId: 'Gasoline', count: 1 }, { itemId: 'RippedSheet', count: 1 }],
     output: { itemId: 'Molotov', count: 1 },
   },
+  {
+    id: 'TRIPWIRE', name: 'Tripwire Alarm',
+    inputs: [{ itemId: 'EmptyCan', count: 2 }, { itemId: 'Twine', count: 1 }],
+    output: { itemId: 'TrapTripwire', count: 1 },
+  },
+  {
+    id: 'SPIKES', name: 'Spike Strip',
+    inputs: [{ itemId: 'WoodenPlank', count: 2 }, { itemId: 'Nails', count: 6 }],
+    output: { itemId: 'TrapSpikes', count: 1 },
+  },
+  {
+    id: 'LURE_POST', name: 'Noise Lure Post',
+    inputs: [{ itemId: 'AlarmClock', count: 1 }, { itemId: 'WoodenPlank', count: 1 }],
+    output: { itemId: 'TrapLurePost', count: 1 },
+  },
 ];
 
 export function canCraft(h: Human, r: Recipe): boolean {
   return r.inputs.every((i) => countOf(h.inventory.items, i.itemId) >= i.count);
 }
 
-export function craft(ctx: SimContext, h: Human, id: Recipe['id']): boolean {
+export function craft(ctx: SimContext, h: Human, id: RecipeId): boolean {
   const r = RECIPES.find((it) => it.id === id);
   if (!r) return false;
   if (!canCraft(h, r)) {

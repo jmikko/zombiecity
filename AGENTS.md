@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–13 implemented; `npm run check` = 3 strict typechecks + 220 Vitest tests.
+> **Status:** Phases 1–14 implemented; `npm run check` = 3 strict typechecks + 232 Vitest tests.
 
 ---
 
@@ -104,7 +104,7 @@ project-root/
     │   │   ├── throwables.ts                          # Alarm clocks, firecrackers, Molotovs, fire
     │   │   ├── item_info.ts                           # Read-only UI facts: spoil clocks, condition, gear compare, notes
     │   │   ├── body_temperature.ts  utilities.ts      # Wetness / cold; generators, campfires, barrels, fridges, radio
-    │   │   ├── moodles.ts  reading.ts                 # Mental vitals (panic/stress/boredom), literature timed action
+    │   │   ├── moodles.ts  reading.ts  traps.ts   # Mental vitals, reading, defensive ground traps
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -113,6 +113,7 @@ project-root/
     │   └── ai/
     │       ├── pathfinder.ts  binary_heap.ts  steering.ts   # 3D A* across floors/stairs/doors
     │       ├── perception.ts  zombie_fsm.ts  zombie_modes.ts # Senses + FSM
+│       ├── scent.ts  zombie_memory.ts                   # Player scent trail, 3h target memory, noise heat
     │       ├── meta_director.ts                             # Off-screen hordes, meta-events
     │       ├── npc_brain.ts  npc_trade.ts                   # Survivor AI + barter
     │       └── npc_companion.ts                             # Recruiting, orders, raider gangs
@@ -508,6 +509,16 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 - **Reading:** Timed action `READ` (interrupted if any living zombie is in line of sight). Magazines (5 types, 30 game-min, −40 boredom, consumed). Skill books (Vol 1–3 for each skill, 2 game-h, ×3 XP for that skill while level is within range, not consumed).
 - **Skills:** `Mechanics`, `Farming`, `Foraging`, `Trapping` added to skills registry, with base awards defined. Mechanic and Farmer occupations added. Save version 7 with lossless v6→v7 migration.
 **Tests:** `moodles`, `reading`.
+
+### PHASE 14 — Zombie Scent, Memory & Traps
+- **Scent:** Invisible player scent trail (ring buffer of 64 nodes, 1-tile spacing), 90 sim-seconds lifetime (doubled if bleeding, halved in rain > 0.2). Zombies within 2 tiles follow the newest scent on target loss.
+- **Zombie Memory & Noise Heat:** Zombies remember last-seen human location for up to 3 game hours and loiter for 60 seconds upon arrival. Geographic chunk heat accumulates from loud sounds (radius ≥ 18) and decays over time (1 heat / 30 game-min). Roaming hordes navigate toward the hottest chunk target.
+- **Defensive Traps:** Crafted via inventory recipes (`EmptyCan + Twine` -> Tripwire; `Plank + Nails` -> Spikes; `ScrapMetal + Spring` -> Bear Trap; `Plank + AlarmClock` -> Lure Post). Setting a trap takes 3 seconds and awards Trapping XP.
+  - Tripwire: alarm sound (radius 25) when stepped on by zombies or non-companion humans.
+  - Spike strips: 30s durability, slows movement (×0.4) and damages actors walking over it.
+  - Bear trap: breaks leg / fractures foot on humans; immobilizes zombie for 6 seconds (prone) with heavy damage.
+  - Lure post: wound up with E, emits periodic alarm pulses (radius 30) for 12 seconds to draw hordes and zombies away.
+- Save version 8 with lossless v7→v8 migration. **Tests:** `scent_memory`, `traps`.
 
 ---
 

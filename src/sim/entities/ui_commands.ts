@@ -18,6 +18,7 @@ import { craft } from './crafting';
 import { recruit, orderCompanion } from '../ai/npc_companion';
 import { placeGenerator, useRadio, buildCampfire, settleCold } from './utilities';
 import { startReading } from './reading';
+import { startPlaceTrap } from './traps';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -85,6 +86,14 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
         removeItem(p.inventory.items, cmd.itemId, 1);
         p.vitals.stress = Math.max(0, p.vitals.stress - def.stressRelief);
         message(ctx, 'You smoked a cigarette. Calm washed over you.', 'good');
+      } else if (cmd.itemId === 'TrapTripwire') {
+        startPlaceTrap(ctx, p, 'TRIPWIRE', cmd.itemId);
+      } else if (cmd.itemId === 'TrapSpikes') {
+        startPlaceTrap(ctx, p, 'SPIKES', cmd.itemId);
+      } else if (cmd.itemId === 'TrapBear') {
+        startPlaceTrap(ctx, p, 'BEAR', cmd.itemId);
+      } else if (cmd.itemId === 'TrapLurePost') {
+        startPlaceTrap(ctx, p, 'LURE_POST', cmd.itemId);
       } else if (cmd.itemId === 'Battery') {
         insertBattery(ctx, p);
       } else if (cmd.itemId === 'Generator') {

@@ -1,4 +1,4 @@
-/** Static item definitions: weapons, food, medical supplies, materials. */
+/** Static item definitions: weapons, food, medical supplies, materials, traps. */
 
 import type { ItemDef, WeaponStats } from './item_types';
 import { GEAR_ITEMS } from './items_gear';
@@ -53,6 +53,13 @@ const items: ItemDef[] = [
   { id: 'Flashlight', name: 'Flashlight', category: 'TOOL', weight: 0.4, value: 14, stackable: false, description: 'F toggles. Lights the night but draws eyes.' },
   { id: 'Battery', name: 'Battery', category: 'MATERIAL', weight: 0.1, value: 5, stackable: true, description: 'Use to recharge the flashlight.' },
   { id: 'Screwdriver', name: 'Screwdriver', category: 'TOOL', weight: 0.3, value: 5, stackable: false, description: 'Picks locks quietly; opens cans in a pinch.' },
+  { id: 'EmptyCan', name: 'Empty Tin Can', category: 'MATERIAL', weight: 0.05, value: 1, stackable: true, description: 'Empty food tin. Useful for tripwire noisemakers.' },
+  { id: 'Twine', name: 'Twine', category: 'MATERIAL', weight: 0.05, value: 2, stackable: true, description: 'Strong string for tripwires and binding.' },
+  // ---- Traps ----
+  { id: 'TrapTripwire', name: 'Tripwire Alarm', category: 'TOOL', weight: 0.2, value: 8, stackable: false, description: 'Rattling can alarm. Sounds when zombies cross (radius 25).' },
+  { id: 'TrapSpikes', name: 'Spike Strip', category: 'TOOL', weight: 2.0, value: 12, stackable: false, description: 'Nailed wooden strip. Slows and cuts anything walking over it.' },
+  { id: 'TrapBear', name: 'Bear Trap', category: 'TOOL', weight: 3.5, value: 25, stackable: false, description: 'Heavy spring trap. Fractures limbs and holds targets in place.' },
+  { id: 'TrapLurePost', name: 'Noise Lure Post', category: 'TOOL', weight: 2.5, value: 15, stackable: false, description: 'Post mounted with an alarm clock. Rewind with E to lure zombies.' },
   // ---- Misc ----
   { id: 'Cigarettes', name: 'Cigarettes', category: 'MISC', weight: 0.1, value: 5, stackable: true, stressRelief: 20, description: 'Relieves stress (-20), but terrible for your lungs.' },
 ];

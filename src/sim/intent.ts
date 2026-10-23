@@ -41,7 +41,7 @@ export type UiCommand =
   | { type: 'REPAIR'; itemId: string }
   | { type: 'COOK'; itemId: string }
   | { type: 'FILL_BOTTLES' }
-  | { type: 'CRAFT'; recipe: 'MOLOTOV' | 'CAMPFIRE' }
+  | { type: 'CRAFT'; recipe: 'MOLOTOV' | 'CAMPFIRE' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST' }
   | { type: 'RECRUIT'; npcId: number; gift: ItemStack[] }
   | { type: 'ORDER'; npcId: number; order: CompanionOrder }
   | { type: 'WAKE' }

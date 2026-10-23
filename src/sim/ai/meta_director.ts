@@ -11,6 +11,7 @@ import { clamp, dist } from '../../core/vec';
 import { TileFlags } from '../../core/types';
 import { isActiveAt } from '../world/streaming';
 import { difficultyOf } from '../settings';
+import { hottestChunkTarget } from './zombie_memory';
 
 /**
  * Off-screen macro simulation. Hordes are abstract clusters living outside
@@ -169,12 +170,18 @@ export function updateDirector(ctx: SimContext, dt: number): void {
   const county = !!ctx.state.stream;
   for (const h of d.hordes) {
     if (h.count <= 0) continue;
-    if (county && !h.target) {
-      // Roam: wander toward a random point a few hundred tiles away.
-      const w = ctx.state.world;
-      const rng = ctx.state.rng;
-      h.target = { x: clamp(h.x + rng.range(-200, 200), 8, w.width - 8), y: clamp(h.y + rng.range(-200, 200), 8, w.height - 8), z: 0 };
-      h.wander = true;
+    if (!h.target) {
+      const hot = hottestChunkTarget(ctx.state);
+      if (hot && ctx.state.rng.chance(0.8)) {
+        h.target = hot;
+        h.wander = false;
+      } else if (county) {
+        // Roam: wander toward a random point a few hundred tiles away.
+        const w = ctx.state.world;
+        const rng = ctx.state.rng;
+        h.target = { x: clamp(h.x + rng.range(-200, 200), 8, w.width - 8), y: clamp(h.y + rng.range(-200, 200), 8, w.height - 8), z: 0 };
+        h.wander = true;
+      }
     }
     if (!h.target) continue;
     const dx = h.target.x - h.x;

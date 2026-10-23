@@ -4,8 +4,11 @@ import type { ZombieAI, ZombieState } from '../game_state';
 import { findHuman, findZombie } from '../game_state';
 import { ZOMBIES } from '../../data/zombies_registry';
 import { moveActor } from '../entities/movement';
+import { viewLevel } from '../entities/actor';
 import { findVisibleTarget, hearsSound } from './perception';
 import { runModes } from './zombie_modes';
+import { findScentNear } from './scent';
+import { updateZombieMemory } from './zombie_memory';
 
 /**
  * Zombie finite-state machine:
@@ -37,6 +40,9 @@ export function createZombieAI(dormant: boolean): ZombieAI {
     stuckTimer: 0,
     lastPos: { x: 0, y: 0 },
     heardIntensity: 0,
+    lastSeenAt: null,
+    lastSeenTick: 0,
+    loiterTimer: 0,
   };
 }
 
@@ -82,6 +88,7 @@ export function updateZombies(ctx: SimContext, dt: number): void {
       ai.senseTimer = SENSE_INTERVAL;
       senseAndReact(ctx, z);
     }
+    updateZombieMemory(ctx.state, z, dt);
     runModes(ctx, z, dt, spend);
   }
 }
@@ -92,6 +99,9 @@ function senseAndReact(ctx: SimContext, z: ZombieState): void {
   const seen = findVisibleTarget(ctx.state, z);
   if (seen) {
     ai.target = { x: seen.actor.pos.x, y: seen.actor.pos.y, z: Math.round(seen.actor.pos.z) };
+    ai.lastSeenAt = { x: seen.actor.pos.x, y: seen.actor.pos.y, z: Math.round(seen.actor.pos.z) };
+    ai.lastSeenTick = ctx.state.tick;
+    ai.loiterTimer = 0;
     ai.lostTimer = 0;
     const newTarget = ai.targetId !== seen.actor.id;
     ai.targetId = seen.actor.id;
@@ -108,6 +118,15 @@ function senseAndReact(ctx: SimContext, z: ZombieState): void {
     return;
   }
   if (ai.mode === 'PURSUE' || ai.mode === 'ATTACK') {
+    // Before giving up, follow scent trail if nearby
+    const scent = findScentNear(ctx.state, z.actor.pos.x, z.actor.pos.y, viewLevel(z.actor));
+    if (scent) {
+      ai.target = { x: scent.x, y: scent.y, z: scent.z };
+      ai.lostTimer = 0;
+      ai.needsPath = true;
+      return;
+    }
+
     ai.lostTimer += SENSE_INTERVAL;
     const target = findHuman(ctx.state, ai.targetId);
     if (!target || target.actor.dead || ai.lostTimer > LOSE_TARGET_AFTER) {
@@ -137,4 +156,3 @@ function tickTimers(ctx: SimContext, z: ZombieState, dt: number): void {
     a.push.y = 0;
   }
 }
-

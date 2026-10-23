@@ -16,6 +16,8 @@ import type { StreamState } from './world/stream_types';
 import { createEnv, type EnvState } from './world/environment';
 import { createStats, type RunStats } from './stats';
 import type { CampaignState } from './campaign';
+import type { ScentNode } from './ai/scent';
+import type { TrapState } from './entities/traps';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -117,6 +119,9 @@ export interface ZombieAI {
   stuckTimer: number;
   lastPos: Vec2;
   heardIntensity: number;
+  lastSeenAt: Vec3 | null;
+  lastSeenTick: number;
+  loiterTimer: number;
 }
 
 export interface ZombieState {
@@ -191,9 +196,12 @@ export interface GameState {
   stats: RunStats;
   /** Campaign progress (null in sandbox). */
   campaign: CampaignState | null;
+  scentTrail: ScentNode[];
+  chunkHeat: Record<string, number>;
+  traps: TrapState[];
 }
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -231,6 +239,9 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     env: createEnv(new Rng(seed ^ 0x51ed27), false),
     stats: createStats(0, 0),
     campaign: null,
+    scentTrail: [],
+    chunkHeat: {},
+    traps: [],
   };
 }
 

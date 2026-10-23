@@ -82,6 +82,17 @@ function migrate(saved: SavedState): void {
     saved.player.skills.readBooks ??= [];
     saved.version = 7;
   }
+  if (saved.version === 7) {
+    saved.scentTrail ??= [];
+    saved.chunkHeat ??= {};
+    saved.traps ??= [];
+    for (const z of saved.zombies) {
+      z.ai.lastSeenAt ??= null;
+      z.ai.lastSeenTick ??= 0;
+      z.ai.loiterTimer ??= 0;
+    }
+    saved.version = 8;
+  }
 }
 
 export function deserializeGameState(json: string): GameState {

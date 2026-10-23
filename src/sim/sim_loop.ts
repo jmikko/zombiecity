@@ -17,6 +17,9 @@ import { skillsOf } from './combat/combat_resolver';
 import { computeFov, applyVisibility, visionRange } from './world/fov';
 import { viewLevel } from './entities/actor';
 import { attachHearing, updateZombies } from './ai/zombie_fsm';
+import { updateScent } from './ai/scent';
+import { addChunkHeat, decayChunkHeat } from './ai/zombie_memory';
+import { updateTraps } from './entities/traps';
 import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
 import { updateHazards } from './entities/throwables';
@@ -71,6 +74,9 @@ export class Simulation implements SimContext {
     this.bus.on('SOUND_EMITTED', (s) => {
       this.sounds.push({ origin: s.origin, radius: s.radius, type: s.sourceType, age: 0 });
       if (this.sounds.length > 64) this.sounds.shift();
+      if (s.radius >= 18) {
+        addChunkHeat(this.state, s.origin.x, s.origin.y, s.origin.z, 1);
+      }
     });
     this.bus.on('MESSAGE', (m) => {
       this.messages.push({ text: m.text, tone: m.tone, tick: this.state.tick });
@@ -95,14 +101,17 @@ export class Simulation implements SimContext {
     const dt = SIM_DT;
     const lvlBefore = viewLevel(s.player.actor);
     updatePlayer(this, intent, dt);
+    updateScent(this, dt);
     updateNpcs(this, dt);
     updateZombies(this, dt);
     separateActors(this.state, dt);
+    updateTraps(this, dt);
     for (const h of [s.player as Human, ...s.npcs]) this.updateHuman(h, dt);
     updateSleep(this, s.player);
     updateFlashlight(this, s.player, GAME_SECONDS_PER_TICK);
     trackPassiveSkills(this, dt);
     updateHazards(this, dt);
+    decayChunkHeat(s, GAME_SECONDS_PER_TICK);
     updateDirector(this, dt);
     updateStreaming(this);
     updateEnvironment(this, dt, GAME_SECONDS_PER_TICK);
