@@ -97,6 +97,13 @@ function migrate(saved: SavedState): void {
     saved.crops ??= [];
     saved.version = 9;
   }
+  if (saved.version === 9) {
+    saved.vehicles ??= [];
+    for (const h of [saved.player, ...saved.npcs]) {
+      h.inVehicleId ??= null;
+    }
+    saved.version = 10;
+  }
 }
 
 export function deserializeGameState(json: string): GameState {

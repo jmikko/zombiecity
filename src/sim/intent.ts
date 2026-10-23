@@ -55,7 +55,13 @@ export type UiCommand =
   | { type: 'TILL' }
   | { type: 'SOW'; seed: CropSeed }
   | { type: 'WATER' }
-  | { type: 'HARVEST' };
+  | { type: 'HARVEST' }
+  | { type: 'ENTER_VEHICLE'; vehicleId: number }
+  | { type: 'EXIT_VEHICLE' }
+  | { type: 'TOGGLE_ENGINE' }
+  | { type: 'HOTWIRE'; vehicleId: number }
+  | { type: 'REFUEL_VEHICLE'; vehicleId: number }
+  | { type: 'REPAIR_VEHICLE'; vehicleId: number; part: 'engine' | 'tires' | 'body' | 'battery' };
 
 export function emptyIntent(): PlayerIntent {
   return {

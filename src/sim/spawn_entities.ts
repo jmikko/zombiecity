@@ -55,6 +55,7 @@ export function createHuman(state: GameState, pos: Vec3, name: string, kind: 'PL
     combat: createCombatState(),
     stepAccum: 0,
     worn: {},
+    inVehicleId: null,
   };
   // Firearms start loaded from carried ammunition.
   const ammo = equipped ? ITEMS.get(equipped)?.weapon : undefined;

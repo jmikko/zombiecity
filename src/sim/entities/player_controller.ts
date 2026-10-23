@@ -4,7 +4,7 @@ import type { Human, PlayerState } from '../game_state';
 import type { PlayerIntent } from '../intent';
 import type { Stance } from '../../core/types';
 import { normalize } from '../../core/vec';
-import { faceToward } from './actor';
+import { faceToward, viewLevel } from './actor';
 import { moveActor } from './movement';
 import { canSprint, moveSpeedMult } from './body_health';
 import { humanEncumbranceMult } from './wearables';
@@ -23,6 +23,8 @@ import { SOUND_RADII, type SoundType } from '../events';
 import { isSnowing } from '../world/seasons';
 import { outdoorTemperature } from '../world/environment';
 import { isIndoors } from './body_temperature';
+import { vehicleNear, canEnterVehicle, enterVehicle, exitVehicle, toggleEngine } from './vehicle';
+import { updateVehiclePhysics } from './vehicle_physics';
 
 /** Translate PlayerIntent into movement, stance, combat and actions. */
 
@@ -86,6 +88,25 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
   const p: PlayerState = ctx.state.player;
   const a = p.actor;
   if (a.dead) return;
+  if (p.inVehicleId !== null) {
+    const v = ctx.state.vehicles?.find((veh) => veh.id === p.inVehicleId);
+    if (v && v.driverId === p.actor.id) {
+      for (const cmd of intent.commands) applyUiCommand(ctx, cmd);
+      if (intent.interact) {
+        exitVehicle(ctx, p, v);
+        return;
+      }
+      if (intent.toggleLight) {
+        toggleEngine(ctx, v);
+      }
+      const throttle = intent.moveY < -0.1 ? 1 : intent.moveY > 0.1 ? -1 : 0;
+      const steer = intent.moveX > 0.1 ? 1 : intent.moveX < -0.1 ? -1 : 0;
+      updateVehiclePhysics(ctx, v, throttle, steer, dt);
+      return;
+    } else {
+      p.inVehicleId = null;
+    }
+  }
   const moving = Math.abs(intent.moveX) + Math.abs(intent.moveY) > 1e-6;
   if (p.sleeping) {
     const wakeUp = moving || intent.attack || intent.interact || intent.commands.some((c) => c.type === 'WAKE');
@@ -126,7 +147,14 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
   }
   if (intent.lock && !p.action) toggleLock(ctx, p);
   if (intent.shove && !p.action) shoveOrStomp(ctx, p);
-  if (intent.interact && !p.action) interact(ctx, p);
+  if (intent.interact && !p.action) {
+    const v = vehicleNear(ctx.state, a.pos.x, a.pos.y, viewLevel(a), 2.0);
+    if (v && canEnterVehicle(p, v)) {
+      enterVehicle(ctx, p, v);
+    } else {
+      interact(ctx, p);
+    }
+  }
   if (intent.barricade && !p.action) tryBarricade(ctx, p);
   if (intent.reload && !p.action) startReload(ctx, p);
   updateAction(ctx, p, dt);

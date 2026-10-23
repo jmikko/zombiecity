@@ -21,6 +21,7 @@ import { updateScent } from './ai/scent';
 import { addChunkHeat, decayChunkHeat } from './ai/zombie_memory';
 import { updateTraps } from './entities/traps';
 import { updateCrops } from './entities/farming';
+import { updateVehiclePhysics } from './entities/vehicle_physics';
 import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
 import { updateHazards } from './entities/throwables';
@@ -112,6 +113,13 @@ export class Simulation implements SimContext {
     updateFlashlight(this, s.player, GAME_SECONDS_PER_TICK);
     trackPassiveSkills(this, dt);
     updateHazards(this, dt);
+    if (s.vehicles) {
+      for (const v of s.vehicles) {
+        if (v.driverId === null && Math.abs(v.speed) > 0.01) {
+          updateVehiclePhysics(this, v, 0, 0, dt);
+        }
+      }
+    }
     decayChunkHeat(s, GAME_SECONDS_PER_TICK);
     updateCrops(this, GAME_SECONDS_PER_TICK);
     updateDirector(this, dt);

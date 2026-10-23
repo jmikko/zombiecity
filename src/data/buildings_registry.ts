@@ -89,5 +89,5 @@ export const NEIGHBORHOOD_LOTS: (BuildingKind | 'EMPTY')[] = [
 /** Generic loot for outdoor containers (car trunks). */
 export const CAR_LOOT: LootTable = {
   rolls: [0, 2], entries: [L('WaterBottle', 2), L('Crowbar', 1), L('Flashlight', 0.6), L('Battery', 1), L('Chips', 2), L('Bandage', 1),
-    L('ShotgunShells', 0.5, 2, 6), L('Gasoline', 1), L('DuctTape', 0.5), L('HikingBag', 0.3), L('LeatherJacket', 0.3)],
+    L('ShotgunShells', 0.5, 2, 6), L('Gasoline', 1), L('DuctTape', 0.5), L('HikingBag', 0.3), L('LeatherJacket', 0.3), L('CarKey', 0.5)],
 };

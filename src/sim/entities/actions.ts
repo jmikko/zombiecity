@@ -18,6 +18,7 @@ import { finishReading, canSeeZombie } from './reading';
 import { finishPlaceTrap } from './traps';
 import { finishBuildStructure } from './building';
 import { finishTill } from './farming';
+import { vehicleNear, finishHotwire } from './vehicle';
 
 /** Timed actions: scavenging, barricading, reloading, medical treatment, reading, trap building. */
 
@@ -138,6 +139,12 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       return;
     case 'READ':
       if (a.itemId) finishReading(ctx, h, a.itemId);
+      return;
+    case 'HOTWIRE':
+      if (h === ctx.state.player) {
+        const v = vehicleNear(ctx.state, h.actor.pos.x, h.actor.pos.y, 0, 3.0);
+        if (v) finishHotwire(ctx, ctx.state.player, v);
+      }
       return;
   }
 }

@@ -75,6 +75,15 @@ const items: ItemDef[] = [
   { id: 'Potato', name: 'Potato', category: 'FOOD', weight: 0.2, value: 2, stackable: true, food: { hunger: -20, thirst: 0 }, perishable: { freshHours: 96, rotHours: 240 }, description: 'Nutritious tuber. Keeps well.' },
   { id: 'Cabbage', name: 'Cabbage', category: 'FOOD', weight: 0.3, value: 3, stackable: true, food: { hunger: -25, thirst: 3 }, perishable: { freshHours: 48, rotHours: 96 }, description: 'Crisp green leafy cabbage.' },
   { id: 'Tomato', name: 'Tomato', category: 'FOOD', weight: 0.15, value: 2, stackable: true, food: { hunger: -12, thirst: 3 }, perishable: { freshHours: 36, rotHours: 72 }, description: 'Juicy ripe tomato.' },
+  // ---- Vehicles & Mechanics ----
+  { id: 'Wrench', name: 'Wrench', category: 'TOOL', weight: 0.8, value: 10, stackable: false,
+    weapon: { kind: 'BLUNT', damage: 0.9, range: 0.95, arcDeg: 70, swingTime: 0.6, maxHits: 1, knockdown: 0.2, soundRadius: 8 },
+    maxCondition: 50, description: 'Adjustable mechanics wrench. Essential for car repairs.' },
+  { id: 'CarKey', name: 'Car Key', category: 'TOOL', weight: 0.02, value: 5, stackable: false, description: 'Car key and ignition fob.' },
+  { id: 'CarBattery', name: 'Car Battery', category: 'MATERIAL', weight: 4.0, value: 20, stackable: false, description: '12V lead-acid battery for vehicle electronics.' },
+  { id: 'CarTire', name: 'Car Tire', category: 'MATERIAL', weight: 5.0, value: 15, stackable: false, description: 'Rubber road tire. Replaces punctured wheels.' },
+  { id: 'EngineParts', name: 'Engine Parts', category: 'MATERIAL', weight: 3.0, value: 25, stackable: true, description: 'Belts, spark plugs, and engine components.' },
+  { id: 'ScrapMetal', name: 'Scrap Metal', category: 'MATERIAL', weight: 1.0, value: 4, stackable: true, description: 'Metal plating for body repair.' },
   // ---- Misc ----
   { id: 'Cigarettes', name: 'Cigarettes', category: 'MISC', weight: 0.1, value: 5, stackable: true, stressRelief: 20, description: 'Relieves stress (-20), but terrible for your lungs.' },
 ];

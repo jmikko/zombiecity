@@ -20,10 +20,11 @@ import type { ScentNode } from './ai/scent';
 import type { TrapState } from './entities/traps';
 import type { StructureId } from '../data/structures_registry';
 import type { CropPlot } from './entities/farming';
+import type { VehicleState } from './entities/vehicle';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
-export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ';
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE';
 
 export interface TimedAction {
   kind: ActionKind;
@@ -60,6 +61,7 @@ export interface Human {
   stepAccum: number;         // distance since last footstep sound
   /** Worn clothing / armour / bag per slot (condition tracked on the stack). */
   worn: Partial<Record<WearSlot, ItemStack>>;
+  inVehicleId: number | null;
 }
 
 /** Furniture lifted with G: travels with the player, container contents included. */
@@ -203,9 +205,10 @@ export interface GameState {
   chunkHeat: Record<string, number>;
   traps: TrapState[];
   crops: CropPlot[];
+  vehicles: VehicleState[];
 }
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -247,6 +250,7 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     chunkHeat: {},
     traps: [],
     crops: [],
+    vehicles: [],
   };
 }
 

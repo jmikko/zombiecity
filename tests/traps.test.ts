@@ -3,6 +3,7 @@ import { quietSim, addZombie } from './helpers/sim_helpers';
 import { addItem } from '../src/sim/entities/inventory';
 import { startPlaceTrap, finishPlaceTrap, updateTraps, rewindLurePost } from '../src/sim/entities/traps';
 import { deserializeGameState, serializeGameState } from '../src/sim/save_load';
+import { SAVE_VERSION } from '../src/sim/game_state';
 import { region } from '../src/sim/entities/body_health';
 import { BodyRegionId, type Wound } from '../src/core/types';
 
@@ -101,7 +102,7 @@ describe('Traps System', () => {
     delete parsed.traps;
 
     const loaded = deserializeGameState(JSON.stringify(parsed));
-    expect(loaded.version).toBe(9);
+    expect(loaded.version).toBe(SAVE_VERSION);
     expect(loaded.scentTrail).toEqual([]);
     expect(loaded.chunkHeat).toEqual({});
     expect(loaded.traps).toEqual([]);

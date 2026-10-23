@@ -12,6 +12,7 @@ import { FloorMat } from '../src/data/materials';
 import { fillBottles } from '../src/sim/entities/food';
 import { updateScent, BASE_SCENT_LIFETIME } from '../src/sim/ai/scent';
 import { serializeGameState, deserializeGameState } from '../src/sim/save_load';
+import { SAVE_VERSION } from '../src/sim/game_state';
 
 const living = () => {
   const sim = quietSim({ livingWorld: true });
@@ -99,7 +100,7 @@ describe('Seasons & Winter Mechanics', () => {
     delete parsed.crops;
 
     const loaded = deserializeGameState(JSON.stringify(parsed));
-    expect(loaded.version).toBe(9);
+    expect(loaded.version).toBe(SAVE_VERSION);
     expect(loaded.crops).toEqual([]);
   });
 });

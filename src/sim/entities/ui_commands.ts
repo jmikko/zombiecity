@@ -21,6 +21,7 @@ import { recruit, orderCompanion } from '../ai/npc_companion';
 import { placeGenerator, useRadio, buildCampfire, settleCold } from './utilities';
 import { startReading } from './reading';
 import { startPlaceTrap } from './traps';
+import { enterVehicle, exitVehicle, toggleEngine, startHotwire, refuelVehicle, repairVehiclePart } from './vehicle';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -195,5 +196,35 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'HARVEST':
       harvestPlot(ctx, p, frontTile(p));
       return;
+    case 'ENTER_VEHICLE': {
+      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
+      if (v) enterVehicle(ctx, p, v);
+      return;
+    }
+    case 'EXIT_VEHICLE': {
+      const v = ctx.state.vehicles?.find((veh) => veh.id === p.inVehicleId);
+      if (v) exitVehicle(ctx, p, v);
+      return;
+    }
+    case 'TOGGLE_ENGINE': {
+      const v = ctx.state.vehicles?.find((veh) => veh.id === p.inVehicleId);
+      if (v) toggleEngine(ctx, v);
+      return;
+    }
+    case 'HOTWIRE': {
+      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
+      if (v) startHotwire(ctx, p, v);
+      return;
+    }
+    case 'REFUEL_VEHICLE': {
+      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
+      if (v) refuelVehicle(ctx, p, v);
+      return;
+    }
+    case 'REPAIR_VEHICLE': {
+      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
+      if (v) repairVehiclePart(ctx, p, v, cmd.part);
+      return;
+    }
   }
 }

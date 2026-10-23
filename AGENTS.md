@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–15 implemented; `npm run check` = 3 strict typechecks + 246 Vitest tests.
+> **Status:** Phases 1–16 implemented; `npm run check` = 3 strict typechecks + 256 Vitest tests.
 
 ---
 
@@ -61,7 +61,7 @@ project-root/
     │   ├── item_types.ts           # ItemDef / WeaponStats / WearStats contracts
     │   ├── items_registry.ts       # Weapons, ammo, food, medical, materials (+ merges items_gear)
     │   ├── items_gear.ts  books_registry.ts   # Clothing, armour, bags, repair; literature (+ merges books)
-    │   ├── items_county.ts         # Hunting/military gear, cold-weather clothes, generator, lighter, radio
+    │   ├── items_county.ts  vehicles_registry.ts # Hunting/military gear, vehicle archetypes
     │   ├── zombies_registry.ts     # Shambler, Sprinter, Brute, Screamer, Crawler, Riot, Bloater, Stalker, Soldier
     │   ├── skills_registry.ts      # Skills, XP thresholds/awards, occupations, traits
     │   ├── buildings_registry.ts   # Building archetypes, guaranteed loot, lot mix, car loot
@@ -105,7 +105,7 @@ project-root/
     │   │   ├── item_info.ts                           # Read-only UI facts: spoil clocks, condition, gear compare, notes
     │   │   ├── body_temperature.ts  utilities.ts      # Wetness / cold; generators, campfires, barrels, fridges, radio
     │   │   ├── moodles.ts  reading.ts  traps.ts   # Mental vitals, reading, defensive ground traps
-    │   │   ├── building.ts  farming.ts                # Base building (walls/doors/fences), crops (tilling/sowing/harvest)
+    │   │   ├── building.ts  farming.ts  vehicle.ts    # Base building, farming, vehicles (physics & damage)
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -532,6 +532,21 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 - **Farming:** Tilling grass/dirt plots into plowed fields with a Garden Trowel (4 s). 4 seed types (Carrot 7 d, Potato 10 d, Cabbage 8 d, Tomato 12 d) with 5 stages. Water drops -25/day (replenished by rain or Watering Can +50). Dryness for 24h or sub-zero frost (< 2 °C) kills crops. Farming level adds +5% yield and +3% growth speed per level.
 - **Seasons & Winter:** 120-day year across 4 seasons (30 days each). Temperature curve replaces linear decline. Winter features sub-zero temperatures, snow when raining (footprints double scent lifetime, outdoor movement ×0.85), and frozen waterways (walkable surface, natural water collection unavailable). Spring provides ×1.2 crop growth speed.
 - Save version 9 with lossless v8→v9 migration. **Tests:** `building`, `farming`, `seasons`.
+
+### PHASE 16 — Drivable Vehicles
+- **Vehicles Registry (`vehicles_registry.ts`):** 5 vehicle archetypes (Sedan, Pickup Truck, Delivery Van, Police Cruiser, Army Truck) with mass, horsepower, top speed, turn rate, seats, storage capacity, and fuel capacity.
+- **Vehicle Mechanics & Controls (`vehicle.ts`, `vehicle_physics.ts`):**
+  - Enter/exit with `E` when standing adjacent to driver door.
+  - Ignition (`toggleEngine`), hotwiring via Mechanics skill with spark/alarm risk on failure, key requirement if not hotwired.
+  - Bicycle steering model with forward acceleration, braking, reverse, tire grip degradation in mud/snow/low tire condition.
+  - Fuel consumption while moving/idling; refuel with Gasoline cans (+20L).
+  - Repairs with Wrench and parts: EngineParts, CarBattery, CarTire, ScrapMetal (+35% condition, grants Mechanics XP).
+  - Sound: Engine rumbling (radius 12–20), Police cruiser siren (radius 120).
+- **Collisions & Damage (`vehicle_damage.ts`):**
+  - Ramming zombies deals kinetic damage scaled by speed squared (0.6 · v² / 10); speed ≥ 6 tiles/s causes knockdown (PRONE).
+  - Vehicle parts take reciprocal damage on collisions; crashing into walls or obstacles at speed inflicts blunt trauma / lacerations on passengers.
+  - Swarm attack: at low speeds (< 2 tiles/s), surrounding zombies attack vehicle body and windows, breaking glass and biting occupants once body condition drops to 0.
+- Save version 10 with lossless v9→v10 migration. **Tests:** `vehicle_physics`, `vehicle_rules`.
 
 ---
 

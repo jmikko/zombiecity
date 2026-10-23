@@ -74,7 +74,7 @@ export const ROOMS: Record<RoomType, RoomDef> = {
       L('Cigarettes', 3, 1, 3), ...magazineLoot(1.2)]),
   GARAGE: room('GARAGE', 'Garage', FloorMat.CONCRETE, [F('CRATE', 1, 2), F('TOOL_RACK', 1, 1), F('WORKBENCH', 1, 1)], [1, 3],
     [L('Gasoline', 3, 1, 2), L('DuctTape', 2), L('WoodGlue', 1), L('EmptyBottle', 2, 1, 3), L('Crowbar', 1), L('Machete', 0.5), L('WorkBoots', 1), L('LeatherGloves', 1),
-      L('TrapLurePost', 0.5), L('Twine', 1.5)]),
+      L('TrapLurePost', 0.5), L('Twine', 1.5), L('Wrench', 1.5), L('CarBattery', 1), L('CarTire', 1.5), L('EngineParts', 1.2), L('ScrapMetal', 2, 1, 3)]),
   DORM: room('DORM', 'Dormitory', FloorMat.LINOLEUM, [F('BUNK_BED', 2, 4), F('LOCKER', 1, 2)], [1, 2],
     [L('CamoJacket', 1), L('CombatBoots', 1), L('MRE', 2), L('Bandage', 2), L('WoolHat', 1.5), L('RifleAmmo', 0.6, 3, 8), L('Painkillers', 1),
       L('Cigarettes', 1.5, 1, 2), ...magazineLoot(1)]),
