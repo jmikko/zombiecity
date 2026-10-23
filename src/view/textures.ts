@@ -51,12 +51,14 @@ export class TextureBank {
   private bake(key: string, frame: Rectangle, draw: (g: Graphics) => void, code = -1): TexEntry {
     const g = new Graphics();
     draw(g);
-    const texture = this.renderer.generateTexture({ target: g, frame, resolution: RES, antialias: true });
+    // Fog-tone variants are dim and desaturated: half resolution saves ~40 % of texture memory.
+    const res = key.endsWith(':fog') ? 1 : RES;
+    const texture = this.renderer.generateTexture({ target: g, frame, resolution: res, antialias: true });
     g.destroy();
     const e = { texture, ox: frame.x, oy: frame.y };
     this.map.set(key, e);
     if (code >= 0) this.codes.set(code, e);
-    this.bytes += Math.ceil(frame.width * RES) * Math.ceil(frame.height * RES) * 4;
+    this.bytes += Math.ceil(frame.width * res) * Math.ceil(frame.height * res) * 4;
     return e;
   }
 
