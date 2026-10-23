@@ -20,6 +20,8 @@ import { LightMap, bakeLightDiamond } from './light/light_map';
 import { ShadowBank, sunBucket } from './light/shadows';
 import { flickerFactor, gradeColor, sunShadow, visibleTint, type LightRig } from './light/light_math';
 import { FrameStats } from './frame_stats';
+import { FxLayer, type FxLevel } from './fx/fx_layer';
+import { WeatherLayer } from './fx/weather_layer';
 
 const LEVELS = 4;
 const DEG = Math.PI / 180;
@@ -40,6 +42,9 @@ export class IsoRenderer {
   private levels: LevelNodes[] = [];
   private tiles!: TileLayer;
   private actors!: ActorLayer;
+  fx!: FxLayer;
+  weather!: WeatherLayer;
+  private tileVersion = 0;
   private combat: CombatOverlay | null = null;
   readonly debug = new DebugOverlay(this.debugLayer);
   readonly stats = new FrameStats();
@@ -63,20 +68,24 @@ export class IsoRenderer {
     this.bank.build();
     this.shadows = new ShadowBank(this.app.renderer);
     const diamond = bakeLightDiamond(this.app.renderer);
+    const fxLevels: FxLevel[] = [];
     for (let z = 0; z < LEVELS; z++) {
       const root = new Container();
-      const ground = new Container();
-      const objects = new Container();
-      makeSorted(ground);
-      makeSorted(objects);
+      const [ground, decals, objects, fx, additive] = [0, 1, 2, 3, 4].map(() => new Container());
+      makeSorted(ground!);
+      makeSorted(objects!);
       const light = new LightMap(this.app.renderer, diamond);
-      root.addChild(ground, light.sprite, objects);
+      // Floors, decals, then the storey's light map over both; objects and particles on top.
+      root.addChild(ground!, decals!, light.sprite, objects!, fx!, additive!);
       this.scene.addChild(root);
-      this.levels.push({ ground, objects, light });
+      this.levels.push({ ground: ground!, objects: objects!, light });
+      fxLevels.push({ fx: fx!, additive: additive!, decals: decals! });
     }
+    this.fx = new FxLayer(this.app.renderer, fxLevels);
+    this.weather = new WeatherLayer(this.app.renderer);
     this.overlay.addChild(this.combatLayer, this.debugLayer);
     this.camera.addChild(this.scene, this.overlay);
-    this.app.stage.addChild(this.camera);
+    this.app.stage.addChild(this.camera, this.weather.root);
     this.tiles = new TileLayer(this.levels, this.bank, this.shadows);
     this.actors = new ActorLayer((lvl) => (this.levels[Math.max(0, Math.min(LEVELS - 1, lvl))] as LevelNodes).objects);
     // Runs after Pixi's own render listener: closes the per-frame view timing.
@@ -91,13 +100,14 @@ export class IsoRenderer {
   perfLine(): string {
     const lightBytes = this.levels.reduce((n, l) => n + l.light.bytes, 0);
     const mb = (this.bank.bytes + this.shadows.bytes + lightBytes) / (1024 * 1024);
-    return `${this.stats.line()} · tex ${mb.toFixed(1)} MB (${this.bank.count}) · sprites ${this.tiles.spriteCount} · frames ${this.actors.art.size}`;
+    return `${this.stats.line()} · tex ${mb.toFixed(1)} MB (${this.bank.count}) · sprites ${this.tiles.spriteCount} · frames ${this.actors.art.size} · fx ${this.fx.particles.list.length}/${this.fx.decalCount} · ${this.weather.mode}`;
   }
 
   /** Bind (or re-bind after a load) a simulation. */
   bind(sim: Simulation): void {
     this.combat?.destroy();
     this.combat = new CombatOverlay(this.combatLayer, sim);
+    this.fx.bind(sim);
     const a = sim.state.player.actor;
     const p = worldToScreen(a.pos.x, a.pos.y, a.pos.z);
     this.cam = { x: p.x, y: p.y - 20 };
@@ -137,8 +147,9 @@ export class IsoRenderer {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
     this.camera.scale.set(this.zoom);
-    this.camera.x = Math.round(w / 2 - this.cam.x * this.zoom);
-    this.camera.y = Math.round(h / 2 - this.cam.y * this.zoom);
+    const shake = this.fx.shake.update(dt);
+    this.camera.x = Math.round(w / 2 - this.cam.x * this.zoom + shake.x);
+    this.camera.y = Math.round(h / 2 - this.cam.y * this.zoom + shake.y);
 
     const lvl = viewLevel(a);
     this.cut = computeCutaway(s.world, a.pos.x, a.pos.y, lvl);
@@ -167,12 +178,16 @@ export class IsoRenderer {
         minSX: minSX - 128, maxSX: maxSX + 128, minSY: minSY - 64, maxSY: maxSY + 64,
       });
       this.stats.endRebuild();
+      this.tileVersion++;
     }
     const w0 = s.world;
-    this.actors.update(sim, lvl, sun, (x, y, z) => {
+    const lightAt = (x: number, y: number, z: number): number => {
       const interior = w0.has(Math.floor(x), Math.floor(y), Math.round(z), TileFlags.INTERIOR_TILE);
       return visibleTint(rig, x, y, Math.round(z), interior);
-    });
+    };
+    this.actors.update(sim, lvl, sun, lightAt);
+    this.fx.update(sim, dt, this.cut, this.tileVersion, lightAt);
+    this.weather.update(dt, w, h, this.cut.active, ambient);
     this.combat?.update(sim, dt);
     this.debug.update(sim);
   }
@@ -182,6 +197,8 @@ export class IsoRenderer {
     this.actors.destroy();
     this.combat?.destroy();
     this.debug.destroy();
+    this.fx.destroy();
+    this.weather.destroy();
     for (const l of this.levels) l.light.destroy();
     this.shadows.destroy();
     this.bank.destroy();

@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–7 implemented; `npm run check` = 3 strict typechecks + 128 Vitest tests.
+> **Status:** Phases 1–8 implemented; `npm run check` = 3 strict typechecks + 164 Vitest tests.
 
 ---
 
@@ -99,16 +99,26 @@ project-root/
     │       ├── meta_director.ts                             # Off-screen hordes, meta-events
     │       └── npc_brain.ts  npc_trade.ts                   # Survivor AI + barter
     └── view/
-        ├── iso_renderer.ts         # Application, camera, zoom, rebuild scheduling
-        ├── textures.ts  color.ts   # Procedural atlas (normal + desaturated fog variants)
-        ├── tile_layer.ts           # Pooled architecture sprites inside the viewport
-        ├── actor_layer.ts          # Player / NPC / zombie / corpse graphics
-        ├── depth_sorter.ts         # zIndex keys for the single sorted scene
+        ├── iso_renderer.ts         # Application, camera, zoom, shake, per-storey containers, rebuild scheduling
+        ├── textures.ts  tex_codes.ts  color.ts  # Baked texture bank (normal + fog tone) + numeric lookup codes
+        ├── tile_layer.ts  tile_scan.ts  sprite_pool.ts  # Pooled architecture sprites; discovery; roof cache
+        ├── actor_layer.ts          # Layered procedural characters (shared GraphicsContexts, tinted)
+        ├── depth_sorter.ts         # zIndex keys for each storey's sorted object layer
         ├── cutaway.ts              # Multi-floor cutaway + occluder fading
-        ├── lighting_mask.ts        # UNSEEN / FOG / VISIBLE / ABOVE tint rules
+        ├── lighting_mask.ts        # UNSEEN / FOG / VISIBLE / ABOVE visibility rules
+        ├── frame_stats.ts          # F2 view / rebuild timing
         ├── combat_overlay.ts       # Aim arc, tracers
         ├── debug_overlay.ts        # F2: sound rings, AI paths, hordes
         ├── input.ts                # Keyboard/mouse → PlayerIntent
+        ├── art/                    # Procedural art baked to textures / contexts (Phase 8)
+        │   ├── variants.ts         # PURE: tile hash, variants, art RNG, hip-roof heights
+        │   ├── iso_draw.ts  floor_art.ts  wall_art.ts  wall_detail.ts  roof_art.ts
+        │   ├── furniture_art.ts  furniture_kit.ts  furniture_home.ts  furniture_misc.ts
+        │   └── character_art.ts  weapon_art.ts
+        ├── anim/                   # PURE: pose.ts (8 dirs, pose/frame choice), skeleton.ts, looks.ts
+        ├── light/                  # light_math.ts (PURE), light_map.ts, shadows.ts
+        ├── fx/                     # particles.ts, fx_state.ts, fx_events.ts (PURE); fx_layer.ts,
+        │                           #   fx_textures.ts, weather_layer.ts
         ├── audio/                  # Procedural Web Audio (no asset files)
         │   ├── audio_engine.ts  sfx.ts  sound_director.ts
         │   └── spatial.ts          # Pure distance/floor/pan rules (unit-tested)
@@ -331,6 +341,45 @@ continuation). **Tests:** `skills`, `npc`, `save_load`, `architecture`.
 - Saves are version 2; version-1 saves are migrated on load.
 **Tests:** `rest_light_carpentry`, `audio_spatial`.
 
+### PHASE 8 — Graphics v1: Procedural Art + Lighting (view-only)
+**Rules:** only `src/view/`, `src/main.ts` hotkeys, `index.html`/`style.css` change; no assets, no new
+runtime dependencies; sim behaviour, determinism and save hashes are untouched (`tests/view_fx.test.ts`
+proves bus listeners leave the hash identical). Pure view logic lives in Pixi-free modules
+(`art/variants`, `anim/*`, `light/light_math`, `fx/particles|fx_state|fx_events`, `tex_codes`),
+enforced by `tests/architecture.test.ts` and unit-tested in `tests/view_*.test.ts`.
+- **Floors:** 1–7 variants per material picked by `mix32((x·73856093 ^ y·19349663) >>> 0) % n`
+  (the raw hash's low bits are `x ^ y`, which stripes); one ambient-occlusion sprite per floor tile
+  from a 4-bit mask of solid neighbouring edges.
+- **Walls:** half-thickness `T = 0.04` tiles, camera face at `n = +T`, cap + end face; per material
+  (siding, brick, plaster, concrete) with an interior finish (wallpaper + baseboard) when the tile the
+  face looks into is `INTERIOR_TILE`; windows (frame, sill, muntins, curtains inside, shards), panelled
+  doors, nailed planks. **Roofs:** hip roofs — height = min distance to the eaves (cap 4 tiles,
+  14 px/tile), four facets per tile, shingle rows on the contours; shapes baked lazily.
+- **Furniture:** a dedicated silhouette for every registry key (coverage test).
+- **Characters:** 8 facing directions (5 drawn, 2/3/4 screen-mirrored), skeletons per build (human,
+  shambler, sprinter, brute, screamer, crawler); poses idle/walk/run/sneak (8 frames, phase from
+  distance moved), aim (pistol / long gun / melee ready), 4-frame melee swing recovered from
+  `windup`/`cooldown`, carry, lying, dead, zombie shamble/lunge/scream/crawl. Layers pants / shirt /
+  skin / hair / detail / weapon are cached `GraphicsContext`s shared by all actors and tinted per actor
+  (colours from an id hash). Actors still render only on VISIBLE tiles.
+- **Scene:** one container per storey: `ground` (floors, AO, sun shadows) → `decals` → **light map**
+  (multiply) → depth-sorted `objects` (walls, stairs, furniture, roofs, actors) → particles.
+- **Light map:** each lit floor tile adds a tinted diamond to a 1/8-scale render texture, stretched
+  with bilinear filtering → soft VISIBLE/FOG seams and cone edges; re-rendered only on tile rebuilds.
+  Objects get the same light as tints: `visibleLight` = graded daylight with the cone/range falloff
+  (never below FOG brightness) and the warm flashlight cone (feathered, flickers below 15 % charge).
+  FOG stays desaturated at 35 %. **Grading:** neutral noon, golden ~07:00/18:30, blue night.
+- **Shadows:** stylised sun east → north → west; baked wall-shadow parallelograms per half-hour onto
+  outdoor tiles, sun-stretched blobs for trees/cars/actors; round blobs indoors and at night.
+- **FX:** bus-driven (MELEE_HIT, SHOT_FIRED/HIT, STOMP, WOUND_INFLICTED, ZOMBIE_KILLED, ACTOR_DIED,
+  EDGE_BROKEN, PLANK_NAILED, FURNITURE_CHANGED): blood, glass, splinters, dust, muzzle flash + smoke
+  (≤ 600 particles, spawned only where VISIBLE); persistent decals (≤ 200) drawn only on explored,
+  non-cut tiles and lit by the light map; screen shake on the player's shots and wounds.
+  **Weather:** F4 cycles clear → rain → fog → storm (view-only, slowly varying intensity).
+- **Budget:** F2 shows view ms (update + Pixi submit), rebuild ms, texture MB, sprite/frame counts.
+  Target ≤ 4 ms view, ≤ 2 ms rebuild on a mid-range laptop, < 64 MB textures, WebGPU + WebGL.
+**Tests:** `view_art`, `view_anim`, `view_light`, `view_fx`, `architecture`.
+
 ---
 
 ## 6. CONTROLS
@@ -338,7 +387,7 @@ continuation). **Tests:** `skills`, `npc`, `save_load`, `architecture`.
 shove / stomp · `E` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
 `R` reload · `F` flashlight · `G` lift / place furniture · `M` mute · `H` health ·
 `I` inventory (+ build crate) · `C` skills · `T` trade · `F2` debug · `F5`/`F9` quick save/load ·
-`P` pause · `Esc` close panels · mouse wheel zoom. URL: `?seed=N&map=test|neighborhood&autostart`.
+`P` pause · `F4` weather (view only) · `Esc` close panels · mouse wheel zoom. URL: `?seed=N&map=test|neighborhood&autostart`.
 
 ---
 

@@ -9,7 +9,7 @@ import type { Vec2 } from '../core/types';
  */
 export type HotkeyHandler = (code: string) => boolean;
 
-const GAME_KEYS = new Set(['Space', 'F2', 'F5', 'F9', 'Tab']);
+const GAME_KEYS = new Set(['Space', 'F2', 'F4', 'F5', 'F9', 'Tab']);
 
 export class InputController {
   private down = new Set<string>();

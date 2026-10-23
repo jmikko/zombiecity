@@ -78,7 +78,7 @@ export class HudOverlay {
       return `<div class="msg ${m.tone}" style="opacity:${Math.max(0.15, 1 - age / 14).toFixed(2)}">${esc(m.text)}</div>`;
     }).join(''));
     setHtml(this.help, this.showHelp
-      ? `<b>Controls</b> <span class="dim">(? to hide)</span><br><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Q</kbd> sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire <kbd>Space</kbd> shove/stomp<br><kbd>E</kbd> interact / sleep <kbd>B</kbd> barricade <kbd>R</kbd> reload<br><kbd>F</kbd> flashlight <kbd>G</kbd> lift / place furniture <kbd>M</kbd> mute<br><kbd>H</kbd> health <kbd>I</kbd> inventory <kbd>C</kbd> skills <kbd>T</kbd> trade<br><kbd>F2</kbd> debug <kbd>F5</kbd>/<kbd>F9</kbd> save/load <kbd>P</kbd> pause <kbd>Wheel</kbd> zoom`
+      ? `<b>Controls</b> <span class="dim">(? to hide)</span><br><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Q</kbd> sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire <kbd>Space</kbd> shove/stomp<br><kbd>E</kbd> interact / sleep <kbd>B</kbd> barricade <kbd>R</kbd> reload<br><kbd>F</kbd> flashlight <kbd>G</kbd> lift / place furniture <kbd>M</kbd> mute<br><kbd>H</kbd> health <kbd>I</kbd> inventory <kbd>C</kbd> skills <kbd>T</kbd> trade<br><kbd>F2</kbd> debug <kbd>F4</kbd> weather <kbd>F5</kbd>/<kbd>F9</kbd> save/load <kbd>P</kbd> pause <kbd>Wheel</kbd> zoom`
       : '<kbd>?</kbd> help');
   }
 }

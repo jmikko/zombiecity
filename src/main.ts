@@ -114,6 +114,11 @@ class Game {
         return true;
       }
       case 'F2': this.renderer.debug.enabled = !this.renderer.debug.enabled; return true;
+      case 'F4': {
+        const mode = this.renderer.weather.cycle();
+        this.sim?.bus.emit('MESSAGE', { text: `Weather (view only): ${mode} (F4).`, tone: 'info' });
+        return true;
+      }
       case 'F5': this.quickSave(); return true;
       case 'F9': this.quickLoad(); return true;
       case 'KeyP': this.paused = !this.paused; return true;
