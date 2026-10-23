@@ -1,6 +1,7 @@
 import type { PlayerIntent, UiCommand } from '../sim/intent';
 import { emptyIntent } from '../sim/intent';
 import type { Vec2 } from '../core/types';
+import { DEFAULT_BINDINGS, type ActionId } from './prefs';
 
 /**
  * Keyboard + mouse -> PlayerIntent. Movement keys map to world axes so that
@@ -9,7 +10,7 @@ import type { Vec2 } from '../core/types';
  */
 export type HotkeyHandler = (code: string) => boolean;
 
-const GAME_KEYS = new Set(['Space', 'F2', 'F5', 'F9', 'Tab']);
+const GAME_KEYS = new Set(['Space', 'F2', 'F5', 'F9', 'Tab', 'Slash', 'Escape']);
 
 export class InputController {
   private down = new Set<string>();
@@ -24,6 +25,8 @@ export class InputController {
   onHotkey: HotkeyHandler = () => false;
   onWheel: (delta: number) => void = () => undefined;
   enabled = true;
+  /** Current key bindings (owned by the prefs). */
+  bindings: Record<ActionId, string> = { ...DEFAULT_BINDINGS };
 
   constructor(private canvas: HTMLCanvasElement) {
     window.addEventListener('keydown', (e) => {
@@ -32,7 +35,7 @@ export class InputController {
       if (!e.repeat && this.onHotkey(e.code)) return;
       if (!this.down.has(e.code)) this.latched.add(e.code);
       this.down.add(e.code);
-      if (e.code === 'KeyQ' && !e.repeat) this.sneakToggle = !this.sneakToggle;
+      if (e.code === this.bindings.sneak && !e.repeat) this.sneakToggle = !this.sneakToggle;
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => { this.down.clear(); this.rmb = false; });
@@ -66,11 +69,12 @@ export class InputController {
     this.pending.push(cmd);
   }
 
-  private held(code: string): boolean {
-    return this.down.has(code);
+  private held(a: ActionId): boolean {
+    return this.down.has(this.bindings[a]);
   }
 
-  private take(code: string): boolean {
+  private take(a: ActionId): boolean {
+    const code = this.bindings[a];
     const had = this.latched.has(code);
     this.latched.delete(code);
     return had;
@@ -88,25 +92,25 @@ export class InputController {
     }
     let sx = 0;
     let sy = 0;
-    if (this.held('KeyW') || this.held('ArrowUp')) sy -= 1;
-    if (this.held('KeyS') || this.held('ArrowDown')) sy += 1;
-    if (this.held('KeyA') || this.held('ArrowLeft')) sx -= 1;
-    if (this.held('KeyD') || this.held('ArrowRight')) sx += 1;
+    if (this.held('up') || this.down.has('ArrowUp')) sy -= 1;
+    if (this.held('down') || this.down.has('ArrowDown')) sy += 1;
+    if (this.held('left') || this.down.has('ArrowLeft')) sx -= 1;
+    if (this.held('right') || this.down.has('ArrowRight')) sx += 1;
     // Screen up (-y) = world (-1,-1); screen right (+x) = world (+1,-1).
     it.moveX = sx + sy;
     it.moveY = sy - sx;
-    it.sprint = this.held('ShiftLeft') || this.held('ShiftRight');
+    it.sprint = this.held('sprint') || (this.bindings.sprint === 'ShiftLeft' && this.down.has('ShiftRight'));
     it.sneak = this.sneakToggle && !it.sprint;
     it.aim = this.rmb || (this.lmbPressed && this.lmbWhileAiming);
     it.attack = this.lmbPressed;
     this.lmbPressed = false;
-    it.shove = this.take('Space');
-    it.interact = this.take('KeyE');
-    it.barricade = this.take('KeyB');
-    it.reload = this.take('KeyR');
-    it.toggleLight = this.take('KeyF');
-    it.grab = this.take('KeyG');
-    it.lock = this.take('KeyL');
+    it.shove = this.take('shove');
+    it.interact = this.take('interact');
+    it.barricade = this.take('barricade');
+    it.reload = this.take('reload');
+    it.toggleLight = this.take('flashlight');
+    it.grab = this.take('grab');
+    it.lock = this.take('lock');
     it.aimAt = aimAt;
     this.latched.clear();
     return it;

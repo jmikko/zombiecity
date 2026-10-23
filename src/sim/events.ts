@@ -69,5 +69,6 @@ export interface SimEvents {
   ACTOR_DIED: { actorId: number; cause: string };
   RADIO_CONSOLE: { actorId: number; x: number; y: number; z: number; powered: boolean };
   RADIO_LISTEN: { actorId: number };
+  CAMPAIGN: { step: string };
   MESSAGE: { text: string; tone: MessageTone };
 }

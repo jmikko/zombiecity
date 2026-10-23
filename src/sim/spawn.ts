@@ -12,6 +12,7 @@ import type { ZombieType } from '../data/zombies_registry';
 import { DEFAULT_SETTINGS, type GameMode, type DifficultyId } from './settings';
 import { createCountyState } from './spawn_county';
 import { createEnv } from './world/environment';
+import { createStats } from './stats';
 import { Rng } from '../core/rng';
 
 /** New-game construction: map, player, containers, zombies, NPCs, hordes. */
@@ -42,6 +43,7 @@ export function createGameState(opts: NewGameOptions): GameState {
   state.env = createEnv(new Rng(opts.seed ^ 0x51ed27), state.settings.livingWorld);
   state.player = createPlayer(state, map.playerSpawn, opts.occupation ?? 'unemployed', opts.traits ?? []);
   state.player.actor.facing = { x: -0.7071, y: -0.7071 };
+  state.stats = createStats(state.player.actor.pos.x, state.player.actor.pos.y);
   state.buildings = map.buildings;
   for (const c of map.containers) {
     const def = furnitureDef(map.world.get('furnitureId', c.x, c.y, c.z));

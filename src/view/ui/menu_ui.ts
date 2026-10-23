@@ -1,38 +1,129 @@
 import { OCCUPATIONS, TRAITS } from '../../data/skills_registry';
+import { DIFFICULTIES, type DifficultyId, type GameMode } from '../../sim/settings';
 import type { NewGameOptions } from '../../sim/spawn';
+import type { MapKind } from '../../sim/game_state';
+import { listSaves, deleteSave, loadRecords, SLOT_NAMES, type SlotId } from '../storage';
+import type { SettingsForm } from './settings_ui';
 import { el, esc, onAction } from './dom';
 
-/** New-game (occupation / traits / seed) and game-over screens. */
+/** Title screen, new-game setup, load / settings / records screens and the end-of-run screen. */
+
+export interface MenuHooks {
+  start(o: NewGameOptions): void;
+  load(slot: SlotId): Promise<boolean>;
+  settings: SettingsForm;
+}
+
+export interface EndInfo {
+  won: boolean;
+  title: string;
+  cause: string;
+  rows: [string, string][];
+  rank: number;
+}
+
+const MODES: { id: GameMode; name: string; text: string }[] = [
+  { id: 'SANDBOX', name: 'Sandbox', text: 'No goal but one: survive as long as you can. Your best runs go on the records board.' },
+  { id: 'CAMPAIGN', name: 'Campaign — Last Broadcast', text: 'Find a radio, restart the WKNX transmitter and reach the Fort Halden evacuation flight before it leaves.' },
+];
+
 export class MenuUi {
   readonly root: HTMLElement;
+  private defaults: { seed: number; map: MapKind } = { seed: 1, map: 'county' };
 
-  constructor(parent: HTMLElement, private onStart: (o: NewGameOptions) => void, private onLoad: () => boolean) {
+  constructor(parent: HTMLElement, private hooks: MenuHooks) {
     this.root = el('div', 'menu', parent);
-    onAction(this.root, (action) => {
-      if (action === 'start') this.start();
-      if (action === 'load' && this.onLoad()) this.hide();
+    onAction(this.root, (action, data) => {
+      switch (action) {
+        case 'title': this.showTitle(); return;
+        case 'new': this.showNewGame(); return;
+        case 'load-screen': void this.showLoad(); return;
+        case 'settings': this.showSettings(); return;
+        case 'records': this.showRecords(); return;
+        case 'start': this.start(); return;
+        case 'load': void this.hooks.load(data.slot as SlotId).then((ok) => { if (ok) this.hide(); }); return;
+        case 'delete': void deleteSave(data.slot as SlotId).then(() => this.showLoad()); return;
+        case 'continue': void this.continueLatest(); return;
+        default:
+      }
     });
   }
 
-  showNewGame(defaults: { seed: number; map: 'test' | 'neighborhood' | 'county'; hasSave: boolean }): void {
-    const occ = OCCUPATIONS.map((o) => `<option value="${o.id}">${esc(o.name)} — ${esc(o.description)}</option>`).join('');
-    const traits = TRAITS.map((t) => `<label class="trait"><input type="checkbox" value="${t.id}"> ${esc(t.name)} <span class="dim">${esc(t.description)}</span></label>`).join('');
-    this.root.innerHTML = `<div class="menu-card">
-      <h1>ZOMBIE CITY</h1><div class="dim">An isometric survival simulation. This is how you died.</div>
-      <label>Occupation <select id="m-occ">${occ}</select></label>
-      <div class="traits">${traits}</div>
-      <div class="row"><label>Map <select id="m-map"><option value="neighborhood">Procedural neighbourhood</option><option value="test">Phase 1 test house</option></select></label>
-      <label>Seed <input id="m-seed" type="number" value="${defaults.seed}"></label></div>
-      <div class="buttons"><button data-action="start" class="primary">Start</button>${defaults.hasSave ? '<button data-action="load">Load quick save (F9)</button>' : ''}</div>
-    </div>`;
-    (this.root.querySelector('#m-map') as HTMLSelectElement).value = defaults.map;
+  private card(html: string, wide = false): void {
+    this.root.innerHTML = `<div class="menu-card${wide ? ' wide' : ''}">${html}</div>`;
     this.root.classList.add('open');
   }
 
-  showGameOver(cause: string, survived: string): void {
-    this.root.innerHTML = `<div class="menu-card"><h1>YOU DIED</h1><div>${esc(cause)}</div><div class="dim">${esc(survived)}</div>
-      <div class="buttons"><button data-action="load">Load quick save</button><button class="primary" onclick="location.reload()">New game</button></div></div>`;
-    this.root.classList.add('open');
+  async showTitle(defaults?: { seed: number; map: MapKind }): Promise<void> {
+    if (defaults) this.defaults = defaults;
+    const saves = await listSaves();
+    const latest = saves.filter((s) => s.savedAt > 0).sort((a, b) => b.savedAt - a.savedAt)[0];
+    this.card(`<h1>ZOMBIE CITY</h1><div class="dim">An isometric survival simulation. This is how you died.</div>
+      <div class="menu-buttons">
+        ${latest ? `<button class="primary" data-action="continue">Continue <span class="dim small">${esc(SLOT_NAMES[latest.slot])} · ${esc(latest.when)}</span></button>` : ''}
+        <button class="${latest ? '' : 'primary'}" data-action="new">New game</button>
+        <button data-action="load-screen" ${saves.length ? '' : 'disabled'}>Load game</button>
+        <button data-action="settings">Settings</button>
+        <button data-action="records">Records</button>
+      </div>`);
+  }
+
+  private async continueLatest(): Promise<void> {
+    const saves = (await listSaves()).sort((a, b) => b.savedAt - a.savedAt);
+    if (saves[0] && (await this.hooks.load(saves[0].slot))) this.hide();
+  }
+
+  showNewGame(): void {
+    const modes = MODES.map((m, i) => `<label class="choice"><input type="radio" name="mode" value="${m.id}" ${i === 0 ? 'checked' : ''}>
+      <b>${esc(m.name)}</b><span class="dim small">${esc(m.text)}</span></label>`).join('');
+    const diffs = Object.values(DIFFICULTIES).map((d) => `<label class="choice"><input type="radio" name="diff" value="${d.id}" ${d.id === 'SURVIVOR' ? 'checked' : ''}>
+      <b>${esc(d.name)}</b><span class="dim small">${esc(d.description)}</span></label>`).join('');
+    const occ = OCCUPATIONS.map((o) => `<option value="${o.id}">${esc(o.name)} — ${esc(o.description)}</option>`).join('');
+    const traits = TRAITS.map((t) => `<label class="trait"><input type="checkbox" value="${t.id}"> ${esc(t.name)} <span class="dim">${esc(t.description)}</span></label>`).join('');
+    this.card(`<h2>New game</h2>
+      <div class="choices">${modes}</div>
+      <h3>Difficulty</h3><div class="choices three">${diffs}</div>
+      <label class="choice inline"><input type="checkbox" id="m-living" checked> <b>Living world</b>
+        <span class="dim small">Weather, cold nights, and the power and water shutting off after a few days.</span></label>
+      <label>Occupation <select id="m-occ">${occ}</select></label>
+      <div class="traits">${traits}</div>
+      <details><summary class="dim">Advanced</summary><div class="row">
+        <label>Map <select id="m-map"><option value="county">The county (huge, streamed)</option><option value="neighborhood">Classic neighbourhood</option><option value="test">Test house</option></select></label>
+        <label>Seed <input id="m-seed" type="number" value="${this.defaults.seed}"></label></div></details>
+      <div class="buttons"><button data-action="start" class="primary">Start</button><button data-action="title">Back</button></div>`, true);
+    (this.root.querySelector('#m-map') as HTMLSelectElement).value = this.defaults.map;
+  }
+
+  async showLoad(): Promise<void> {
+    const saves = await listSaves();
+    const rows = saves.map((s) => `<div class="item"><span class="iname"><span class="itop"><b>${esc(SLOT_NAMES[s.slot])}</b> · ${esc(s.when)}</span>
+      <span class="inote dim">${esc(s.mode.toLowerCase())} · ${esc(s.difficulty.toLowerCase())} · ${esc(s.map)}${s.objective ? ` · ${esc(s.objective)}` : ''}${s.savedAt ? ` · saved ${new Date(s.savedAt).toLocaleString()}` : ''}</span></span>
+      <span class="ib"><button class="primary" data-action="load" data-slot="${s.slot}">Load</button><button data-action="delete" data-slot="${s.slot}">Delete</button></span></div>`).join('');
+    this.card(`<h2>Load game</h2>${rows || '<div class="dim">No saves yet.</div>'}<div class="buttons"><button data-action="title">Back</button></div>`, true);
+  }
+
+  showSettings(): void {
+    const draw = (): void => {
+      this.card(`<h2>Settings</h2>${this.hooks.settings.render()}<div class="buttons"><button data-action="title">Back</button></div>`, true);
+      this.hooks.settings.attach(this.root, draw);
+    };
+    draw();
+  }
+
+  private showRecords(): void {
+    const recs = loadRecords();
+    const rows = recs.map((r, i) => `<tr><td>${i + 1}</td><td>${fmtSurvived(r.survived)}</td><td>${r.kills}</td><td>${esc(r.difficulty.toLowerCase())}</td>
+      <td>${esc(r.cause)}</td><td class="dim">${new Date(r.date).toLocaleDateString()}</td></tr>`).join('');
+    this.card(`<h2>Sandbox records</h2>${recs.length ? `<table class="records"><tr><th>#</th><th>Survived</th><th>Kills</th><th>Difficulty</th><th>Fate</th><th></th></tr>${rows}</table>`
+      : '<div class="dim">No runs yet. Every sandbox death is ranked here by how long you lasted.</div>'}<div class="buttons"><button data-action="title">Back</button></div>`, true);
+  }
+
+  showEnd(info: EndInfo): void {
+    const rows = info.rows.map(([k, v]) => `<tr><td class="dim">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+    const rank = info.rank > 0 ? `<div class="good">New record board entry: #${info.rank}</div>` : '';
+    this.card(`<h1 class="${info.won ? 'won' : ''}">${esc(info.title)}</h1><div>${esc(info.cause)}</div>${rank}
+      <table class="records">${rows}</table>
+      <div class="buttons"><button class="primary" data-action="new">New game</button><button data-action="load-screen">Load a save</button><button data-action="title">Main menu</button></div>`);
   }
 
   hide(): void {
@@ -45,13 +136,25 @@ export class MenuUi {
 
   private start(): void {
     const q = <T extends HTMLElement>(sel: string): T => this.root.querySelector(sel) as T;
+    const radio = (name: string): string => (this.root.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement | null)?.value ?? '';
     const traits = [...this.root.querySelectorAll<HTMLInputElement>('.trait input:checked')].map((i) => i.value);
-    this.onStart({
+    this.hooks.start({
       seed: Number(q<HTMLInputElement>('#m-seed').value) || 1,
-      map: q<HTMLSelectElement>('#m-map').value as 'test' | 'neighborhood',
+      map: q<HTMLSelectElement>('#m-map').value as MapKind,
       occupation: q<HTMLSelectElement>('#m-occ').value,
       traits,
+      mode: (radio('mode') || 'SANDBOX') as GameMode,
+      difficulty: (radio('diff') || 'SURVIVOR') as DifficultyId,
+      livingWorld: q<HTMLInputElement>('#m-living').checked,
     });
     this.hide();
   }
+}
+
+/** "3 days 4 h" from game seconds. */
+export function fmtSurvived(sec: number): string {
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return d > 0 ? `${d} day${d > 1 ? 's' : ''} ${h} h` : h > 0 ? `${h} h ${m} min` : `${m} min`;
 }

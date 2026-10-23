@@ -16,6 +16,9 @@ export class SoundDirector {
   private sim: Simulation | null = null;
   private wind: GainNode | null = null;
   private rain: GainNode | null = null;
+  /** Mixer levels from the settings (0..1). */
+  sfxLevel = 1;
+  ambienceLevel = 1;
 
   bind(sim: Simulation): void {
     this.sim = sim;
@@ -51,7 +54,8 @@ export class SoundDirector {
     // Asleep, the world is fast-forwarded: only what wakes you is heard (via flat cues).
     if (!sim || !this.engine.ready) return;
     const ctx = this.engine.ctx;
-    if (this.rain && ctx) this.rain.gain.setTargetAtTime(sim.state.env.living ? 0.09 * sim.state.env.weather.rain : 0, ctx.currentTime, 0.5);
+    if (this.rain && ctx) this.rain.gain.setTargetAtTime(sim.state.env.living ? 0.09 * sim.state.env.weather.rain * this.ambienceLevel : 0, ctx.currentTime, 0.5);
+    if (this.wind && ctx) this.wind.gain.setTargetAtTime(0.035 * this.ambienceLevel, ctx.currentTime, 0.5);
     if (sim.state.player.sleeping) return;
     const a = sim.state.player.actor;
     const sp = spatialize({ x: a.pos.x, y: a.pos.y, z: viewLevel(a) }, src, radius);
@@ -64,7 +68,7 @@ export class SoundDirector {
   }
 
   private play(name: SfxName, gain: number, pan: number): void {
-    const out = this.engine.voice(gain, pan, SFX_DURATION[name]);
+    const out = this.engine.voice(gain * this.sfxLevel, pan, SFX_DURATION[name]);
     if (out) playRecipe(this.engine, name, out);
   }
 

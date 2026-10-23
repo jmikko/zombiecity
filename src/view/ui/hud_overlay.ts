@@ -17,6 +17,7 @@ import { conditionFraction, LOW_CONDITION, CRITICAL_CONDITION } from '../../sim/
 import { conditionBar } from './item_rows';
 import { outdoorTemperature, gridPowered, mainsWater, isPowered } from '../../sim/world/environment';
 import { feltTemperature } from '../../sim/entities/body_temperature';
+import { campaignObjective } from '../../sim/campaign';
 import { el, esc, setHtml, bar } from './dom';
 
 /** Always-on HUD: vitals, moodles, clock, weapon/ammo, prompts, message log. */
@@ -28,7 +29,10 @@ export class HudOverlay {
   private prompt: HTMLElement;
   private log: HTMLElement;
   private help: HTMLElement;
+  private objective: HTMLElement;
   showHelp = true;
+  /** Display name of the key bound to an action (set by main from the prefs). */
+  key: (action: string) => string = (a) => a;
 
   constructor(parent: HTMLElement) {
     this.root = el('div', 'hud', parent);
@@ -38,6 +42,7 @@ export class HudOverlay {
     this.prompt = el('div', 'hud-prompt', this.root);
     this.log = el('div', 'hud-log', this.root);
     this.help = el('div', 'hud-help panel-glass', this.root);
+    this.objective = el('div', 'hud-objective', this.root);
   }
 
   update(sim: Simulation, extra: { debug: boolean; renderer: string; fps: number; paused: boolean }): void {
@@ -86,9 +91,11 @@ export class HudOverlay {
       const age = (s.tick - m.tick) / 60;
       return `<div class="msg ${m.tone}" style="opacity:${Math.max(0.15, 1 - age / 14).toFixed(2)}">${esc(m.text)}</div>`;
     }).join(''));
+    const k = (a: string): string => `<kbd>${esc(this.key(a))}</kbd>`;
     setHtml(this.help, this.showHelp
-      ? `<b>Controls</b> <span class="dim">(? to hide)</span><br><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Q</kbd> sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire <kbd>Space</kbd> shove/stomp<br><kbd>E</kbd> interact / sleep <kbd>B</kbd> barricade <kbd>R</kbd> reload<br><kbd>F</kbd> flashlight <kbd>G</kbd> lift / place furniture <kbd>L</kbd> lock door <kbd>M</kbd> map <kbd>N</kbd> mute<br><kbd>H</kbd> health <kbd>I</kbd> inventory <kbd>C</kbd> skills <kbd>T</kbd> trade<br><kbd>F2</kbd> debug <kbd>F5</kbd>/<kbd>F9</kbd> save/load <kbd>P</kbd> pause <kbd>Wheel</kbd> zoom`
-      : '<kbd>?</kbd> help');
+      ? `<b>Controls</b> <span class="dim">(${k('help')} to hide)</span><br>${k('up')}${k('left')}${k('down')}${k('right')} move ${k('sprint')} sprint ${k('sneak')} sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire/throw ${k('shove')} shove/stomp<br>${k('interact')} interact / sleep ${k('barricade')} barricade ${k('reload')} reload<br>${k('flashlight')} flashlight ${k('grab')} lift furniture ${k('lock')} lock door<br>${k('health')} health ${k('inventory')} inventory ${k('character')} skills ${k('trade')} trade<br>${k('map')} map ${k('journal')} journal ${k('mute')} mute <kbd>Esc</kbd> menu <kbd>Wheel</kbd> zoom<br>${k('quicksave')}/${k('quickload')} quick save/load ${k('debug')} debug`
+      : `${k('help')} help`);
+    setHtml(this.objective, objectiveLine(sim));
   }
 }
 
@@ -106,4 +113,21 @@ function envLine(sim: Simulation): string {
   const power = gridPowered(env, now) ? '⚡ grid' : isPowered(s, p.x, p.y) ? '⚡ generator' : '<span class="warnc">⚡ off</span>';
   const water = mainsWater(env, now) ? '💧 on' : '<span class="warnc">💧 off</span>';
   return `<div class="clock-sub">${sky} · ${air}°C (feels ${felt}°C)</div><div class="clock-sub">${power} · ${water}</div>`;
+}
+
+/** Campaign objective with a screen-space arrow and distance to its marker. */
+function objectiveLine(sim: Simulation): string {
+  const obj = campaignObjective(sim.state);
+  if (!obj) return '';
+  let dir = '';
+  if (obj.marker) {
+    const p = sim.state.player.actor.pos;
+    const dx = obj.marker.x - p.x;
+    const dy = obj.marker.y - p.y;
+    const d = Math.hypot(dx, dy);
+    // World -> screen direction of the isometric projection.
+    const ang = Math.atan2((dx + dy) * 16, (dx - dy) * 32) * (180 / Math.PI);
+    dir = d < 6 ? ' · <b>here</b>' : ` · <span class="arrow" style="display:inline-block;transform:rotate(${ang.toFixed(0)}deg)">➜</span> ${d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`}`;
+  }
+  return `<div class="obj-title">${esc(obj.title)}${dir}</div><div class="obj-detail">${esc(obj.detail)}</div>`;
 }

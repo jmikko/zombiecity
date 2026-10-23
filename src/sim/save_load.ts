@@ -4,6 +4,7 @@ import { stairFootprint } from './world/stairs';
 import { SAVE_VERSION, type GameState } from './game_state';
 import { DEFAULT_SETTINGS } from './settings';
 import { createEnv } from './world/environment';
+import { createStats } from './stats';
 
 /**
  * Lossless (de)serialization of the complete headless GameState: the
@@ -60,6 +61,11 @@ function migrate(saved: SavedState): void {
     saved.env ??= createEnv(new Rng(saved.seed ^ 0x51ed27), false);
     for (const h of [saved.player, ...saved.npcs]) { h.vitals.wetness ??= 0; h.vitals.cold ??= 0; }
     saved.version = 5;
+  }
+  if (saved.version === 5) {
+    saved.stats ??= createStats(saved.player.actor.pos.x, saved.player.actor.pos.y);
+    saved.campaign ??= null;
+    saved.version = 6;
   }
 }
 

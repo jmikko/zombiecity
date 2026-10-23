@@ -1,32 +1,43 @@
 import './style.css';
-import { SIM_DT, getTimeOfDay } from './core/clock';
+import { SIM_DT, getTimeOfDay, formatTime } from './core/clock';
 import { createGameState, type NewGameOptions } from './sim/spawn';
 import { Simulation } from './sim/sim_loop';
 import { serializeGameState, deserializeGameState } from './sim/save_load';
 import { nearestTalkableNpc } from './sim/ai/npc_trade';
+import { campaignObjective } from './sim/campaign';
+import { survivedSeconds } from './sim/stats';
+import { difficultyOf } from './sim/settings';
+import type { MapKind } from './sim/game_state';
 import { IsoRenderer } from './view/iso_renderer';
 import { InputController } from './view/input';
 import { HudOverlay } from './view/ui/hud_overlay';
 import { BodyDiagramUi } from './view/ui/body_diagram_ui';
 import { InventoryUi } from './view/ui/inventory_ui';
 import { CharacterUi } from './view/ui/character_ui';
-import { MenuUi } from './view/ui/menu_ui';
+import { MenuUi, fmtSurvived } from './view/ui/menu_ui';
 import { WorldMapUi } from './view/ui/world_map_ui';
+import { PauseUi } from './view/ui/pause_ui';
+import { JournalUi } from './view/ui/journal_ui';
+import { HintsUi } from './view/ui/hints_ui';
+import { SettingsForm } from './view/ui/settings_ui';
 import { SoundDirector } from './view/audio/sound_director';
+import { loadPrefs, actionFor, keyName, type Prefs, type ActionId } from './view/prefs';
+import { writeSave, readSave, addRecord, type SlotId } from './view/storage';
 
-/** App entry point: fixed-step Sim -> View loop, input, UI and quick save/load. */
+/** App entry point: fixed-step Sim -> View loop, input, UI, save slots and the menus. */
 
-const SAVE_KEY = 'zombiecity.quicksave.v1';
-const MUTE_KEY = 'zombiecity.muted';
 const MAX_STEPS_PER_FRAME = 8;
 /** While asleep, time runs 40x faster (a night passes in ~12 real seconds), capped per frame. */
 const SLEEP_TIME_SCALE = 40;
 const SLEEP_STEPS_PER_FRAME = 120;
 const UI_INTERVAL = 1 / 8;
+const AUTOSAVE_HOUR = 6;
 
 class Game {
   renderer = new IsoRenderer();
   audio = new SoundDirector();
+  prefs: Prefs = loadPrefs();
+  settings = new SettingsForm(this.prefs, (p) => this.applyPrefs(p));
   sim: Simulation | null = null;
   input!: InputController;
   hud!: HudOverlay;
@@ -35,11 +46,16 @@ class Game {
   char!: CharacterUi;
   menu!: MenuUi;
   map!: WorldMapUi;
-  private mapRefresh = 0;
+  pause!: PauseUi;
+  journal!: JournalUi;
+  hints!: HintsUi;
   paused = false;
   private acc = 0;
   private uiTimer = 0;
+  private mapRefresh = 0;
   private fps = 60;
+  private endShown = false;
+  private autosavedDay = 0;
 
   async boot(): Promise<void> {
     const host = document.getElementById('game') as HTMLElement;
@@ -52,21 +68,34 @@ class Game {
     this.inv = new InventoryUi(ui, send);
     this.char = new CharacterUi(ui);
     this.map = new WorldMapUi(ui);
-    this.menu = new MenuUi(ui, (o) => this.start(o), () => this.quickLoad());
+    this.journal = new JournalUi(ui);
+    this.hints = new HintsUi(ui, () => this.prefs);
+    this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
+    this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
     this.input.onHotkey = (code) => this.hotkey(code);
     // Browsers only allow audio after a user gesture.
     const unlock = (): void => this.audio.unlock();
     window.addEventListener('keydown', unlock);
     window.addEventListener('mousedown', unlock);
-    try { if (localStorage.getItem(MUTE_KEY) === '1') this.audio.engine.setMuted(true); } catch { /* storage blocked */ }
+    this.applyPrefs(this.prefs);
     this.input.onWheel = (d) => { this.renderer.zoom = Math.max(0.5, Math.min(2.2, this.renderer.zoom * (d > 0 ? 0.9 : 1.1))); };
     this.renderer.app.ticker.add((t) => this.frame(t.deltaMS / 1000));
     const params = new URLSearchParams(location.search);
     const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6);
     const mp = params.get('map');
-    const map = mp === 'test' || mp === 'neighborhood' ? mp : 'county';
-    if (params.has('autostart')) this.start({ seed, map, occupation: params.get('occupation') ?? 'unemployed', traits: [] });
-    else this.menu.showNewGame({ seed, map, hasSave: this.hasSave() });
+    const map: MapKind = mp === 'test' || mp === 'neighborhood' ? mp : 'county';
+    const mode = params.get('mode') === 'campaign' ? 'CAMPAIGN' : 'SANDBOX';
+    if (params.has('autostart')) this.start({ seed, map, mode, occupation: params.get('occupation') ?? 'unemployed', traits: [], livingWorld: params.get('living') !== '0' });
+    else void this.menu.showTitle({ seed, map });
+  }
+
+  private applyPrefs(p: Prefs): void {
+    this.input.bindings = p.bindings;
+    this.hud.key = (a) => keyName(p.bindings[a as ActionId] ?? a);
+    this.audio.engine.setVolume(p.master);
+    this.audio.engine.setMuted(p.muted);
+    this.audio.sfxLevel = p.sfx;
+    this.audio.ambienceLevel = p.ambience;
   }
 
   start(opts: NewGameOptions): void {
@@ -78,59 +107,82 @@ class Game {
     this.renderer.bind(sim);
     this.audio.bind(sim);
     this.inv.close();
+    this.endShown = false;
+    this.paused = false;
+    this.autosavedDay = getTimeOfDay(sim.state.clock).day;
     sim.bus.on('CONTAINER_SEARCHED', (e) => { if (e.actorId === sim.state.player.actor.id) this.inv.show(e.containerId); });
+    sim.bus.on('CAMPAIGN', (e) => { if (e.step !== 'WON' && e.step !== 'FAILED') void this.saveTo('auto', true); });
     this.acc = 0;
   }
 
-  private hasSave(): boolean {
-    try { return localStorage.getItem(SAVE_KEY) !== null; } catch { return false; }
+  private quitToTitle(): void {
+    this.sim = null;
+    for (const p of [this.body, this.char, this.map, this.journal]) p.toggle(false);
+    this.inv.close();
+    void this.menu.showTitle();
   }
 
-  quickSave(): void {
-    if (!this.sim || this.sim.state.gameOver) return;
+  async saveTo(slot: SlotId, quiet = false): Promise<boolean> {
+    const sim = this.sim;
+    if (!sim || sim.state.gameOver) return false;
+    const s = sim.state;
+    const json = serializeGameState(s);
+    const ok = await writeSave({
+      slot, savedAt: Date.now(), mode: s.settings.mode, difficulty: s.settings.difficulty, map: s.mapKind,
+      when: formatTime(s.clock), objective: campaignObjective(s)?.title ?? '', size: json.length,
+    }, json);
+    if (!quiet || !ok) sim.bus.emit('MESSAGE', { text: ok ? (slot === 'auto' ? 'Autosaved.' : 'Game saved.') : 'Save failed (storage full or blocked).', tone: ok ? 'good' : 'danger' });
+    return ok;
+  }
+
+  async loadFrom(slot: SlotId): Promise<boolean> {
+    const json = await readSave(slot);
+    if (!json) { this.sim?.bus.emit('MESSAGE', { text: 'No save in that slot.', tone: 'warn' }); return false; }
     try {
-      localStorage.setItem(SAVE_KEY, serializeGameState(this.sim.state));
-      this.sim.bus.emit('MESSAGE', { text: 'Game saved (F9 to load).', tone: 'good' });
+      this.attach(new Simulation(deserializeGameState(json)));
     } catch (err) {
-      this.sim.bus.emit('MESSAGE', { text: `Save failed: ${String(err)}`, tone: 'danger' });
+      this.sim?.bus.emit('MESSAGE', { text: `Could not load: ${String(err)}`, tone: 'danger' });
+      return false;
     }
-  }
-
-  quickLoad(): boolean {
-    let json: string | null = null;
-    try { json = localStorage.getItem(SAVE_KEY); } catch { /* storage blocked */ }
-    if (!json) { this.sim?.bus.emit('MESSAGE', { text: 'No quick save found.', tone: 'warn' }); return false; }
-    this.attach(new Simulation(deserializeGameState(json)));
     this.menu.hide();
-    this.sim?.bus.emit('MESSAGE', { text: 'Quick save loaded.', tone: 'good' });
+    this.pause.toggle(false);
+    this.sim?.bus.emit('MESSAGE', { text: 'Game loaded.', tone: 'good' });
     return true;
   }
 
   private hotkey(code: string): boolean {
-    if (this.menu.open && code !== 'F9') return false;
-    switch (code) {
-      case 'KeyH': this.body.toggle(); return true;
-      case 'KeyI': if (this.inv.open) this.inv.close(); else this.inv.show(null); return true;
-      case 'KeyC': this.char.toggle(); return true;
-      case 'KeyT': {
+    if (this.settings.capturing) return this.settings.captureKey(code);
+    if (this.menu.open) return false;
+    if (code === 'Escape') {
+      const panels = [this.body, this.char, this.map, this.journal];
+      if (panels.some((p) => p.open) || this.inv.open) { for (const p of panels) p.toggle(false); this.inv.close(); }
+      else this.pause.toggle();
+      return true;
+    }
+    if (this.pause.open) return true;
+    switch (actionFor(this.prefs, code)) {
+      case 'health': this.body.toggle(); return true;
+      case 'inventory': if (this.inv.open) this.inv.close(); else this.inv.show(null); return true;
+      case 'character': this.char.toggle(); return true;
+      case 'map': this.map.toggle(); this.mapRefresh = 0; return true;
+      case 'journal': this.journal.toggle(); return true;
+      case 'trade': {
         const npc = this.sim && nearestTalkableNpc(this.sim.state);
         if (npc) this.inv.showTrade(npc.actor.id);
         else this.sim?.bus.emit('MESSAGE', { text: 'Nobody to talk to nearby.', tone: 'info' });
         return true;
       }
-      case 'F2': this.renderer.debug.enabled = !this.renderer.debug.enabled; return true;
-      case 'F5': this.quickSave(); return true;
-      case 'F9': this.quickLoad(); return true;
-      case 'KeyP': this.paused = !this.paused; return true;
-      case 'KeyM': this.map.toggle(); this.mapRefresh = 0; return true;
-      case 'KeyN': {
-        const muted = this.audio.toggleMute();
-        try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* storage blocked */ }
-        this.sim?.bus.emit('MESSAGE', { text: muted ? 'Sound muted (N).' : 'Sound on (N).', tone: 'info' });
+      case 'debug': this.renderer.debug.enabled = !this.renderer.debug.enabled; return true;
+      case 'quicksave': void this.saveTo('quick'); return true;
+      case 'quickload': void this.loadFrom('quick'); return true;
+      case 'pause': this.paused = !this.paused; return true;
+      case 'mute': {
+        this.prefs.muted = !this.prefs.muted;
+        this.applyPrefs(this.prefs);
+        this.sim?.bus.emit('MESSAGE', { text: this.prefs.muted ? 'Sound muted.' : 'Sound on.', tone: 'info' });
         return true;
       }
-      case 'Slash': this.hud.showHelp = !this.hud.showHelp; return true;
-      case 'Escape': this.body.toggle(false); this.inv.close(); this.char.toggle(false); this.map.toggle(false); return true;
+      case 'help': this.hud.showHelp = !this.hud.showHelp; return true;
       default: return false;
     }
   }
@@ -139,7 +191,7 @@ class Game {
     const sim = this.sim;
     this.fps = this.fps * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05;
     if (!sim) return;
-    const running = !this.paused && !this.menu.open && !sim.state.gameOver;
+    const running = !this.paused && !this.menu.open && !this.pause.open && !sim.state.gameOver;
     if (running) {
       const sleeping = sim.state.player.sleeping;
       this.acc += Math.min(dt, 0.25) * (sleeping ? SLEEP_TIME_SCALE : 1);
@@ -153,6 +205,7 @@ class Game {
         steps++;
       }
       if (steps === cap) this.acc = 0;
+      this.maybeAutosave(sim);
     }
     this.renderer.render(sim, dt);
     this.audio.update(dt);
@@ -163,14 +216,46 @@ class Game {
       this.body.update(sim);
       this.inv.update(sim);
       this.char.update(sim);
+      this.journal.update(sim);
+      this.hints.update(sim, UI_INTERVAL);
       this.mapRefresh -= UI_INTERVAL;
+      const obj = campaignObjective(sim.state);
+      this.map.markers = obj?.marker ? [{ ...obj.marker, label: obj.title, color: '#e8c050' }] : [];
       this.map.update(sim, this.mapRefresh <= 0);
       if (this.mapRefresh <= 0) this.mapRefresh = 2;
-      if (sim.state.gameOver && !this.menu.open) {
-        const t = getTimeOfDay(sim.state.clock);
-        this.menu.showGameOver(sim.state.gameOver, `You survived until day ${t.day}, ${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}.`);
-      }
+      if (sim.state.gameOver && !this.endShown) this.showEnd(sim);
     }
+  }
+
+  /** Autosave once a game day at dawn. */
+  private maybeAutosave(sim: Simulation): void {
+    const t = getTimeOfDay(sim.state.clock);
+    if (t.day > this.autosavedDay && t.hour >= AUTOSAVE_HOUR && !sim.state.player.sleeping) {
+      this.autosavedDay = t.day;
+      void this.saveTo('auto', true);
+    }
+  }
+
+  private showEnd(sim: Simulation): void {
+    this.endShown = true;
+    const s = sim.state;
+    const won = s.campaign?.step === 'WON';
+    const survived = survivedSeconds(s);
+    const st = s.stats;
+    const rank = !won && s.settings.mode === 'SANDBOX'
+      ? addRecord({ survived, day: getTimeOfDay(s.clock).day, kills: st.kills, cause: s.gameOver ?? '', difficulty: s.settings.difficulty, date: Date.now() })
+      : 0;
+    this.menu.showEnd({
+      won,
+      title: won ? 'EVACUATED' : 'YOU DIED',
+      cause: won ? 'You reached the last flight out of the county.' : s.gameOver ?? '',
+      rank,
+      rows: [
+        ['Survived', fmtSurvived(survived)], ['Until', formatTime(s.clock)], ['Zombies killed', String(st.kills)],
+        ['Distance walked', `${(st.distance / 1000).toFixed(2)} km`], ['Containers searched', String(st.containersSearched)],
+        ['Wounds taken', `${st.wounds} (${st.bites} bites)`], ['Mode', `${s.settings.mode.toLowerCase()} · ${difficultyOf(s.settings).name}`],
+      ],
+    });
   }
 }
 

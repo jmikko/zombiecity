@@ -25,6 +25,8 @@ import { updateEnvironment, weatherSightMult, isPowered } from './world/environm
 import { updateBodyTemperature, isIndoors } from './entities/body_temperature';
 import { settleCold } from './entities/utilities';
 import { difficultyOf } from './settings';
+import { attachStats, trackDistance } from './stats';
+import { attachCampaign, updateCampaign } from './campaign';
 
 export interface DebugSound { origin: Vec3; radius: number; type: SoundType; age: number; }
 export interface LogMessage { text: string; tone: MessageTone; tick: number; }
@@ -63,6 +65,8 @@ export class Simulation implements SimContext {
     attachSkillHooks(this);
     attachSleepHooks(this);
     attachStreaming(this);
+    attachStats(this);
+    attachCampaign(this);
     this.bus.on('SOUND_EMITTED', (s) => {
       this.sounds.push({ origin: s.origin, radius: s.radius, type: s.sourceType, age: 0 });
       if (this.sounds.length > 64) this.sounds.shift();
@@ -102,6 +106,8 @@ export class Simulation implements SimContext {
     updateStreaming(this);
     updateEnvironment(this, dt, GAME_SECONDS_PER_TICK);
     if (s.tick % COLD_SWEEP_TICKS === 0) for (const c of s.containers) settleCold(s, c);
+    trackDistance(s);
+    updateCampaign(this);
     this.pruneCorpses(dt);
     if (s.tick % FOV_INTERVAL_TICKS === 0 || viewLevel(s.player.actor) !== lvlBefore) this.refreshFov();
     for (const snd of this.sounds) snd.age += dt;

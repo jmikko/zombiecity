@@ -92,6 +92,7 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       const c = ctx.state.containers.find((it) => it.id === a.containerId);
       if (!c) return;
       settleCold(ctx.state, c);
+      if (!c.searched && h === ctx.state.player) ctx.state.stats.containersSearched++;
       c.searched = true;
       ctx.bus.emit('CONTAINER_SEARCHED', { actorId: h.actor.id, containerId: c.id });
       return;

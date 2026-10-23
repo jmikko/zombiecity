@@ -13,6 +13,10 @@ import type { SimEvents } from './events';
 import { TileFlags, type Vec3 } from '../core/types';
 import { tileWalkable } from './world/tile_flags';
 import { createEnv } from './world/environment';
+import { createStats } from './stats';
+import { createCampaign } from './campaign';
+import type { SectorResult } from './world/county/sector_gen';
+import { addItem } from './entities/inventory';
 import { Rng } from '../core/rng';
 
 /**
@@ -44,6 +48,8 @@ export function createCountyState(opts: NewGameOptions): GameState {
   const spawn = homeSpawn(state, res.home?.rooms.filter((r) => r.z === 0).map((r) => r.rect) ?? [], hx, hy);
   state.player = createPlayer(state, spawn, opts.occupation ?? 'unemployed', opts.traits ?? []);
   state.player.actor.facing = { x: -0.7071, y: -0.7071 };
+  state.stats = createStats(spawn.x, spawn.y);
+  if (state.settings.mode === 'CAMPAIGN') state.campaign = createCampaign(state, hideRadio(res, spawn));
   // No zombies right on the doorstep.
   res.zombieSpawns = res.zombieSpawns.filter((z) => Math.hypot(z.x - spawn.x, z.y - spawn.y) > 14);
   adoptSector(state, res);
@@ -66,4 +72,20 @@ function homeSpawn(state: GameState, rooms: { x0: number; y0: number; x1: number
     }
   }
   return { x: hx * 96 + 46.5, y: hy * 96 + 46.5, z: 0 };
+}
+
+const RADIO_PLACES = ['POLICE_STATION', 'GAS_STATION', 'GROCERY', 'DINER', 'FIRE_STATION', 'CLINIC', 'HARDWARE_STORE'];
+
+/** Campaign: tuck the emergency radio into a container of a nearby building (never the home). */
+function hideRadio(res: SectorResult, spawn: Vec3): { x: number; y: number } | null {
+  const candidates = res.buildings.filter((b) => b !== res.home)
+    .map((b) => ({ b, d: Math.hypot((b.rect.x0 + b.rect.x1) / 2 - spawn.x, (b.rect.y0 + b.rect.y1) / 2 - spawn.y), civic: RADIO_PLACES.includes(b.kind) }))
+    .sort((p, q) => (p.civic === q.civic ? p.d - q.d : p.civic ? -1 : 1));
+  for (const { b } of candidates) {
+    const c = res.containers.find((it) => it.x >= b.rect.x0 && it.x < b.rect.x1 && it.y >= b.rect.y0 && it.y < b.rect.y1);
+    if (!c) continue;
+    addItem(c.loot, 'EmergencyRadio', 1);
+    return { x: (b.rect.x0 + b.rect.x1) / 2, y: (b.rect.y0 + b.rect.y1) / 2 };
+  }
+  return null;
 }

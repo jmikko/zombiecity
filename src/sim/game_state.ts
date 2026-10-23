@@ -14,6 +14,8 @@ import type { GameSettings } from './settings';
 import { DEFAULT_SETTINGS } from './settings';
 import type { StreamState } from './world/stream_types';
 import { createEnv, type EnvState } from './world/environment';
+import { createStats, type RunStats } from './stats';
+import type { CampaignState } from './campaign';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -186,9 +188,12 @@ export interface GameState {
   stream: StreamState | null;
   /** Weather, utilities, generators, campfires, rain barrels. */
   env: EnvState;
+  stats: RunStats;
+  /** Campaign progress (null in sandbox). */
+  campaign: CampaignState | null;
 }
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -224,6 +229,8 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     settings: { ...DEFAULT_SETTINGS },
     stream: null,
     env: createEnv(new Rng(seed ^ 0x51ed27), false),
+    stats: createStats(0, 0),
+    campaign: null,
   };
 }
 
