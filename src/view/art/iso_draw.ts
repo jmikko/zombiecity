@@ -52,10 +52,11 @@ export function wallLine(g: Graphics, at: EdgeAt, t0: number, h0: number, t1: nu
 
 /** Extruded iso box inset inside the tile (east face, south face, lid). */
 export function box(g: Graphics, inset: number, height: number, color: number, p: Paint, lift = 0, insetV = inset): void {
-  const a = inset;
-  const b = 1 - inset;
-  const c = insetV;
-  const d = 1 - insetV;
+  boxUV(g, inset, 1 - inset, insetV, 1 - insetV, height, color, p, lift);
+}
+
+/** Extruded box over u0..u1 x v0..v1 (tile units), `height` px tall, raised by `lift` px. */
+export function boxUV(g: Graphics, a: number, b: number, c: number, d: number, height: number, color: number, p: Paint, lift = 0): void {
   const top = uvPoly([a, c, b, c, b, d, a, d], height + lift);
   const base = uvPoly([a, c, b, c, b, d, a, d], lift);
   // East-facing (right) face then south-facing (left) face, then the lid.
