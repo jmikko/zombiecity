@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS } from './settings';
 import { createEnv } from './world/environment';
 import { createStats } from './stats';
 import { SKILL_IDS } from '../data/skills_registry';
+import { createDefaultFactions } from './ai/factions';
 
 /**
  * Lossless (de)serialization of the complete headless GameState: the
@@ -107,6 +108,14 @@ function migrate(saved: SavedState): void {
   if (saved.version === 10) {
     saved.animals ??= [];
     saved.version = 11;
+  }
+  if (saved.version === 11) {
+    saved.factions ??= createDefaultFactions();
+    for (const n of saved.npcs) {
+      n.morale ??= 80;
+    }
+    saved.player.carryBonus ??= 0;
+    saved.version = 12;
   }
 }
 

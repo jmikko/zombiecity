@@ -22,6 +22,7 @@ import type { StructureId } from '../data/structures_registry';
 import type { CropPlot } from './entities/farming';
 import type { VehicleState } from './entities/vehicle';
 import type { AnimalState } from './entities/animals';
+import { createDefaultFactions, type FactionState } from './ai/factions';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -64,6 +65,7 @@ export interface Human {
   /** Worn clothing / armour / bag per slot (condition tracked on the stack). */
   worn: Partial<Record<WearSlot, ItemStack>>;
   inVehicleId: number | null;
+  carryBonus?: number;
 }
 
 /** Furniture lifted with G: travels with the player, container contents included. */
@@ -91,7 +93,7 @@ export interface NpcBrain {
   fleeDir: Vec2;
 }
 
-export type CompanionOrder = 'FOLLOW' | 'STAY';
+export type CompanionOrder = 'FOLLOW' | 'STAY' | 'GUARD_AREA' | 'LOOT_BUILDING' | 'WATCH' | 'CARRY';
 
 export interface NpcState extends Human {
   archetype: NpcArchetype;
@@ -102,6 +104,10 @@ export interface NpcState extends Human {
   order: CompanionOrder;
   groupId: number;           // raider gang id (0 = loner)
   alert: Vec3 | null;        // last reported player position from the gang
+  morale?: number;
+  guardPoint?: Vec3;
+  targetCrateId?: number;
+  factionId?: string;
 }
 
 export type ZombieMode =
@@ -209,9 +215,10 @@ export interface GameState {
   crops: CropPlot[];
   vehicles: VehicleState[];
   animals: AnimalState[];
+  factions: FactionState[];
 }
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -255,6 +262,7 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     crops: [],
     vehicles: [],
     animals: [],
+    factions: createDefaultFactions(),
   };
 }
 

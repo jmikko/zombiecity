@@ -1,4 +1,4 @@
-import type { BodyRegionId, Vec2 } from '../core/types';
+import type { BodyRegionId, Vec2, Vec3 } from '../core/types';
 import type { MedicalAction } from './entities/body_health';
 import type { ItemStack } from './entities/inventory';
 import type { WearSlot } from '../data/item_types';
@@ -45,7 +45,7 @@ export type UiCommand =
   | { type: 'FILL_BOTTLES' }
   | { type: 'CRAFT'; recipe: 'MOLOTOV' | 'CAMPFIRE' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST' }
   | { type: 'RECRUIT'; npcId: number; gift: ItemStack[] }
-  | { type: 'ORDER'; npcId: number; order: CompanionOrder }
+  | { type: 'ORDER'; npcId: number; order: CompanionOrder; targetTile?: Vec3; targetId?: number }
   | { type: 'WAKE' }
   | { type: 'TALK'; npcId: number }
   | { type: 'END_TRADE'; npcId: number }

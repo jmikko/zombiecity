@@ -22,6 +22,7 @@ import { addChunkHeat, decayChunkHeat } from './ai/zombie_memory';
 import { updateTraps } from './entities/traps';
 import { updateCrops } from './entities/farming';
 import { updateAnimals } from './entities/animals';
+import { updateFactions } from './ai/factions';
 import { updateVehiclePhysics } from './entities/vehicle_physics';
 import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
@@ -124,6 +125,7 @@ export class Simulation implements SimContext {
     }
     decayChunkHeat(s, GAME_SECONDS_PER_TICK);
     updateCrops(this, GAME_SECONDS_PER_TICK);
+    updateFactions(this, GAME_SECONDS_PER_TICK);
     updateDirector(this, dt);
     updateStreaming(this);
     updateEnvironment(this, dt, GAME_SECONDS_PER_TICK);

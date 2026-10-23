@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–17 implemented; `npm run check` = 3 strict typechecks + 265 Vitest tests.
+> **Status:** Phases 1–18 implemented; `npm run check` = 3 strict typechecks + 274 Vitest tests.
 
 ---
 
@@ -117,7 +117,7 @@ project-root/
 │       ├── scent.ts  zombie_memory.ts                   # Player scent trail, 3h target memory, noise heat
     │       ├── meta_director.ts                             # Off-screen hordes, meta-events
     │       ├── npc_brain.ts  npc_trade.ts                   # Survivor AI + barter
-    │       └── npc_companion.ts                             # Recruiting, orders, raider gangs
+    │       ├── npc_companion.ts  companion_orders.ts  factions.ts # Recruiting, orders, factions
     └── view/
         ├── iso_renderer.ts         # Application, camera, zoom, shake, per-storey containers, rebuild scheduling
         ├── textures.ts  tex_codes.ts  color.ts  # Baked texture bank (normal + fog tone) + numeric lookup codes
@@ -566,6 +566,24 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   - Rolls flora and supplies: Tree Branches, Sharp Stones, Bait Worms, Wild Berries, Wild Mushrooms.
   - Foraging skill below level 3 incurs a 15% risk of gathering Poisonous Mushrooms. Awards Foraging XP.
 - Save version 11 with lossless v10→v11 migration. **Tests:** `animals`, `fishing_foraging`.
+
+### PHASE 18 — Survivors 2.0: Companion Orders & Factions
+- **Expanded Companion Orders (`companion_orders.ts`):**
+  - `GUARD_AREA`: sets guard point, patrols radius 6, engages approaching threats and returns to post.
+  - `WATCH`: stays awake while player sleeps, checks for approaching zombies within 12 tiles in LoS, and wakes the player with warning shout.
+  - `LOOT_BUILDING`: transfers carried loot into target storage crate.
+  - `CARRY`: gives +15 carry capacity bonus to the player.
+  - `FOLLOW` & `STAY`: trails the player or holds ground.
+- **Morale & Needs Simulation (`companion_orders.ts`):**
+  - Companions track morale (0..100, default 80).
+  - Unmet needs (hunger/thirst > 60) and untreated wounds cause gradual morale decay.
+  - Morale dropping below 20 causes companion desertion (reverts to independent survivor).
+- **Factions System (`factions.ts`):**
+  - 3 county factions: Black Skull Raiders (hostile, -60 stance), County Defense Militia (neutral, 0 stance), Green River Commune (friendly, +25 stance).
+  - Dynamic stance (-100..100) responding to trading/gifting (+5 to +30) or aggression (-30).
+  - Off-screen population growth every 2 days if food supply exceeds members.
+  - Periodic raider scouting parties directed at high-heat player bases.
+- Save version 12 with lossless v11→v12 migration. **Tests:** `companion_orders`, `factions`.
 
 ---
 

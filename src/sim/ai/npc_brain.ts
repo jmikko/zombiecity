@@ -2,6 +2,7 @@ import type { SimContext } from '../context';
 import { message } from '../context';
 import type { Human, NpcMode, NpcState, ZombieState } from '../game_state';
 import { raiderTargets, alertGang } from './npc_companion';
+import { updateCompanion } from './companion_orders';
 import { viewLevel, faceToward, isProne } from '../entities/actor';
 import { isBleeding, REGION_ORDER, region, effectiveBleed } from '../entities/body_health';
 import { walkHuman } from '../entities/player_controller';
@@ -167,7 +168,14 @@ function think(ctx: SimContext, n: NpcState, dt: number): void {
     return;
   }
   if (n.hostile && hunt(ctx, n, dt)) return;
-  if (n.companion && n.order === 'FOLLOW' && followPlayer(ctx, n, dt)) return;
+  if (n.companion && (n.order === 'FOLLOW' || n.order === 'CARRY') && followPlayer(ctx, n, dt)) return;
+  if (n.companion && n.order === 'GUARD_AREA' && n.guardPoint) {
+    const d = dist(a.pos.x, a.pos.y, n.guardPoint.x, n.guardPoint.y);
+    if (d > 6 || viewLevel(a) !== n.guardPoint.z) {
+      goTo(ctx, n, Math.floor(n.guardPoint.x), Math.floor(n.guardPoint.y), n.guardPoint.z, 'WALK', dt);
+      return;
+    }
+  }
   if (n.hostile && n.alert) {
     // A gang member reported the player: go and look.
     setMode(ctx, n, 'PATROL');
@@ -209,5 +217,6 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
     updateCombat(ctx, n, dt, n.hostile);
     think(ctx, n, dt);
     updateAction(ctx, n, dt);
+    updateCompanion(ctx, n, dt, 1);
   }
 }

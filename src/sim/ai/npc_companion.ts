@@ -4,6 +4,7 @@ import { message } from '../context';
 import type { CompanionOrder, GameState, Human, NpcState } from '../game_state';
 import { countOf, stacksValue, transferItem, type ItemStack } from '../entities/inventory';
 import { canTrade } from './npc_trade';
+import { setCompanionOrder } from './companion_orders';
 import { dist } from '../../core/vec';
 
 /** Recruitable companions and raider gangs that share sightings. */
@@ -44,12 +45,16 @@ export function recruit(ctx: SimContext, npcId: number, gift: ItemStack[]): bool
   return true;
 }
 
-export function orderCompanion(ctx: SimContext, npcId: number, order: CompanionOrder): void {
+export function orderCompanion(
+  ctx: SimContext,
+  npcId: number,
+  order: CompanionOrder,
+  targetTile?: Vec3,
+  targetCrateId?: number,
+): void {
   const n = ctx.state.npcs.find((it) => it.actor.id === npcId && it.companion);
   if (!n) return;
-  n.order = order;
-  if (order === 'STAY') n.home = { x: n.actor.pos.x, y: n.actor.pos.y, z: n.actor.level };
-  message(ctx, `${n.name}: ${order === 'STAY' ? '"I\'ll hold here."' : '"Right behind you."'}`);
+  setCompanionOrder(ctx, n, order, targetTile, targetCrateId);
 }
 
 /** Humans a raider will attack: the player and their companions. */

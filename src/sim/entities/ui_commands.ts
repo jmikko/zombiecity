@@ -167,7 +167,7 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       recruit(ctx, cmd.npcId, cmd.gift);
       return;
     case 'ORDER':
-      orderCompanion(ctx, cmd.npcId, cmd.order);
+      orderCompanion(ctx, cmd.npcId, cmd.order, cmd.targetTile, cmd.targetId);
       return;
     case 'BUILD_CRATE':
       if (!p.action) startBuildCrate(ctx, p);

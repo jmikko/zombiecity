@@ -106,7 +106,7 @@ export function carriedWeight(h: Human): number {
 }
 
 export function carryCapacity(h: Human, strengthLevel: number): number {
-  return maxCarryWeight(h.inventory, strengthLevel) + bagCapacity(h);
+  return maxCarryWeight(h.inventory, strengthLevel) + bagCapacity(h) + (h.carryBonus ?? 0);
 }
 
 export function humanLoadRatio(h: Human, strengthLevel: number): number {
