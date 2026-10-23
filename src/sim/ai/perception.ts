@@ -8,6 +8,7 @@ import { ambientLight } from '../../core/clock';
 import { targetLight, flashlightActive } from '../entities/rest_and_light';
 import { angleTo, degToRad } from '../../core/vec';
 import { TileFlags } from '../../core/types';
+import { weatherSightMult, weatherHearingMult, isPowered } from '../world/environment';
 
 /** Zombie senses: directional sight cone and occluded hearing. */
 
@@ -17,12 +18,14 @@ const DORMANT_HEARING_MULT = 0.6;
 
 export function zombieSightRange(state: GameState, z: ZombieState, target: Human): number {
   const def = ZOMBIES[z.type];
-  const lit = targetLight(state, target.actor.id, ambientLight(state.clock));
-  const light = 0.35 + 0.65 * lit;
-  let r = def.sightRange * light;
   const t = target.actor;
+  const indoors = state.world.has(Math.floor(t.pos.x), Math.floor(t.pos.y), viewLevel(t), TileFlags.INTERIOR_TILE);
+  let lit = targetLight(state, target.actor.id, ambientLight(state.clock));
+  if (indoors && isPowered(state, t.pos.x, t.pos.y)) lit = Math.max(lit, 0.75);
+  const light = 0.35 + 0.65 * lit;
+  let r = def.sightRange * light * weatherSightMult(state.env);
   if (t.stance === 'SNEAK') r *= 0.55;
-  if (state.world.has(Math.floor(t.pos.x), Math.floor(t.pos.y), viewLevel(t), TileFlags.INTERIOR_TILE)) r *= 0.85;
+  if (indoors) r *= 0.85;
   if (z.ai.mode === 'DORMANT') r *= DORMANT_SIGHT_MULT;
   if (def.lightSeeker && seesBeam(state, target)) r *= LIGHT_SEEKER_RANGE_MULT;
   return r;
@@ -68,7 +71,7 @@ export function findVisibleTarget(state: GameState, z: ZombieState): Human | nul
 /** Radius at which this zombie hears the sound, after walls and floors. */
 export function effectiveHearing(state: GameState, z: ZombieState, s: SoundEvent): number {
   const def = ZOMBIES[z.type];
-  let r = s.radius * def.hearing;
+  let r = s.radius * def.hearing * weatherHearingMult(state.env);
   if (z.ai.mode === 'DORMANT') r *= DORMANT_HEARING_MULT;
   if (s.sourceType === 'SHRIEK' || s.sourceType === 'META_EVENT') return s.radius;
   const lvl = viewLevel(z.actor);

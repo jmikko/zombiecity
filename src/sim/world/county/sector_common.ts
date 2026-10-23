@@ -30,6 +30,7 @@ export interface SectorCtx {
   nextBuildingId: number;
   wantHome: boolean;          // pick the player's home here
   home: BuildingPlan | null;
+  features: { key: string; x: number; y: number; z: number }[];   // generators, rain barrels
 }
 
 export const ROAD_A = 43;     // county road band [43, 50) across the sector middle

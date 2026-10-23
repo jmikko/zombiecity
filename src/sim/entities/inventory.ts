@@ -21,6 +21,8 @@ export interface Container {
   name: string;
   items: ItemStack[];
   searched: boolean;
+  /** Game second up to which fridge / freezer cooling has been applied. */
+  coldAt?: number;
 }
 
 export const BASE_CARRY_WEIGHT = 15;

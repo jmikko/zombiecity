@@ -13,6 +13,7 @@ import type { ZombieType } from '../data/zombies_registry';
 import type { GameSettings } from './settings';
 import { DEFAULT_SETTINGS } from './settings';
 import type { StreamState } from './world/stream_types';
+import { createEnv, type EnvState } from './world/environment';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -183,9 +184,11 @@ export interface GameState {
   settings: GameSettings;
   /** Streaming bookkeeping for the county map (null on small fixed maps). */
   stream: StreamState | null;
+  /** Weather, utilities, generators, campfires, rain barrels. */
+  env: EnvState;
 }
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -220,6 +223,7 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     gameOver: null,
     settings: { ...DEFAULT_SETTINGS },
     stream: null,
+    env: createEnv(new Rng(seed ^ 0x51ed27), false),
   };
 }
 

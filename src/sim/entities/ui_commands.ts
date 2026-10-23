@@ -16,6 +16,7 @@ import { repairWeapon } from './item_condition';
 import { eatItem, startCook, fillBottles } from './food';
 import { craft } from './crafting';
 import { recruit, orderCompanion } from '../ai/npc_companion';
+import { placeGenerator, useRadio, buildCampfire, settleCold } from './utilities';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -52,6 +53,7 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'PUT': {
       const c = ctx.state.containers.find((it) => it.id === cmd.containerId);
       if (!c || !c.searched || !containerInReach(p, c)) return;
+      settleCold(ctx.state, c);
       if (cmd.type === 'PUT' && cmd.itemId === p.equipped && countOf(p.inventory.items, cmd.itemId) <= cmd.count) {
         unloadFirearm(p);
         p.equipped = null;
@@ -78,6 +80,10 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
         repairWeapon(ctx, p, cmd.itemId);
       } else if (cmd.itemId === 'Battery') {
         insertBattery(ctx, p);
+      } else if (cmd.itemId === 'Generator') {
+        placeGenerator(ctx, p);
+      } else if (cmd.itemId === 'EmergencyRadio') {
+        useRadio(ctx, p);
       } else if (def.medical === 'PAINKILLERS') {
         removeItem(p.inventory.items, cmd.itemId, 1);
         p.body.painkillerTimer = 4 * 3600;
@@ -116,7 +122,8 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       fillBottles(ctx, p);
       return;
     case 'CRAFT':
-      craft(ctx, p, cmd.recipe);
+      if (cmd.recipe === 'CAMPFIRE') buildCampfire(ctx, p);
+      else craft(ctx, p, cmd.recipe);
       return;
     case 'RECRUIT':
       recruit(ctx, cmd.npcId, cmd.gift);

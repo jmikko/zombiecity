@@ -3,6 +3,7 @@ import { WorldGrid, type WorldData } from './world/chunk_manager';
 import { stairFootprint } from './world/stairs';
 import { SAVE_VERSION, type GameState } from './game_state';
 import { DEFAULT_SETTINGS } from './settings';
+import { createEnv } from './world/environment';
 
 /**
  * Lossless (de)serialization of the complete headless GameState: the
@@ -54,6 +55,11 @@ function migrate(saved: SavedState): void {
     saved.settings ??= { ...DEFAULT_SETTINGS, livingWorld: false };
     saved.stream ??= null;
     saved.version = 4;
+  }
+  if (saved.version === 4) {
+    saved.env ??= createEnv(new Rng(saved.seed ^ 0x51ed27), false);
+    for (const h of [saved.player, ...saved.npcs]) { h.vitals.wetness ??= 0; h.vitals.cold ??= 0; }
+    saved.version = 5;
   }
 }
 

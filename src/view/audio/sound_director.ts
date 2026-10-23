@@ -15,6 +15,7 @@ export class SoundDirector {
   readonly engine = new AudioEngine();
   private sim: Simulation | null = null;
   private wind: GainNode | null = null;
+  private rain: GainNode | null = null;
 
   bind(sim: Simulation): void {
     this.sim = sim;
@@ -48,7 +49,10 @@ export class SoundDirector {
   private at(name: SfxName, src: Vec3, radius: number, scale: number): void {
     const sim = this.sim;
     // Asleep, the world is fast-forwarded: only what wakes you is heard (via flat cues).
-    if (!sim || !this.engine.ready || sim.state.player.sleeping) return;
+    if (!sim || !this.engine.ready) return;
+    const ctx = this.engine.ctx;
+    if (this.rain && ctx) this.rain.gain.setTargetAtTime(sim.state.env.living ? 0.09 * sim.state.env.weather.rain : 0, ctx.currentTime, 0.5);
+    if (sim.state.player.sleeping) return;
     const a = sim.state.player.actor;
     const sp = spatialize({ x: a.pos.x, y: a.pos.y, z: viewLevel(a) }, src, radius);
     if (!sp) return;
@@ -77,6 +81,16 @@ export class SoundDirector {
     this.wind.gain.value = 0.035;
     src.connect(f).connect(this.wind).connect(out);
     src.start();
+    // Rain bed: bright filtered noise whose level follows the simulated rain.
+    const rsrc = this.engine.noiseSource();
+    if (!rsrc) return;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1800;
+    this.rain = ctx.createGain();
+    this.rain.gain.value = 0;
+    rsrc.connect(hp).connect(this.rain).connect(out);
+    rsrc.start();
   }
 
   /** Per-frame: random groans from nearby zombies the player can see or hear. */

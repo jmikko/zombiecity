@@ -14,7 +14,13 @@ export interface Vitals {
   pain: number;
   zombieInfection: number;
   sickness: number;          // food poisoning / bloater bile; fades over ~12 game hours
+  wetness: number;           // soaked by rain (living world)
+  cold: number;              // chill / hypothermia (living world)
 }
+
+/** Difficulty multipliers on need and infection rates. */
+export interface VitalsMods { hunger: number; infection: number; }
+const NO_MODS: VitalsMods = { hunger: 1, infection: 1 };
 
 export interface Activity {
   moving: boolean;
@@ -45,12 +51,12 @@ export const SLEEP_RECOVERY_PER_GAME_SEC = 100 / (8 * 3600);
 export const LOW_ENDURANCE = 25;
 
 export function createVitals(): Vitals {
-  return { endurance: 100, fatigue: 10, hunger: 15, thirst: 15, pain: 0, zombieInfection: 0, sickness: 0 };
+  return { endurance: 100, fatigue: 10, hunger: 15, thirst: 15, pain: 0, zombieInfection: 0, sickness: 0, wetness: 0, cold: 0 };
 }
 
 /** High hunger/thirst, and heavy fatigue, cap how far endurance can recover. */
 export function maxEndurance(v: Vitals): number {
-  return 100 - 0.6 * Math.max(0, Math.max(v.hunger, v.thirst) - 60) - 0.5 * Math.max(0, v.fatigue - 70) - 0.3 * v.sickness;
+  return 100 - 0.6 * Math.max(0, Math.max(v.hunger, v.thirst) - 60) - 0.5 * Math.max(0, v.fatigue - 70) - 0.3 * v.sickness - 0.5 * Math.max(0, v.cold - 40);
 }
 
 /** Recovery multiplier from hunger, thirst and fatigue. */
@@ -62,10 +68,10 @@ export function enduranceRegenMult(v: Vitals): number {
 }
 
 export function updateVitals(
-  v: Vitals, body: BodyHealth, dtSim: number, dtGame: number, act: Activity, fitnessLevel = 0,
+  v: Vitals, body: BodyHealth, dtSim: number, dtGame: number, act: Activity, fitnessLevel = 0, mods: VitalsMods = NO_MODS,
 ): void {
-  v.hunger = clamp(v.hunger + dtGame * HUNGER_PER_GAME_SEC, 0, 100);
-  v.thirst = clamp(v.thirst + dtGame * THIRST_PER_GAME_SEC, 0, 100);
+  v.hunger = clamp(v.hunger + dtGame * HUNGER_PER_GAME_SEC * mods.hunger, 0, 100);
+  v.thirst = clamp(v.thirst + dtGame * THIRST_PER_GAME_SEC * mods.hunger, 0, 100);
   const fatigueRate = act.sleeping ? -SLEEP_RECOVERY_PER_GAME_SEC : FATIGUE_PER_GAME_SEC * (act.sprinting ? 1.5 : 1);
   v.fatigue = clamp(v.fatigue + dtGame * fatigueRate, 0, 100);
   if (act.sprinting) {
@@ -76,7 +82,7 @@ export function updateVitals(
   }
   v.endurance = clamp(v.endurance, 0, maxEndurance(v));
   v.pain = totalPain(body);
-  if (body.zombieInfected) v.zombieInfection = clamp(v.zombieInfection + dtGame * INFECTION_PER_GAME_SEC, 0, 100);
+  if (body.zombieInfected) v.zombieInfection = clamp(v.zombieInfection + dtGame * INFECTION_PER_GAME_SEC * mods.infection, 0, 100);
   if (v.hunger >= 100 || v.thirst >= 100) body.health = Math.max(0, body.health - STARVATION_DAMAGE * dtSim);
   if (v.sickness > 0) {
     v.sickness = Math.max(0, v.sickness - dtGame * SICKNESS_DECAY_PER_GAME_SEC);
@@ -108,5 +114,7 @@ export function moodles(v: Vitals, bleeding: boolean): string[] {
   if (v.pain > 30) out.push(v.pain > 65 ? 'Agony' : 'Pain');
   if (v.zombieInfection > 15) out.push(v.zombieInfection > 60 ? 'Fever' : 'Queasy');
   if (v.sickness > 20) out.push(v.sickness > 60 ? 'Food Poisoning' : 'Nauseous');
+  if (v.wetness > 30) out.push(v.wetness > 70 ? 'Soaked' : 'Damp');
+  if (v.cold > 30) out.push(v.cold > 85 ? 'Hypothermia' : v.cold > 60 ? 'Freezing' : 'Chilly');
   return out;
 }

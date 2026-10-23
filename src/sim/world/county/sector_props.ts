@@ -61,6 +61,7 @@ export function prop(ctx: SectorCtx, key: string, x: number, y: number, loot?: L
   if (w.get('floorId', x, y, 0) === FloorMat.BRIDGE) return false;
   const def = furnitureByKey(key);
   placeFurniture(w, x, y, 0, def.id);
+  if (key === 'GENERATOR' || key === 'RAIN_BARREL') ctx.features.push({ key, x, y, z: 0 });
   if (def.container) ctx.containers.push({ x, y, z: 0, loot: loot ? rollLoot(ctx.rng, loot) : [] });
   return true;
 }

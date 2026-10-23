@@ -11,6 +11,7 @@ import { ActorLayer } from './actor_layer';
 import { CombatOverlay } from './combat_overlay';
 import { HazardLayer } from './hazard_layer';
 import { DebugOverlay } from './debug_overlay';
+import { WeatherLayer } from './weather_layer';
 import { computeCutaway, type Cutaway } from './cutaway';
 import { makeSorted } from './depth_sorter';
 import { voidColor } from './lighting_mask';
@@ -32,6 +33,7 @@ export class IsoRenderer {
   private combat: CombatOverlay | null = null;
   private hazards: HazardLayer | null = null;
   readonly debug = new DebugOverlay(this.debugLayer);
+  private weather!: WeatherLayer;
   private cam: Vec2 = { x: 0, y: 0 };
   private rebuildKey = '';
   zoom = 1;
@@ -53,6 +55,7 @@ export class IsoRenderer {
     this.overlay.addChild(this.combatLayer, this.debugLayer);
     this.camera.addChild(this.scene, this.overlay);
     this.app.stage.addChild(this.camera);
+    this.weather = new WeatherLayer(this.app.stage);
     this.tiles = new TileLayer(this.scene, this.bank);
     this.actors = new ActorLayer(this.scene);
   }
@@ -118,6 +121,7 @@ export class IsoRenderer {
     this.combat?.update(sim, dt);
     this.hazards?.update(sim, dt);
     this.debug.update(sim);
+    this.weather.update(sim, dt, w, h);
   }
 
   destroy(): void {
@@ -125,6 +129,7 @@ export class IsoRenderer {
     this.actors.destroy();
     this.combat?.destroy();
     this.debug.destroy();
+    this.weather.destroy();
     this.bank.destroy();
     this.app.destroy(true, { children: true, texture: true });
   }

@@ -6,6 +6,8 @@ import type { GameState, Human } from '../game_state';
 import { ITEMS } from '../../data/items_registry';
 import { furnitureDef } from '../../data/furniture_registry';
 import { FloorMat } from '../../data/materials';
+import { mainsWater, barrelWater, drawBarrel, tileKey } from '../world/environment';
+import { canCook, tankReserve } from './utilities';
 import { addItem, countOf, takeItem, type ItemStack } from './inventory';
 import { consumeFood } from './survival_vitals';
 import { inflictWound } from './body_health';
@@ -73,7 +75,7 @@ export function eatItem(ctx: SimContext, h: Human, itemId: string): boolean {
 export function startCook(ctx: SimContext, h: Human, itemId: string): boolean {
   const def = ITEMS.get(itemId);
   if (!def?.cookInto || countOf(h.inventory.items, itemId) < 1) return false;
-  if (!nearFurniture(ctx.state, h, 'STOVE')) { message(ctx, 'You need to stand by a stove.', 'warn'); return false; }
+  if (!canCook(ctx.state, h)) { message(ctx, 'You need a working stove (with power) or a lit campfire.', 'warn'); return false; }
   startAction(h, { kind: 'COOK', duration: COOK_TIME, itemId });
   return true;
 }
@@ -89,8 +91,10 @@ export type WaterSource = 'TAP' | 'NATURAL' | 'BARREL';
 
 /** Where the human could fill bottles right now: a toilet tank, a rain barrel or open water. */
 export function waterSource(state: GameState, h: Human): WaterSource | null {
-  if (nearFurniture(state, h, 'TOILET')) return 'TAP';
-  if (nearFurniture(state, h, 'RAIN_BARREL')) return 'BARREL';
+  const toilet = nearFurniture(state, h, 'TOILET');
+  if (toilet && (mainsWater(state.env, state.clock.totalSeconds) || tankReserve(state, toilet.x, toilet.y, toilet.z) > 0)) return 'TAP';
+  const barrel = nearFurniture(state, h, 'RAIN_BARREL');
+  if (barrel && barrelWater(state.env, tileKey(barrel.x, barrel.y, barrel.z)) >= 1) return 'BARREL';
   const a = h.actor;
   if (viewLevel(a) !== 0) return null;
   for (let y = Math.floor(a.pos.y) - 2; y <= Math.floor(a.pos.y) + 2; y++) {
@@ -104,10 +108,21 @@ export function waterSource(state: GameState, h: Human): WaterSource | null {
 
 /** Refill every Empty Bottle: clean from a toilet tank, tainted from barrels, rivers and lakes. */
 export function fillBottles(ctx: SimContext, h: Human): boolean {
-  const n = countOf(h.inventory.items, 'EmptyBottle');
+  let n = countOf(h.inventory.items, 'EmptyBottle');
   if (n === 0) return false;
   const src = waterSource(ctx.state, h);
-  if (!src) { message(ctx, 'Find a toilet tank, a rain barrel or open water to fill bottles.', 'warn'); return false; }
+  if (!src) { message(ctx, 'Find a toilet tank, a rain barrel with water, or open water to fill bottles.', 'warn'); return false; }
+  const s = ctx.state;
+  if (src === 'TAP' && !mainsWater(s.env, s.clock.totalSeconds)) {
+    const t = nearFurniture(s, h, 'TOILET') as Vec3;
+    n = Math.min(n, tankReserve(s, t.x, t.y, t.z));
+    s.env.tanks[tileKey(t.x, t.y, t.z)] = (s.env.tanks[tileKey(t.x, t.y, t.z)] ?? 0) + n;
+  }
+  if (src === 'BARREL') {
+    const b = nearFurniture(s, h, 'RAIN_BARREL') as Vec3;
+    n = drawBarrel(s.env, tileKey(b.x, b.y, b.z), n);
+  }
+  if (n <= 0) return false;
   takeItem(h.inventory.items, 'EmptyBottle', n);
   addItem(h.inventory.items, src === 'TAP' ? 'WaterBottle' : 'TaintedWater', n);
   const where = src === 'TAP' ? 'the toilet tank' : src === 'BARREL' ? 'the rain barrel' : 'the water';

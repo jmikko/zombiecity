@@ -69,6 +69,10 @@ export function adoptSector(state: GameState, res: SectorResult): void {
     const type = z.type as keyof typeof ZOMBIES;
     frozenAt(st, w.chunkIndex(cx, cy)).zombies.push({ type, x: z.x, y: z.y, z: z.z, hp: ZOMBIES[type].hp, dormant: z.dormant });
   }
+  for (const f of res.features) {
+    if (f.key === 'GENERATOR') state.env.generators.push({ x: f.x, y: f.y, z: f.z, fuel: 0, on: false, noise: 0 });
+    if (f.key === 'RAIN_BARREL') state.env.barrels[`${f.x},${f.y},${f.z}`] = { level: 4, at: state.env.weather.rainTotal };
+  }
   for (const n of res.npcSpawns) createNpc(state, { x: n.x, y: n.y, z: n.z }, n.archetype as NpcArchetype).groupId = n.groupId ?? 0;
 }
 

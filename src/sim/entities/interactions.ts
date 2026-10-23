@@ -11,6 +11,7 @@ import { furnitureDef } from '../../data/furniture_registry';
 import { startBarricade, startLoot } from './actions';
 import { isBed, tryStartSleep } from './rest_and_light';
 import { angleTo, clamp, dist } from '../../core/vec';
+import { furnitureUse, useFurniture, type FurnitureUse } from './utilities';
 
 /** Context-sensitive E / B / T interactions. */
 
@@ -18,12 +19,13 @@ export const INTERACT_REACH = 1.5;
 export const TALK_REACH = 2.5;
 
 export interface Interactable {
-  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL';
+  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL' | 'FURNITURE';
   label: string;
   score: number;
   containerId?: number;
   edge?: EdgeRef;
   tile?: { x: number; y: number; z: number };
+  use?: FurnitureUse;
 }
 
 function containerScore(h: Human, cx: number, cy: number): number {
@@ -55,13 +57,15 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
     for (let x = Math.floor(a.pos.x) - 1; x <= Math.floor(a.pos.x) + 1; x++) {
       const fid = state.world.get('furnitureId', x, y, lvl);
       const bell = furnitureDef(fid)?.key === 'BELL';
-      if (!isBed(fid) && !bell) continue;
+      const use = !bell && !isBed(fid) ? furnitureUse(state, h, x, y, lvl) : null;
+      if (!isBed(fid) && !bell && !use) continue;
       const nx = clamp(a.pos.x, x, x + 1);
       const ny = clamp(a.pos.y, y, y + 1);
       if (dist(a.pos.x, a.pos.y, nx, ny) > INTERACT_REACH - 0.5) continue;
       const score = containerScore(h, x, y);
       if (best && score >= best.score) continue;
       best = bell ? { kind: 'BELL', label: 'Ring the bell (very loud!)', score, tile: { x, y, z: lvl } }
+        : use ? { kind: 'FURNITURE', label: use.label, score, tile: { x, y, z: lvl }, use }
         : { kind: 'BED', label: 'Sleep in bed', score };
     }
   }
@@ -86,6 +90,10 @@ export function interact(ctx: SimContext, h: Human): void {
   if (!t) return;
   if (t.kind === 'BED') {
     if (h === ctx.state.player) tryStartSleep(ctx, ctx.state.player);
+    return;
+  }
+  if (t.kind === 'FURNITURE' && t.use) {
+    useFurniture(ctx, h, t.use);
     return;
   }
   if (t.kind === 'BELL' && t.tile) {

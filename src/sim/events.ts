@@ -24,6 +24,7 @@ export const SOUND_RADII = {
   FIRE: 15,
   BELL: 120,
   BLOAT: 12,
+  GENERATOR: 20,
   META_EVENT: 160,
 } as const;
 export type SoundType = keyof typeof SOUND_RADII;
@@ -66,5 +67,7 @@ export interface SimEvents {
   META_EVENT: { kind: 'SIREN' | 'HELICOPTER'; origin: Vec3 };
   NPC_STATE: { npcId: number; mode: string };
   ACTOR_DIED: { actorId: number; cause: string };
+  RADIO_CONSOLE: { actorId: number; x: number; y: number; z: number; powered: boolean };
+  RADIO_LISTEN: { actorId: number };
   MESSAGE: { text: string; tone: MessageTone };
 }

@@ -3,7 +3,8 @@ import type { UiCommand } from '../../sim/intent';
 import { ITEMS } from '../../data/items_registry';
 import { addItem, removeItem, countOf, type ItemStack } from '../../sim/entities/inventory';
 import { carriedWeight, carryCapacity } from '../../sim/entities/wearables';
-import { nearFurniture, waterSource } from '../../sim/entities/food';
+import { waterSource } from '../../sim/entities/food';
+import { canCook } from '../../sim/entities/utilities';
 import { RECIPES, canCraft } from '../../sim/entities/crafting';
 import type { WearSlot } from '../../data/item_types';
 import type { CompanionOrder } from '../../sim/game_state';
@@ -74,6 +75,7 @@ export class InventoryUi {
       case 'cook': this.send({ type: 'COOK', itemId: item }); return;
       case 'fill': this.send({ type: 'FILL_BOTTLES' }); return;
       case 'molotov': this.send({ type: 'CRAFT', recipe: 'MOLOTOV' }); return;
+      case 'campfire': this.send({ type: 'CRAFT', recipe: 'CAMPFIRE' }); return;
       case 'order': if (this.npcId !== null) this.send({ type: 'ORDER', npcId: this.npcId, order: item as CompanionOrder }); return;
       case 'recruit':
         if (this.npcId !== null) this.send({ type: 'RECRUIT', npcId: this.npcId, gift: this.give });
@@ -105,13 +107,14 @@ export class InventoryUi {
     const c = this.containerId !== null ? s.containers.find((it) => it.id === this.containerId) : undefined;
     const reach = c ? containerInReach(p, c) && c.searched : false;
     if (c && !reach) this.containerId = null;
-    const ictx = { reach, stove: !!nearFurniture(s, p, 'STOVE'), toilet: !!waterSource(s, p) };
+    const ictx = { reach, stove: canCook(s, p), toilet: !!waterSource(s, p) };
     const mine = rows(inv.items, now, p, (st) => playerItemButtons(p, st, ictx));
     const theirs = reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${rows(c.items, now, p, (st) => btn('take', 'Take', st.itemId, st.count))}</div>` : '';
     const canCrate = countOf(inv.items, 'Hammer') > 0 && countOf(inv.items, 'WoodenPlank') >= CRATE_PLANKS && countOf(inv.items, 'Nails') >= CRATE_NAILS;
     const molotov = RECIPES.find((r) => r.id === 'MOLOTOV');
     const craft = `<h4>Craft</h4><div class="buttons">${btn('crate', `Build crate (Hammer, ${CRATE_PLANKS} planks, ${CRATE_NAILS} nails)`, '', 1, canCrate, 'Builds on the tile you face')}` +
-      `${btn('molotov', 'Molotov (bottle + gasoline + rag)', '', 1, !!molotov && canCraft(p, molotov))}</div>`;
+      `${btn('molotov', 'Molotov (bottle + gasoline + rag)', '', 1, !!molotov && canCraft(p, molotov))}` +
+      `${btn('campfire', 'Campfire (2 planks + lighter)', '', 1, countOf(inv.items, 'Lighter') > 0 && countOf(inv.items, 'WoodenPlank') >= 2, 'Builds outdoors on the tile you face')}</div>`;
     const holding = p.equipped ? ` <span class="dim">(holding ${esc(ITEMS.get(p.equipped)?.name ?? '')})</span>` : '';
     setHtml(this.root, `${head}<div class="cols"><div class="col"><h3>You${holding}</h3>${mine}${wornSection(p)}${craft}</div>${theirs}</div>`);
   }

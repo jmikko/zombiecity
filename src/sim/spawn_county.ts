@@ -12,6 +12,8 @@ import { EventBus } from '../core/event_bus';
 import type { SimEvents } from './events';
 import { TileFlags, type Vec3 } from '../core/types';
 import { tileWalkable } from './world/tile_flags';
+import { createEnv } from './world/environment';
+import { Rng } from '../core/rng';
 
 /**
  * New county game: plan the county from the seed, generate the home sector
@@ -33,6 +35,7 @@ export function createCountyState(opts: NewGameOptions): GameState {
   const shell = emptyStateShell(opts.seed, 'county', world);
   const state = { ...shell, player: null as unknown as GameState['player'] } as GameState;
   state.settings = { ...DEFAULT_SETTINGS, mode: opts.mode ?? 'SANDBOX', difficulty: opts.difficulty ?? 'SURVIVOR', livingWorld: opts.livingWorld ?? true };
+  state.env = createEnv(new Rng(opts.seed ^ 0x51ed27), state.settings.livingWorld);
   const d = difficultyOf(state.settings);
   const [hx, hy] = homeSectorFor(state, state.settings.mode);
   state.stream = createStreamState(hx + hy * plan.size);

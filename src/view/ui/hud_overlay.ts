@@ -15,6 +15,8 @@ import { furnitureDef } from '../../data/furniture_registry';
 import { equippedStack } from '../../sim/entities/item_condition';
 import { conditionFraction, LOW_CONDITION, CRITICAL_CONDITION } from '../../sim/entities/item_info';
 import { conditionBar } from './item_rows';
+import { outdoorTemperature, gridPowered, mainsWater, isPowered } from '../../sim/world/environment';
+import { feltTemperature } from '../../sim/entities/body_temperature';
 import { el, esc, setHtml, bar } from './dom';
 
 /** Always-on HUD: vitals, moodles, clock, weapon/ammo, prompts, message log. */
@@ -56,6 +58,7 @@ export class HudOverlay {
     const amb = ambientLight(s.clock);
     const lvl = viewLevel(p.actor);
     setHtml(this.clock, `<div class="clock-time">${esc(formatTime(s.clock))}</div><div class="clock-sub">${amb > 0.6 ? '☀ Day' : amb > 0.3 ? '◐ Dusk' : '☾ Night'} · Floor ${lvl}${extra.paused ? ' · <b>PAUSED</b>' : ''}</div>` +
+      envLine(sim) +
       (extra.debug ? `<div class="clock-sub">${esc(extra.renderer)} · ${extra.fps.toFixed(0)} fps · zombies ${s.zombies.filter((z) => !z.actor.dead).length} · hordes ${s.director.hordes.length}</div>` : ''));
     const w = weaponOf(p.equipped);
     const name = p.equipped ? ITEMS.get(p.equipped)?.name ?? p.equipped : 'Fists';
@@ -87,4 +90,20 @@ export class HudOverlay {
       ? `<b>Controls</b> <span class="dim">(? to hide)</span><br><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Q</kbd> sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire <kbd>Space</kbd> shove/stomp<br><kbd>E</kbd> interact / sleep <kbd>B</kbd> barricade <kbd>R</kbd> reload<br><kbd>F</kbd> flashlight <kbd>G</kbd> lift / place furniture <kbd>L</kbd> lock door <kbd>M</kbd> map <kbd>N</kbd> mute<br><kbd>H</kbd> health <kbd>I</kbd> inventory <kbd>C</kbd> skills <kbd>T</kbd> trade<br><kbd>F2</kbd> debug <kbd>F5</kbd>/<kbd>F9</kbd> save/load <kbd>P</kbd> pause <kbd>Wheel</kbd> zoom`
       : '<kbd>?</kbd> help');
   }
+}
+
+/** Weather, temperature and utilities (living world only). */
+function envLine(sim: Simulation): string {
+  const s = sim.state;
+  const env = s.env;
+  if (!env.living) return '';
+  const w = env.weather;
+  const now = s.clock.totalSeconds;
+  const sky = w.rain > 0.6 ? '🌧 Downpour' : w.rain > 0.15 ? '🌦 Rain' : w.fog > 0.3 ? '🌫 Fog' : '☁ Dry';
+  const air = Math.round(outdoorTemperature(env, s.clock));
+  const felt = Math.round(feltTemperature(s, s.player));
+  const p = s.player.actor.pos;
+  const power = gridPowered(env, now) ? '⚡ grid' : isPowered(s, p.x, p.y) ? '⚡ generator' : '<span class="warnc">⚡ off</span>';
+  const water = mainsWater(env, now) ? '💧 on' : '<span class="warnc">💧 off</span>';
+  return `<div class="clock-sub">${sky} · ${air}°C (feels ${felt}°C)</div><div class="clock-sub">${power} · ${water}</div>`;
 }

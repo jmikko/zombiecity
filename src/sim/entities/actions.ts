@@ -1,4 +1,5 @@
 import type { SimContext } from '../context';
+import { settleCold } from './utilities';
 import { emitSound, message } from '../context';
 import type { Human, TimedAction } from '../game_state';
 import type { BodyRegionId } from '../../core/types';
@@ -90,6 +91,7 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
     case 'LOOT': {
       const c = ctx.state.containers.find((it) => it.id === a.containerId);
       if (!c) return;
+      settleCold(ctx.state, c);
       c.searched = true;
       ctx.bus.emit('CONTAINER_SEARCHED', { actorId: h.actor.id, containerId: c.id });
       return;

@@ -21,11 +21,27 @@ import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
 import { updateHazards } from './entities/throwables';
 import { attachStreaming, updateStreaming } from './world/streaming';
+import { updateEnvironment, weatherSightMult, isPowered } from './world/environment';
+import { updateBodyTemperature, isIndoors } from './entities/body_temperature';
+import { settleCold } from './entities/utilities';
+import { difficultyOf } from './settings';
 
 export interface DebugSound { origin: Vec3; radius: number; type: SoundType; age: number; }
 export interface LogMessage { text: string; tone: MessageTone; tick: number; }
 
 const FOV_INTERVAL_TICKS = 3;
+const COLD_SWEEP_TICKS = 600;
+/** Light level inside a powered building at night (lamps on). */
+export const INDOOR_LIGHT = 0.75;
+
+function causeOfDeath(h: Human): string {
+  const v = h.vitals;
+  if (v.cold > 85) return 'Froze to death';
+  if (v.hunger >= 100) return 'Starved to death';
+  if (v.thirst >= 100) return 'Died of thirst';
+  if (v.sickness > 50) return 'Succumbed to sickness';
+  return 'Bled out';
+}
 const MAX_CORPSES = 80;
 
 /**
@@ -84,6 +100,8 @@ export class Simulation implements SimContext {
     updateHazards(this, dt);
     updateDirector(this, dt);
     updateStreaming(this);
+    updateEnvironment(this, dt, GAME_SECONDS_PER_TICK);
+    if (s.tick % COLD_SWEEP_TICKS === 0) for (const c of s.containers) settleCold(s, c);
     this.pruneCorpses(dt);
     if (s.tick % FOV_INTERVAL_TICKS === 0 || viewLevel(s.player.actor) !== lvlBefore) this.refreshFov();
     for (const snd of this.sounds) snd.age += dt;
@@ -95,12 +113,14 @@ export class Simulation implements SimContext {
     const moving = Math.abs(h.actor.vel.x) + Math.abs(h.actor.vel.y) > 0.05;
     const s = skillsOf(h);
     updateBody(h.body, dt, GAME_SECONDS_PER_TICK);
+    const diff = difficultyOf(this.state.settings);
     updateVitals(h.vitals, h.body, dt, GAME_SECONDS_PER_TICK, {
       moving, sprinting: h.actor.stance === 'SPRINT' && moving, aiming: h.actor.stance === 'AIM_STANCE',
       sleeping: h === this.state.player && this.state.player.sleeping,
-    }, skillLevel(s, 'Fitness'));
+    }, skillLevel(s, 'Fitness'), { hunger: diff.hungerMult, infection: diff.infectionMult });
+    updateBodyTemperature(this.state, h, dt, GAME_SECONDS_PER_TICK);
     if (h.vitals.zombieInfection >= 100) h.body.health = 0;
-    killHumanIfDead(this, h, h.vitals.zombieInfection >= 100 ? 'Succumbed to the infection' : 'Bled out');
+    killHumanIfDead(this, h, h.vitals.zombieInfection >= 100 ? 'Succumbed to the infection' : causeOfDeath(h));
     if (!h.actor.dead) regenerateHealth(h.body, dt, isWellFed(h.vitals));
   }
 
@@ -119,8 +139,11 @@ export class Simulation implements SimContext {
     const p = this.state.player;
     const a = p.actor;
     const ambient = ambientLight(this.state.clock);
-    const light = flashlightActive(p) ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
-    const range = visionRange(light, traitBonus(p.skills, 'sightBonus'));
+    let light = flashlightActive(p) ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
+    const indoors = isIndoors(this.state, p);
+    if (indoors && isPowered(this.state, a.pos.x, a.pos.y)) light = Math.max(light, INDOOR_LIGHT);
+    const weather = weatherSightMult(this.state.env);
+    const range = visionRange(light, traitBonus(p.skills, 'sightBonus')) * (indoors ? (1 + weather) / 2 : weather);
     const next = a.dead || p.sleeping ? [] : computeFov(this.state.world, a.pos.x, a.pos.y, viewLevel(a), a.facing, range);
     this.visible = applyVisibility(this.state.world, this.visible, next);
     this.worldVersion++;

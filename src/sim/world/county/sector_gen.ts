@@ -18,6 +18,7 @@ export interface SectorResult {
   npcSpawns: NpcSpawn[];
   buildings: BuildingPlan[];
   home: BuildingPlan | null;
+  features: { key: string; x: number; y: number; z: number }[];
 }
 
 /** Building ids are unique county-wide: each sector owns a block of this many. */
@@ -30,12 +31,12 @@ export function generateSector(world: WorldGrid, plan: CountyPlan, sx: number, s
     world, plan, sp, rng: new Rng(hashSeed(`sector:${plan.seed}:${sx}:${sy}`)),
     ox: sx * SECTOR_SIZE, oy: sy * SECTOR_SIZE, density: opts.density, lootMult: opts.lootMult,
     containers: [], zombieSpawns: [], npcSpawns: [], buildings: [],
-    nextBuildingId: (sx + sy * plan.size) * BUILDING_IDS_PER_SECTOR + 1, wantHome: opts.wantHome, home: null,
+    nextBuildingId: (sx + sy * plan.size) * BUILDING_IDS_PER_SECTOR + 1, wantHome: opts.wantHome, home: null, features: [],
   };
   switch (sp.kind) {
     case 'DOWNTOWN': case 'TOWN': case 'SUBURB': case 'VILLAGE': genTownSector(ctx); break;
     case 'FARM': case 'FIELDS': case 'FOREST': case 'LAKE': genRuralSector(ctx); break;
     default: genSpecialSector(ctx);
   }
-  return { containers: ctx.containers, zombieSpawns: ctx.zombieSpawns, npcSpawns: ctx.npcSpawns, buildings: ctx.buildings, home: ctx.home };
+  return { containers: ctx.containers, zombieSpawns: ctx.zombieSpawns, npcSpawns: ctx.npcSpawns, buildings: ctx.buildings, home: ctx.home, features: ctx.features };
 }
