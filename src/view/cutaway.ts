@@ -49,3 +49,19 @@ export function occludesViewer(c: Cutaway, x: number, y: number, z: number, isWa
   if (z === c.level) return isWall && d > 0.6 && d < 6;
   return d > rise - 2.8 && d < rise + 6;
 }
+
+/**
+ * Wall cutaway: while inside, walls of the viewer's building on the viewer's
+ * storey that lie between the viewer and the camera are drawn as low stubs.
+ */
+export function isLowWall(world: WorldGrid, c: Cutaway, x: number, y: number, z: number, edge: 'N' | 'W'): boolean {
+  if (!c.active || z !== c.level) return false;
+  const nx = edge === 'W' ? x - 1 : x;
+  const ny = edge === 'N' ? y - 1 : y;
+  const b = c.buildingId;
+  if (world.get('buildingId', x, y, z) !== b && world.get('buildingId', nx, ny, z) !== b) return false;
+  const mx = edge === 'N' ? x + 0.5 : x;
+  const my = edge === 'N' ? y : y + 0.5;
+  const d = mx + my - (c.px + c.py);
+  return d > 0.2 && Math.abs(mx - c.px) + Math.abs(my - c.py) < 14;
+}

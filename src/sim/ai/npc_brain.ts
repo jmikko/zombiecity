@@ -59,13 +59,9 @@ function goTo(ctx: SimContext, n: NpcState, gx: number, gy: number, gz: number, 
   }
   if (b.path.length === 0) return true;
   const f: PathFollower = b;
-  const ox = a.pos.x;
-  const oy = a.pos.y;
   const r = followPath(ctx.state.world, a, f, 0, dt);
   if (r.status === 'BLOCKED' && r.edge) { toggleOpening(ctx.state.world, r.edge); return false; }
   if (r.status === 'ARRIVED') { b.path = []; return true; }
-  a.pos.x = ox;
-  a.pos.y = oy;
   walkHuman(ctx, n, a.facing.x, a.facing.y, stance, dt);
   a.stance = stance;
   return false;
@@ -125,23 +121,29 @@ function think(ctx: SimContext, n: NpcState, dt: number): void {
     if (close.length > 0 || dist(a.pos.x, a.pos.y, p.pos.x, p.pos.y) > 4) setMode(ctx, n, 'GUARD');
     else { faceToward(a, p.pos.x, p.pos.y); return; }
   }
-  if (close.length > FLEE_COUNT) {
+  const keepFleeing = b.mode === 'FLEE' && (b.timer > 0 || threatsNear(ctx, n, FLEE_RADIUS + 3).length > 2);
+  if (b.mode === 'FLEE' && !keepFleeing) n.home = { ...a.pos, z: a.level };   // don't walk back into the horde
+  if (close.length > FLEE_COUNT || keepFleeing) {
+    if (b.mode !== 'FLEE') b.timer = 0;
     setMode(ctx, n, 'FLEE');
     if (!b.goal || b.timer <= 0) {
       let cx = 0;
       let cy = 0;
       for (const z of close) { cx += z.actor.pos.x; cy += z.actor.pos.y; }
       const away = normalize(a.pos.x - cx / close.length, a.pos.y - cy / close.length);
-      b.timer = 3;
+      b.timer = 4;
       b.goal = null;
       b.path = [];
-      const gx = Math.floor(a.pos.x + away.x * 10);
-      const gy = Math.floor(a.pos.y + away.y * 10);
+      const w = ctx.state.world;
+      const gx = Math.max(1, Math.min(w.width - 2, Math.floor(a.pos.x + away.x * 10)));
+      const gy = Math.max(1, Math.min(w.height - 2, Math.floor(a.pos.y + away.y * 10)));
       b.goal = { x: gx, y: gy, z: a.level };
+      b.fleeDir = away;
     }
     b.timer -= dt;
     const g = b.goal as { x: number; y: number; z: number };
-    goTo(ctx, n, g.x, g.y, g.z, 'SPRINT', dt);
+    // No route (cornered / goal unreachable): just run directly away.
+    if (goTo(ctx, n, g.x, g.y, g.z, 'SPRINT', dt) && b.path.length === 0) walkHuman(ctx, n, b.fleeDir.x, b.fleeDir.y, 'SPRINT', dt);
     return;
   }
   const near = threatsNear(ctx, n, ENGAGE_RADIUS).sort((p, q) =>

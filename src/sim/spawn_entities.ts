@@ -102,7 +102,7 @@ export function createNpc(state: GameState, pos: Vec3, archetype: NpcArchetype):
   const npc: NpcState = {
     ...base,
     archetype,
-    brain: { mode: 'GUARD', timer: 0, targetId: -1, path: [], pathIdx: 0, repathTimer: 0, goal: null },
+    brain: { mode: 'GUARD', timer: 0, targetId: -1, path: [], pathIdx: 0, repathTimer: 0, goal: null, fleeDir: { x: 1, y: 0 } },
     home: { ...pos },
     hostile: archetype === 'HOSTILE_RAIDER',
   };

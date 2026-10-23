@@ -61,6 +61,7 @@ export interface NpcBrain {
   pathIdx: number;
   repathTimer: number;
   goal: Vec3 | null;
+  fleeDir: Vec2;
 }
 
 export interface NpcState extends Human {

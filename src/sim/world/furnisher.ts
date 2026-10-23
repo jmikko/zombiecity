@@ -36,16 +36,17 @@ function wallSide(world: WorldGrid, x: number, y: number, z: number): 'NW' | 'SE
   return null;
 }
 
-/** Every free tile in the room reachable from the entrances? */
+/** Are all free tiles of the room (entrances included) one connected component? */
 function roomConnected(world: WorldGrid, r: Rect, z: number, entrances: string[]): boolean {
   const free = (x: number, y: number): boolean => inRect(r, x, y) && tileWalkable(world, x, y, z);
   let total = 0;
   for (let y = r.y0; y < r.y1; y++) for (let x = r.x0; x < r.x1; x++) if (free(x, y)) total++;
   const seen = new Set<string>();
   const queue: [number, number][] = [];
+  // Seed from ONE entrance: every other entrance and free tile must join its component.
   for (const e of entrances) {
     const [x, y] = e.split(',').map(Number) as [number, number];
-    if (free(x, y) && !seen.has(e)) { seen.add(e); queue.push([x, y]); }
+    if (free(x, y)) { seen.add(e); queue.push([x, y]); break; }
   }
   if (queue.length === 0) return total === 0;
   while (queue.length > 0) {

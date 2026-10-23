@@ -54,6 +54,7 @@ export class TextureBank {
           for (const st of ['solid', 'window', 'window_open', 'window_broken', 'door', 'door_open', 'door_broken'] as WallState[]) {
             this.wall(`wall:${edge}:${id}:${st}:${v}`, edge, st, style.color, style.trim, p);
           }
+          for (const kind of ['solid', 'window', 'door'] as const) this.lowWall(`low:${edge}:${id}:${kind}:${v}`, edge, kind, style.color, p);
         }
       }
       for (const def of FURNITURE.values()) this.furniture(`furn:${def.id}:${v}`, def, p);
@@ -134,6 +135,20 @@ export class TextureBank {
       // Top cap.
       g.poly([...at(0, H), ...at(1, H), ...at(1, H + 3), ...at(0, H + 3)]).fill(p(shade(color, 1.15)));
       g.poly(quad(0, 1, 0, H)).stroke({ width: 1, color: p(shade(color, 0.55)), alpha: 0.6 });
+    });
+  }
+
+  /** Cut-down wall stub used for the camera-facing walls of the building the viewer is in. */
+  private lowWall(key: string, edge: 'N' | 'W', kind: 'solid' | 'window' | 'door', color: number, p: Paint): void {
+    const ex = edge === 'N' ? 32 : -32;
+    const frame = edge === 'N' ? new Rectangle(-1, -24, 35, 42) : new Rectangle(-34, -24, 35, 42);
+    const at = (t: number, h: number): [number, number] => [ex * t, 16 * t - h];
+    const h = kind === 'door' ? 3 : 14;
+    this.bake(key, frame, (g) => {
+      g.poly([...at(0, 0), ...at(1, 0), ...at(1, h), ...at(0, h)]).fill(p(shade(color, edge === 'N' ? 0.92 : 0.78)));
+      const cap = kind === 'window' ? 0x9fc0d8 : kind === 'door' ? 0x6b4a2e : shade(color, 1.2);
+      g.poly([...at(0, h), ...at(1, h), ...at(1, h + 3), ...at(0, h + 3)]).fill(p(cap));
+      g.poly([...at(0, 0), ...at(1, 0), ...at(1, h + 3), ...at(0, h + 3)]).stroke({ width: 1, color: p(shade(color, 0.5)), alpha: 0.6 });
     });
   }
 

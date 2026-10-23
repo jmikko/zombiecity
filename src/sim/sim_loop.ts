@@ -1,6 +1,6 @@
 import { EventBus } from '../core/event_bus';
 import { SIM_DT, GAME_SECONDS_PER_TICK, advanceClock, ambientLight } from '../core/clock';
-import type { Vec3 } from '../core/types';
+import { SeenState, type Vec3 } from '../core/types';
 import type { GameState, Human } from './game_state';
 import type { SimContext } from './context';
 import type { MessageTone, SimEvents, SoundType } from './events';
@@ -55,7 +55,9 @@ export class Simulation implements SimContext {
     this.bus.on('ACTOR_DIED', (e) => {
       if (e.actorId === this.state.player.actor.id) this.state.gameOver = e.cause;
     });
-    this.refreshFov();
+    // A loaded save already carries its VISIBLE tiles; adopt them so the run continues exactly.
+    this.visible = collectVisible(state);
+    if (this.visible.size === 0) this.refreshFov();
   }
 
   step(intent: PlayerIntent): void {
@@ -117,4 +119,16 @@ export class Simulation implements SimContext {
     if (!w.inBounds(Math.floor(x), Math.floor(y), z)) return false;
     return this.visible.has(w.index(Math.floor(x), Math.floor(y), z));
   }
+}
+
+/** Dense indices of every tile currently marked VISIBLE in the world. */
+function collectVisible(state: GameState): Set<number> {
+  const w = state.world;
+  const out = new Set<number>();
+  for (let z = 0; z < w.levels; z++) {
+    for (let y = 0; y < w.height; y++) {
+      for (let x = 0; x < w.width; x++) if (w.seen(x, y, z) === SeenState.VISIBLE) out.add(w.index(x, y, z));
+    }
+  }
+  return out;
 }

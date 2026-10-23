@@ -8,7 +8,7 @@ import { stairProgress, findRunAt, type StairRun } from '../sim/world/stairs';
 import { WallMat } from '../data/materials';
 import type { TextureBank, WallState } from './textures';
 import { visibilityOf, tintFor, variantFor, bestSeen, type TileVisibility } from './lighting_mask';
-import { isCut, occludesViewer, FADE_ALPHA, type Cutaway } from './cutaway';
+import { isCut, isLowWall, occludesViewer, FADE_ALPHA, type Cutaway } from './cutaway';
 import { depthFloor, depthStairs, depthWall, depthPlanks, depthFurniture } from './depth_sorter';
 
 /** Pooled sprites for static architecture inside the camera window. */
@@ -47,23 +47,55 @@ export class TileLayer {
     s.visible = true;
   }
 
+  private discovered = new Set<number>();
+  private inView = new Set<number>();
+
+  /** Visit every tile of level z whose projection may intersect the viewport. */
+  private forEachInView(world: WorldGrid, v: TileView, z: number, fn: (x: number, y: number) => void): void {
+    const off = z * 96;
+    const a0 = (v.minSY + off - 140) / 16;   // (x + y) range
+    const a1 = (v.maxSY + off + 140) / 16;
+    const b0 = (v.minSX - 64) / 32;          // (x - y) range
+    const b1 = (v.maxSX + 64) / 32;
+    const xMin = Math.max(0, Math.floor((a0 + b0) / 2));
+    const xMax = Math.min(world.width - 1, Math.ceil((a1 + b1) / 2));
+    for (let x = xMin; x <= xMax; x++) {
+      const yMin = Math.max(0, Math.floor(Math.max(a0 - x, x - b1)));
+      const yMax = Math.min(world.height - 1, Math.ceil(Math.min(a1 - x, x - b0)));
+      for (let y = yMin; y <= yMax; y++) fn(x, y);
+    }
+  }
+
+  /** Buildings whose footprint or exterior has been seen (FOG) / is in view now (VISIBLE). */
+  private scanBuildings(world: WorldGrid, v: TileView): void {
+    this.discovered.clear();
+    this.inView.clear();
+    for (let z = 0; z <= v.cut.level; z++) {
+      this.forEachInView(world, v, z, (x, y) => {
+        const seen = world.seen(x, y, z);
+        if (seen === SeenState.UNSEEN) return;
+        for (const [nx, ny] of [[x, y], [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
+          const b = world.get('buildingId', nx, ny, z);
+          if (b === 0) continue;
+          this.discovered.add(b);
+          if (seen === SeenState.VISIBLE) this.inView.add(b);
+        }
+      });
+    }
+  }
+
+  /** Storeys above the viewer: lit if the building is in view, fogged if only discovered. */
+  private aboveVisibility(world: WorldGrid, x: number, y: number, z: number, nx = x, ny = y): TileVisibility {
+    const b = world.get('buildingId', x, y, z) || world.get('buildingId', nx, ny, z);
+    if (b === 0) return 'UNSEEN';
+    return this.inView.has(b) ? 'ABOVE' : this.discovered.has(b) ? 'FOG' : 'UNSEEN';
+  }
+
   rebuild(world: WorldGrid, v: TileView): void {
     this.used = 0;
-    const c = v.cut;
-    // Tile range whose projection may intersect the viewport, per level.
+    this.scanBuildings(world, v);
     for (let z = 0; z < world.levels; z++) {
-      const off = z * 96;
-      const a0 = (v.minSY + off - 140) / 16;   // (x + y) range
-      const a1 = (v.maxSY + off + 140) / 16;
-      const b0 = (v.minSX - 64) / 32;          // (x - y) range
-      const b1 = (v.maxSX + 64) / 32;
-      const xMin = Math.max(0, Math.floor((a0 + b0) / 2));
-      const xMax = Math.min(world.width - 1, Math.ceil((a1 + b1) / 2));
-      for (let x = xMin; x <= xMax; x++) {
-        const yMin = Math.max(0, Math.floor(Math.max(a0 - x, x - b1)));
-        const yMax = Math.min(world.height - 1, Math.ceil(Math.min(a1 - x, x - b0)));
-        for (let y = yMin; y <= yMax; y++) this.tile(world, v, x, y, z, z > c.level);
-      }
+      this.forEachInView(world, v, z, (x, y) => this.tile(world, v, x, y, z, z > v.cut.level));
     }
     for (let i = this.used; i < this.pool.length; i++) (this.pool[i] as Sprite).visible = false;
   }
@@ -75,7 +107,7 @@ export class TileLayer {
     const interior = (f & TileFlags.INTERIOR_TILE) !== 0;
     const seen = world.seen(x, y, z);
     const ownCut = above && isCut(world, c, x, y, z);
-    const vis = visibilityOf(seen, above);
+    const vis = above ? this.aboveVisibility(world, x, y, z) : visibilityOf(seen, false);
     const fade = (isWall: boolean): number => (occludesViewer(c, x, y, z, isWall) ? FADE_ALPHA : 1);
     if (vis === 'UNSEEN' && z > 0 && z === c.level && (f & TileFlags.SOLID_FLOOR)) {
       // Unexplored floor on the viewer's storey hides the storey below.
@@ -108,7 +140,9 @@ export class TileLayer {
     const nx = edge === 'W' ? x - 1 : x;
     const ny = edge === 'N' ? y - 1 : y;
     if (above && isCut(world, v.cut, x, y, z, nx, ny)) return;
-    const vis: TileVisibility = visibilityOf(bestSeen(seen, world.seen(nx, ny, z)), above);
+    const vis: TileVisibility = above
+      ? this.aboveVisibility(world, x, y, z, nx, ny)
+      : visibilityOf(bestSeen(seen, world.seen(nx, ny, z)), false);
     if (vis === 'UNSEEN') return;
     const m = EDGE_MASKS[edge];
     const f = world.flags(x, y, z);
@@ -118,6 +152,11 @@ export class TileLayer {
     const mat = world.get(edge === 'N' ? 'northId' : 'westId', x, y, z) || WallMat.SIDING;
     const interior = world.has(x, y, z, TileFlags.INTERIOR_TILE) || world.has(nx, ny, z, TileFlags.INTERIOR_TILE);
     const tint = tintFor(vis, v.ambient, interior);
+    if (mat !== WallMat.RAILING && isLowWall(world, v.cut, x, y, z, edge)) {
+      const low = s === 'WINDOW' ? 'window' : s === 'DOOR' ? 'door' : 'solid';
+      this.sprite(`low:${edge}:${mat}:${low}:${variantFor(vis)}`, x, y, z, tint, 1, depthWall(x, y, z, edge));
+      return;
+    }
     this.sprite(`wall:${edge}:${mat}:${st}:${variantFor(vis)}`, x, y, z, tint, alpha, depthWall(x, y, z, edge));
     if (barricadeHp(world, x, y, z, edge) > 0) {
       const n = Math.min(4, plankCount(world, { x, y, z, edge }));
