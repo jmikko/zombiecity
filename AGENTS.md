@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–14 implemented; `npm run check` = 3 strict typechecks + 232 Vitest tests.
+> **Status:** Phases 1–15 implemented; `npm run check` = 3 strict typechecks + 246 Vitest tests.
 
 ---
 
@@ -66,7 +66,7 @@ project-root/
     │   ├── skills_registry.ts      # Skills, XP thresholds/awards, occupations, traits
     │   ├── buildings_registry.ts   # Building archetypes, guaranteed loot, lot mix, car loot
     │   ├── rooms_registry.ts       # Room types: floor, furniture rules, loot tables
-    │   ├── furniture_registry.ts   # Furniture defs (containers, heights)
+    │   ├── furniture_registry.ts  structures_registry.ts   # Furniture & buildable carpentry defs
     │   └── materials.ts            # Floor / wall material ids and colours
     ├── sim/
     │   ├── game_state.ts           # Root serializable state + entity interfaces
@@ -88,7 +88,7 @@ project-root/
     │   │   ├── proc_gen.ts  building_gen.ts  furnisher.ts  map_types.ts  # Phase 5 generator
     │   │   ├── proc_population.ts  # Player home, zombies, survivors, raider gang
     │   │   ├── streaming.ts  stream_types.ts  # Sector generation on approach, chunk (de)activation, migrants
-    │   │   ├── environment.ts      # Living world: weather, temperature, utilities, generators, campfires
+    │   │   ├── environment.ts  seasons.ts  # Weather, utilities, seasons (120-day cycle), freezing
     │   │   └── county/             # County plan (12×12 sectors), terrain fields, road routing,
     │   │                           #   sector generators: town, rural, special (+ shared helpers / props)
     │   ├── entities/
@@ -105,6 +105,7 @@ project-root/
     │   │   ├── item_info.ts                           # Read-only UI facts: spoil clocks, condition, gear compare, notes
     │   │   ├── body_temperature.ts  utilities.ts      # Wetness / cold; generators, campfires, barrels, fridges, radio
     │   │   ├── moodles.ts  reading.ts  traps.ts   # Mental vitals, reading, defensive ground traps
+    │   │   ├── building.ts  farming.ts                # Base building (walls/doors/fences), crops (tilling/sowing/harvest)
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -519,6 +520,18 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   - Bear trap: breaks leg / fractures foot on humans; immobilizes zombie for 6 seconds (prone) with heavy damage.
   - Lure post: wound up with E, emits periodic alarm pulses (radius 30) for 12 seconds to draw hordes and zombies away.
 - Save version 8 with lossless v7→v8 migration. **Tests:** `scent_memory`, `traps`.
+
+### PHASE 15 — Base Building, Farming & Seasons
+- **Base Building:** Carpentry structures placed on edges or tiles:
+  - Wood wall (edge, 4 Planks + 6 Nails, Carp 2, 120 HP, blocks movement & vision)
+  - Wood door frame + door (edge, 5 Planks + 8 Nails + 2 Hinges, Carp 3, 80 HP)
+  - Window frame (edge, 3 Planks + 4 Nails, Carp 3, 60 HP)
+  - Low fence (edge, 2 Planks + 3 Nails, Carp 1, 50 HP, blocks movement, not vision)
+  - Rain collector barrel (tile, 4 Planks + 1 Garbage Bag, Carp 2, 50 HP, holds 20 bottles)
+  - Workbench / Bed / Shelf (tile, various costs, Carp 1–3, 40 HP)
+- **Farming:** Tilling grass/dirt plots into plowed fields with a Garden Trowel (4 s). 4 seed types (Carrot 7 d, Potato 10 d, Cabbage 8 d, Tomato 12 d) with 5 stages. Water drops -25/day (replenished by rain or Watering Can +50). Dryness for 24h or sub-zero frost (< 2 °C) kills crops. Farming level adds +5% yield and +3% growth speed per level.
+- **Seasons & Winter:** 120-day year across 4 seasons (30 days each). Temperature curve replaces linear decline. Winter features sub-zero temperatures, snow when raining (footprints double scent lifetime, outdoor movement ×0.85), and frozen waterways (walkable surface, natural water collection unavailable). Spring provides ×1.2 crop growth speed.
+- Save version 9 with lossless v8→v9 migration. **Tests:** `building`, `farming`, `seasons`.
 
 ---
 

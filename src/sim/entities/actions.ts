@@ -16,6 +16,8 @@ import { finishCook } from './food';
 import { finishForce, forcingSound } from './locks';
 import { finishReading, canSeeZombie } from './reading';
 import { finishPlaceTrap } from './traps';
+import { finishBuildStructure } from './building';
+import { finishTill } from './farming';
 
 /** Timed actions: scavenging, barricading, reloading, medical treatment, reading, trap building. */
 
@@ -117,9 +119,11 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       return;
     }
     case 'BUILD':
-      if (a.tile && h === ctx.state.player) {
-        if (a.itemId) finishPlaceTrap(ctx, h, a.tile, a.itemId);
-        else finishBuildCrate(ctx, ctx.state.player, a.tile);
+      if (h === ctx.state.player) {
+        if (a.structureId) finishBuildStructure(ctx, ctx.state.player, a.structureId, { edge: a.edge, tile: a.tile });
+        else if (a.tile && (a.itemId === 'Trowel' || a.itemId === 'Shovel')) finishTill(ctx, ctx.state.player, a.tile);
+        else if (a.tile && a.itemId) finishPlaceTrap(ctx, h, a.tile, a.itemId);
+        else if (a.tile) finishBuildCrate(ctx, ctx.state.player, a.tile);
       }
       return;
     case 'COOK':

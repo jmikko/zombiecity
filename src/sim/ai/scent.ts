@@ -3,6 +3,8 @@ import type { SimContext } from '../context';
 import type { GameState } from '../game_state';
 import { isBleeding } from '../entities/body_health';
 import { viewLevel } from '../entities/actor';
+import { isSnowing } from '../world/seasons';
+import { outdoorTemperature } from '../world/environment';
 
 /**
  * Invisible scent trail dropped by the player.
@@ -40,8 +42,9 @@ export function updateScent(ctx: SimContext, dtSim: number): void {
 
   if (shouldDrop) {
     const bleeding = isBleeding(p.body);
-    const raining = s.env.weather.rain > 0.2;
-    const maxAge = BASE_SCENT_LIFETIME * (bleeding ? 2 : 1) * (raining ? 0.5 : 1);
+    const snowing = s.env.living && isSnowing(s.env, outdoorTemperature(s.env, s.clock));
+    const raining = !snowing && s.env.weather.rain > 0.2;
+    const maxAge = BASE_SCENT_LIFETIME * (bleeding ? 2 : 1) * (snowing ? 2 : raining ? 0.5 : 1);
 
     s.scentTrail.push({
       x: p.actor.pos.x,

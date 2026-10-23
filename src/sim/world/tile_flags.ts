@@ -1,6 +1,6 @@
 import { TileFlags, type Edge, type EdgeRef } from '../../core/types';
 import type { WorldGrid } from './chunk_manager';
-import { isLowWall } from '../../data/materials';
+import { isLowWall, FloorMat } from '../../data/materials';
 
 /** Barricade / structure tuning shared by vision, movement and construction. */
 export const PLANK_HP = 25;
@@ -70,9 +70,11 @@ export function edgeBlocksVision(world: WorldGrid, x: number, y: number, z: numb
 }
 
 /** Floor tile an actor may occupy (stair tiles count as walkable surfaces). */
-export function tileWalkable(world: WorldGrid, x: number, y: number, z: number): boolean {
+export function tileWalkable(world: WorldGrid, x: number, y: number, z: number, allowFrozenWater = false): boolean {
   if (!world.inBounds(x, y, z)) return false;
   const f = world.flags(x, y, z);
+  const mat = world.get('floorId', x, y, z);
+  if (mat === FloorMat.WATER) return allowFrozenWater;
   if (f & TileFlags.BLOCKS_MOVEMENT) return false;
   return (f & (TileFlags.SOLID_FLOOR | TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN)) !== 0;
 }

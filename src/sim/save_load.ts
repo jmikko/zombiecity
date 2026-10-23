@@ -93,6 +93,10 @@ function migrate(saved: SavedState): void {
     }
     saved.version = 8;
   }
+  if (saved.version === 8) {
+    saved.crops ??= [];
+    saved.version = 9;
+  }
 }
 
 export function deserializeGameState(json: string): GameState {

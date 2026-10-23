@@ -20,6 +20,7 @@ import { attachHearing, updateZombies } from './ai/zombie_fsm';
 import { updateScent } from './ai/scent';
 import { addChunkHeat, decayChunkHeat } from './ai/zombie_memory';
 import { updateTraps } from './entities/traps';
+import { updateCrops } from './entities/farming';
 import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
 import { updateHazards } from './entities/throwables';
@@ -112,6 +113,7 @@ export class Simulation implements SimContext {
     trackPassiveSkills(this, dt);
     updateHazards(this, dt);
     decayChunkHeat(s, GAME_SECONDS_PER_TICK);
+    updateCrops(this, GAME_SECONDS_PER_TICK);
     updateDirector(this, dt);
     updateStreaming(this);
     updateEnvironment(this, dt, GAME_SECONDS_PER_TICK);

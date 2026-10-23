@@ -5,6 +5,7 @@ import { emitSound, message } from '../context';
 import type { GameState } from '../game_state';
 import { removeFurniture } from './world_builder';
 import { furnitureDef } from '../../data/furniture_registry';
+import { seasonBaseTemperature } from './seasons';
 
 /**
  * The living world: utility shut-offs, weather and temperature, plus the
@@ -84,7 +85,7 @@ export function isPowered(state: GameState, x: number, y: number): boolean {
 export function outdoorTemperature(env: EnvState, clock: ClockState): number {
   if (!env.living) return 18;
   const t = getTimeOfDay(clock);
-  const base = Math.max(-8, 14 - 0.35 * (t.day - 1));
+  const base = seasonBaseTemperature(t.day);
   const hour = t.hour + t.minute / 60;
   return base + 6 * Math.cos((2 * Math.PI * (hour - 15)) / 24) - 3 * env.weather.rain;
 }

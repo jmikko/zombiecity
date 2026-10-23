@@ -20,6 +20,9 @@ import { weaponOf, ITEMS } from '../../data/items_registry';
 import { throwEquipped } from './throwables';
 import { toggleLock } from './locks';
 import { SOUND_RADII, type SoundType } from '../events';
+import { isSnowing } from '../world/seasons';
+import { outdoorTemperature } from '../world/environment';
+import { isIndoors } from './body_temperature';
 
 /** Translate PlayerIntent into movement, stance, combat and actions. */
 
@@ -59,7 +62,10 @@ export function footstepRadius(stance: Stance, skills: SkillsState | null): numb
 export function walkHuman(ctx: SimContext, h: Human, dirX: number, dirY: number, stance: Stance, dt: number): number {
   const a = h.actor;
   const n = normalize(dirX, dirY);
-  const speed = humanMoveSpeed(h, stance);
+  let speed = humanMoveSpeed(h, stance);
+  if (ctx.state.env.living && isSnowing(ctx.state.env, outdoorTemperature(ctx.state.env, ctx.state.clock)) && !isIndoors(ctx.state, h)) {
+    speed *= 0.85;
+  }
   const ox = a.pos.x;
   const oy = a.pos.y;
   moveActor(ctx.state.world, a, n.x * speed * dt, n.y * speed * dt);

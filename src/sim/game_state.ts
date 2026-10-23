@@ -18,6 +18,8 @@ import { createStats, type RunStats } from './stats';
 import type { CampaignState } from './campaign';
 import type { ScentNode } from './ai/scent';
 import type { TrapState } from './entities/traps';
+import type { StructureId } from '../data/structures_registry';
+import type { CropPlot } from './entities/farming';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -33,6 +35,7 @@ export interface TimedAction {
   tile?: Vec3;
   itemId?: string;
   medical?: { action: MedicalAction; region: BodyRegionId; itemId: string | null };
+  structureId?: StructureId;
 }
 
 export interface CombatState {
@@ -199,9 +202,10 @@ export interface GameState {
   scentTrail: ScentNode[];
   chunkHeat: Record<string, number>;
   traps: TrapState[];
+  crops: CropPlot[];
 }
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -242,6 +246,7 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     scentTrail: [],
     chunkHeat: {},
     traps: [],
+    crops: [],
   };
 }
 

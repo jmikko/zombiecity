@@ -6,7 +6,7 @@ import type { GameState, Human } from '../game_state';
 import { ITEMS } from '../../data/items_registry';
 import { furnitureDef } from '../../data/furniture_registry';
 import { FloorMat } from '../../data/materials';
-import { mainsWater, barrelWater, drawBarrel, tileKey } from '../world/environment';
+import { mainsWater, barrelWater, drawBarrel, tileKey, outdoorTemperature } from '../world/environment';
 import { canCook, tankReserve } from './utilities';
 import { addItem, countOf, takeItem, type ItemStack } from './inventory';
 import { consumeFood } from './survival_vitals';
@@ -100,6 +100,7 @@ export function waterSource(state: GameState, h: Human): WaterSource | null {
   for (let y = Math.floor(a.pos.y) - 2; y <= Math.floor(a.pos.y) + 2; y++) {
     for (let x = Math.floor(a.pos.x) - 2; x <= Math.floor(a.pos.x) + 2; x++) {
       if (state.world.get('floorId', x, y, 0) !== FloorMat.WATER) continue;
+      if (outdoorTemperature(state.env, state.clock) <= 0) continue;
       if (Math.hypot(x + 0.5 - a.pos.x, y + 0.5 - a.pos.y) <= 1.9) return 'NATURAL';
     }
   }

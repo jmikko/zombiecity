@@ -10,7 +10,9 @@ import { viewLevel } from './actor';
 import { dist } from '../../core/vec';
 import { beginTrade, endTrade, executeTrade } from '../ai/npc_trade';
 import { insertBattery, wake } from './rest_and_light';
-import { startBuildCrate } from './carpentry';
+import { startBuildCrate, frontTile } from './carpentry';
+import { startBuildStructure } from './building';
+import { startTill, sowCrop, waterPlot, harvestPlot } from './farming';
 import { wear, unwear, tearIntoRags } from './wearables';
 import { repairWeapon } from './item_condition';
 import { eatItem, startCook, fillBottles } from './food';
@@ -100,6 +102,18 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
         placeGenerator(ctx, p);
       } else if (cmd.itemId === 'EmergencyRadio') {
         useRadio(ctx, p);
+      } else if (cmd.itemId === 'Trowel') {
+        startTill(ctx, p, frontTile(p));
+      } else if (cmd.itemId === 'WateringCan') {
+        waterPlot(ctx, p, frontTile(p));
+      } else if (cmd.itemId === 'SeedsCarrot') {
+        sowCrop(ctx, p, 'Carrot', frontTile(p));
+      } else if (cmd.itemId === 'SeedsPotato') {
+        sowCrop(ctx, p, 'Potato', frontTile(p));
+      } else if (cmd.itemId === 'SeedsCabbage') {
+        sowCrop(ctx, p, 'Cabbage', frontTile(p));
+      } else if (cmd.itemId === 'SeedsTomato') {
+        sowCrop(ctx, p, 'Tomato', frontTile(p));
       } else if (def.medical === 'PAINKILLERS') {
         removeItem(p.inventory.items, cmd.itemId, 1);
         p.body.painkillerTimer = 4 * 3600;
@@ -165,6 +179,21 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       return;
     case 'TRADE':
       executeTrade(ctx, cmd.npcId, cmd.give, cmd.take);
+      return;
+    case 'BUILD_STRUCTURE':
+      if (!p.action) startBuildStructure(ctx, p, cmd.structureId);
+      return;
+    case 'TILL':
+      if (!p.action) startTill(ctx, p, frontTile(p));
+      return;
+    case 'SOW':
+      sowCrop(ctx, p, cmd.seed, frontTile(p));
+      return;
+    case 'WATER':
+      waterPlot(ctx, p, frontTile(p));
+      return;
+    case 'HARVEST':
+      harvestPlot(ctx, p, frontTile(p));
       return;
   }
 }

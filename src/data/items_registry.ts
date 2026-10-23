@@ -60,6 +60,21 @@ const items: ItemDef[] = [
   { id: 'TrapSpikes', name: 'Spike Strip', category: 'TOOL', weight: 2.0, value: 12, stackable: false, description: 'Nailed wooden strip. Slows and cuts anything walking over it.' },
   { id: 'TrapBear', name: 'Bear Trap', category: 'TOOL', weight: 3.5, value: 25, stackable: false, description: 'Heavy spring trap. Fractures limbs and holds targets in place.' },
   { id: 'TrapLurePost', name: 'Noise Lure Post', category: 'TOOL', weight: 2.5, value: 15, stackable: false, description: 'Post mounted with an alarm clock. Rewind with E to lure zombies.' },
+  // ---- Base Building & Farming ----
+  { id: 'Hinge', name: 'Door Hinge', category: 'MATERIAL', weight: 0.1, value: 2, stackable: true, description: 'Steel hinge for hanging doors.' },
+  { id: 'GarbageBag', name: 'Garbage Bag', category: 'MATERIAL', weight: 0.1, value: 1, stackable: true, description: 'Plastic sack. Used for building rain collector barrels.' },
+  { id: 'Trowel', name: 'Garden Trowel', category: 'TOOL', weight: 0.4, value: 6, stackable: false,
+    weapon: { kind: 'BLADE', damage: 0.6, range: 0.85, arcDeg: 60, swingTime: 0.5, maxHits: 1, knockdown: 0.1, soundRadius: 6 },
+    description: 'Small hand shovel for tilling soil into farm plots.' },
+  { id: 'WateringCan', name: 'Watering Can', category: 'TOOL', weight: 0.8, value: 8, stackable: false, description: 'Can for watering crops (+50 water per plot).' },
+  { id: 'SeedsCarrot', name: 'Carrot Seeds', category: 'MATERIAL', weight: 0.05, value: 3, stackable: true, description: 'Packet of carrot seeds. Grows in 7 days.' },
+  { id: 'SeedsPotato', name: 'Potato Seeds', category: 'MATERIAL', weight: 0.05, value: 3, stackable: true, description: 'Seed potatoes. Sturdy crop, grows in 10 days.' },
+  { id: 'SeedsCabbage', name: 'Cabbage Seeds', category: 'MATERIAL', weight: 0.05, value: 3, stackable: true, description: 'Packet of cabbage seeds. Quick growth, 8 days.' },
+  { id: 'SeedsTomato', name: 'Tomato Seeds', category: 'MATERIAL', weight: 0.05, value: 3, stackable: true, description: 'Packet of tomato seeds. Takes 12 days to yield.' },
+  { id: 'Carrot', name: 'Carrot', category: 'FOOD', weight: 0.15, value: 2, stackable: true, food: { hunger: -15, thirst: 1 }, perishable: { freshHours: 48, rotHours: 120 }, description: 'Crunchy orange root vegetable.' },
+  { id: 'Potato', name: 'Potato', category: 'FOOD', weight: 0.2, value: 2, stackable: true, food: { hunger: -20, thirst: 0 }, perishable: { freshHours: 96, rotHours: 240 }, description: 'Nutritious tuber. Keeps well.' },
+  { id: 'Cabbage', name: 'Cabbage', category: 'FOOD', weight: 0.3, value: 3, stackable: true, food: { hunger: -25, thirst: 3 }, perishable: { freshHours: 48, rotHours: 96 }, description: 'Crisp green leafy cabbage.' },
+  { id: 'Tomato', name: 'Tomato', category: 'FOOD', weight: 0.15, value: 2, stackable: true, food: { hunger: -12, thirst: 3 }, perishable: { freshHours: 36, rotHours: 72 }, description: 'Juicy ripe tomato.' },
   // ---- Misc ----
   { id: 'Cigarettes', name: 'Cigarettes', category: 'MISC', weight: 0.1, value: 5, stackable: true, stressRelief: 20, description: 'Relieves stress (-20), but terrible for your lungs.' },
 ];

@@ -101,7 +101,7 @@ describe('Traps System', () => {
     delete parsed.traps;
 
     const loaded = deserializeGameState(JSON.stringify(parsed));
-    expect(loaded.version).toBe(8);
+    expect(loaded.version).toBe(9);
     expect(loaded.scentTrail).toEqual([]);
     expect(loaded.chunkHeat).toEqual({});
     expect(loaded.traps).toEqual([]);

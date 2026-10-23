@@ -3,6 +3,8 @@ import type { MedicalAction } from './entities/body_health';
 import type { ItemStack } from './entities/inventory';
 import type { WearSlot } from '../data/item_types';
 import type { CompanionOrder } from './game_state';
+import type { StructureId } from '../data/structures_registry';
+import type { CropSeed } from './entities/farming';
 
 /**
  * Device-independent player input for one sim tick. The view layer translates
@@ -48,7 +50,12 @@ export type UiCommand =
   | { type: 'TALK'; npcId: number }
   | { type: 'END_TRADE'; npcId: number }
   | { type: 'TRADE'; npcId: number; give: ItemStack[]; take: ItemStack[] }
-  | { type: 'READ'; itemId: string };
+  | { type: 'READ'; itemId: string }
+  | { type: 'BUILD_STRUCTURE'; structureId: StructureId }
+  | { type: 'TILL' }
+  | { type: 'SOW'; seed: CropSeed }
+  | { type: 'WATER' }
+  | { type: 'HARVEST' };
 
 export function emptyIntent(): PlayerIntent {
   return {
