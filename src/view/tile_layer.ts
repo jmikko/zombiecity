@@ -7,7 +7,9 @@ import { plankCount } from '../sim/world/construction';
 import { stairProgress, findRunAt, type StairRun } from '../sim/world/stairs';
 import { WallMat } from '../data/materials';
 import { BEAM_CONE_DEG, BEAM_RANGE } from '../sim/entities/rest_and_light';
-import type { TextureBank, WallState } from './textures';
+import type { TextureBank, TexEntry, WallState } from './textures';
+import { floorVariantCount, roofPalette, roofShape, variantOf, type RoofShape } from './art/variants';
+import { ROOF_PALETTES } from './art/roof_art';
 import { visibilityOf, tintFor, variantFor, bestSeen, type TileVisibility } from './lighting_mask';
 import { isCut, isLowWall, occludesViewer, FADE_ALPHA, type Cutaway } from './cutaway';
 import { depthFloor, depthStairs, depthWall, depthPlanks, depthFurniture } from './depth_sorter';
@@ -43,8 +45,8 @@ export class TileLayer {
 
   constructor(private scene: Container, private bank: TextureBank) {}
 
-  private sprite(key: string, x: number, y: number, z: number, tint: number, alpha: number, zIndex: number): void {
-    const e = this.bank.get(key);
+  private sprite(key: string | TexEntry, x: number, y: number, z: number, tint: number, alpha: number, zIndex: number): void {
+    const e = typeof key === 'string' ? this.bank.get(key) : key;
     if (!e) return;
     let s = this.pool[this.used];
     if (!s) {
@@ -108,6 +110,38 @@ export class TileLayer {
     return this.inView.has(b) ? 'ABOVE' : this.discovered.has(b) ? 'FOG' : 'UNSEEN';
   }
 
+  private roofs = new Map<number, RoofShape>();
+  private roofWorld: WorldGrid | null = null;
+
+  /** Hip-roof shape of a roof tile, from the contiguous roof run lengths (cached; roofs never change). */
+  private roofAt(world: WorldGrid, x: number, y: number, z: number): RoofShape {
+    if (this.roofWorld !== world) { this.roofs.clear(); this.roofWorld = world; }
+    const i = world.index(x, y, z);
+    let r = this.roofs.get(i);
+    if (!r) {
+      const run = (dx: number, dy: number): number => {
+        let n = 0;
+        while (n < 8 && world.has(x + dx * (n + 1), y + dy * (n + 1), z, TileFlags.ROOF)) n++;
+        return n;
+      };
+      r = roofShape(run(-1, 0), run(1, 0), run(0, -1), run(0, 1));
+      this.roofs.set(i, r);
+    }
+    return r;
+  }
+
+  /** Ambient-occlusion strips where a solid edge borders this floor tile. */
+  private occlusion(world: WorldGrid, x: number, y: number, z: number, zIndex: number): void {
+    const solid = (ex: number, ey: number, edge: 'N' | 'W'): boolean => {
+      const s = edgeStructure(world, ex, ey, z, edge);
+      return s !== 'NONE' && world.get(edge === 'N' ? 'northId' : 'westId', ex, ey, z) !== WallMat.RAILING;
+    };
+    if (solid(x, y, 'N')) this.sprite('ao:N', x, y, z, 0xffffff, 1, zIndex);
+    if (solid(x, y, 'W')) this.sprite('ao:W', x, y, z, 0xffffff, 1, zIndex);
+    if (solid(x, y + 1, 'N')) this.sprite('ao:S', x, y, z, 0xffffff, 1, zIndex);
+    if (solid(x + 1, y, 'W')) this.sprite('ao:E', x, y, z, 0xffffff, 1, zIndex);
+  }
+
   rebuild(world: WorldGrid, v: TileView): void {
     this.used = 0;
     this.scanBuildings(world, v);
@@ -128,7 +162,7 @@ export class TileLayer {
     const fade = (isWall: boolean): number => (occludesViewer(c, x, y, z, isWall) ? FADE_ALPHA : 1);
     if (vis === 'UNSEEN' && z > 0 && z === c.level && (f & TileFlags.SOLID_FLOOR)) {
       // Unexplored floor on the viewer's storey hides the storey below.
-      this.sprite(`floor:${world.get('floorId', x, y, z)}:normal`, x, y, z, 0x000000, 1, depthFloor(x, y, z));
+      this.sprite('void', x, y, z, 0xffffff, 1, depthFloor(x, y, z));
     }
     if (!ownCut && vis !== 'UNSEEN') {
       const tint = vis === 'VISIBLE' && inBeam(v, x, y, z) ? BEAM_TINT : tintFor(vis, v.ambient, interior);
@@ -138,9 +172,14 @@ export class TileLayer {
         const run = world.stairs[ri] as StairRun | undefined;
         const k = run ? Math.min(2, Math.max(0, Math.floor(stairProgress(run, x + 0.5, y + 0.5) * 3))) : 0;
         this.sprite(`stair:${k}:${variant}`, x, y, z, tint, fade(false), depthStairs(x, y, z));
-      } else if (f & (TileFlags.SOLID_FLOOR | TileFlags.ROOF)) {
+      } else if (f & TileFlags.ROOF) {
+        const pal = roofPalette(world.get('buildingId', x, y, z), ROOF_PALETTES.length);
+        this.sprite(this.bank.roof(this.roofAt(world, x, y, z), pal, variant), x, y, z, tint, above ? fade(false) : 1, depthFloor(x, y, z));
+      } else if (f & TileFlags.SOLID_FLOOR) {
         const id = world.get('floorId', x, y, z);
-        this.sprite(`floor:${id}:${variant}`, x, y, z, tint, above ? fade(false) : 1, depthFloor(x, y, z));
+        const k = variantOf(x, y, floorVariantCount(id));
+        this.sprite(`floor:${id}:${k}:${variant}`, x, y, z, tint, above ? fade(false) : 1, depthFloor(x, y, z));
+        this.occlusion(world, x, y, z, depthFloor(x, y, z) + 1);
       }
       const fid = world.get('furnitureId', x, y, z);
       if (fid > 0) this.sprite(`furn:${fid}:${variant}`, x, y, z, tint, fade(true), depthFurniture(x, y, z));
@@ -170,12 +209,18 @@ export class TileLayer {
     const interior = world.has(x, y, z, TileFlags.INTERIOR_TILE) || world.has(nx, ny, z, TileFlags.INTERIOR_TILE);
     const lit = vis === 'VISIBLE' && (inBeam(v, x, y, z) || inBeam(v, nx, ny, z));
     const tint = lit ? BEAM_TINT : tintFor(vis, v.ambient, interior);
-    if (mat !== WallMat.RAILING && isLowWall(world, v.cut, x, y, z, edge)) {
-      const low = s === 'WINDOW' ? 'window' : s === 'DOOR' ? 'door' : 'solid';
-      this.sprite(`low:${edge}:${mat}:${low}:${variantFor(vis)}`, x, y, z, tint, 1, depthWall(x, y, z, edge));
+    if (mat === WallMat.RAILING) {
+      this.sprite(`rail:${edge}:${variantFor(vis)}`, x, y, z, tint, alpha, depthWall(x, y, z, edge));
       return;
     }
-    this.sprite(`wall:${edge}:${mat}:${st}:${variantFor(vis)}`, x, y, z, tint, alpha, depthWall(x, y, z, edge));
+    // The camera sees the face toward tile (x, y): its interior finish if that tile is indoors.
+    const side = world.has(x, y, z, TileFlags.INTERIOR_TILE) ? 'in' : 'out';
+    if (isLowWall(world, v.cut, x, y, z, edge)) {
+      const low = s === 'WINDOW' ? 'window' : s === 'DOOR' ? 'door' : 'solid';
+      this.sprite(`low:${edge}:${mat}:${low}:${side}:${variantFor(vis)}`, x, y, z, tint, 1, depthWall(x, y, z, edge));
+      return;
+    }
+    this.sprite(`wall:${edge}:${mat}:${st}:${side}:${variantFor(vis)}`, x, y, z, tint, alpha, depthWall(x, y, z, edge));
     if (barricadeHp(world, x, y, z, edge) > 0) {
       const n = Math.min(4, plankCount(world, { x, y, z, edge }));
       this.sprite(`planks:${edge}:${n}`, x, y, z, tint, alpha, depthPlanks(x, y, z));
