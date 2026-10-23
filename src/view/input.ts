@@ -37,16 +37,18 @@ export class InputController {
     window.addEventListener('blur', () => { this.down.clear(); this.rmb = false; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointermove', (e) => this.trackMouse(e));
-    canvas.addEventListener('pointerdown', (e) => {
+    // mousedown (not pointerdown): chorded buttons, e.g. LMB while RMB is held to aim,
+    // only produce pointermove events in the Pointer Events model.
+    canvas.addEventListener('mousedown', (e) => {
       this.trackMouse(e);
       if (e.button === 2) this.rmb = true;
       if (e.button === 0) this.lmbPressed = true;
     });
-    window.addEventListener('pointerup', (e) => { if (e.button === 2) this.rmb = false; });
+    window.addEventListener('mouseup', (e) => { if (e.button === 2) this.rmb = false; });
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.onWheel(e.deltaY); }, { passive: false });
   }
 
-  private trackMouse(e: PointerEvent): void {
+  private trackMouse(e: MouseEvent): void {
     const r = this.canvas.getBoundingClientRect();
     this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top };
   }
