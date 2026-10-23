@@ -1,0 +1,94 @@
+import { describe, it, expect } from 'vitest';
+import { tileHash, mix32, variantOf, floorVariantCount, artRng, roofShape, roofKey, ROOF_CAP_TILES } from '../src/view/art/variants';
+import { FloorMat } from '../src/data/materials';
+
+describe('procedural art variants', () => {
+  it('uses the brief hash and is deterministic', () => {
+    expect(tileHash(3, 5)).toBe(((3 * 73856093) ^ (5 * 19349663)) >>> 0);
+    expect(variantOf(10, 20, 4)).toBe(variantOf(10, 20, 4));
+    expect(mix32(12345)).toBe(mix32(12345));
+  });
+
+  it('spreads variants evenly without diagonal stripes', () => {
+    const n = 4;
+    const counts = [0, 0, 0, 0];
+    let sameAsDiagonal = 0;
+    for (let x = 0; x < 64; x++) {
+      for (let y = 0; y < 64; y++) {
+        const v = variantOf(x, y, n);
+        counts[v]!++;
+        if (v === variantOf(x + 1, y + 1, n)) sameAsDiagonal++;
+      }
+    }
+    for (const c of counts) expect(c / 4096).toBeGreaterThan(0.2);
+    expect(sameAsDiagonal / 4096).toBeLessThan(0.35);
+  });
+
+  it('every floor material has at least one variant and single-variant tiles return 0', () => {
+    for (const id of Object.values(FloorMat)) expect(floorVariantCount(id)).toBeGreaterThanOrEqual(1);
+    expect(variantOf(7, 9, 1)).toBe(0);
+  });
+
+  it('artRng is a reproducible stream in [0, 1)', () => {
+    const a = artRng(42);
+    const b = artRng(42);
+    for (let i = 0; i < 50; i++) {
+      const v = a();
+      expect(v).toBe(b());
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+});
+
+describe('hip roof heights', () => {
+  it('is zero at the eaves and rises toward the middle', () => {
+    // Tile in the south-west corner of an 8x8 roof.
+    const corner = roofShape(0, 7, 7, 0);
+    expect(corner.sw).toBe(0);
+    expect(corner.nw).toBe(0);
+    expect(corner.se).toBe(0);
+    expect(corner.ne).toBe(1);
+    expect(corner.edgeS).toBe(true);
+    expect(corner.edgeE).toBe(false);
+    // Centre tiles of an 8x8 roof meet at the ridge height 4.
+    const mid = roofShape(3, 4, 3, 4);
+    expect(mid.se).toBe(4);
+  });
+
+  it('adjacent tiles share corner heights (continuous surface)', () => {
+    const W = 6;
+    const D = 9;
+    for (let x = 0; x < W; x++) {
+      for (let y = 0; y < D; y++) {
+        const a = roofShape(x, W - 1 - x, y, D - 1 - y);
+        if (x + 1 < W) {
+          const b = roofShape(x + 1, W - 2 - x, y, D - 1 - y);
+          expect(b.nw).toBe(a.ne);
+          expect(b.sw).toBe(a.se);
+        }
+        if (y + 1 < D) {
+          const c = roofShape(x, W - 1 - x, y + 1, D - 2 - y);
+          expect(c.nw).toBe(a.sw);
+          expect(c.ne).toBe(a.se);
+        }
+      }
+    }
+  });
+
+  it('caps large buildings with a flat top and keys shapes compactly', () => {
+    const big = roofShape(10, 10, 10, 10);
+    expect(big.c).toBe(ROOF_CAP_TILES);
+    expect(big.nw).toBe(ROOF_CAP_TILES);
+    expect(roofKey(big)).toBe(roofKey(roofShape(12, 9, 11, 20)));
+  });
+});
+
+describe('furniture art coverage', () => {
+  it('every furniture registry key has a dedicated silhouette', async () => {
+    const { FURNITURE } = await import('../src/data/furniture_registry');
+    const { FURNITURE_ART_KEYS } = await import('../src/view/art/furniture_art');
+    const missing = [...FURNITURE.values()].map((d) => d.key).filter((k) => !FURNITURE_ART_KEYS.has(k));
+    expect(missing).toEqual([]);
+  });
+});

@@ -10,7 +10,7 @@ import { DEFAULT_BINDINGS, type ActionId } from './prefs';
  */
 export type HotkeyHandler = (code: string) => boolean;
 
-const GAME_KEYS = new Set(['Space', 'F2', 'F5', 'F9', 'Tab', 'Slash', 'Escape']);
+const GAME_KEYS = new Set(['Space', 'F2', 'F4', 'F5', 'F9', 'Tab', 'Slash', 'Escape']);
 
 export class InputController {
   private down = new Set<string>();

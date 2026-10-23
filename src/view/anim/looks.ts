@@ -1,0 +1,62 @@
+import { actorHash } from '../art/variants';
+import type { Build } from './skeleton';
+
+/** Pure per-actor appearance: build, hair style and clothing colours from an id hash. */
+
+export interface Appearance {
+  build: Build;
+  zombie: boolean;
+  hair: number;     // 0 short, 1 long, 2 bald, 3 cap
+  stains: number;   // zombie blood pattern 0..2
+  pants: number;
+  shirt: number;
+  skin: number;
+  hairColor: number;
+  marker: number | null;
+}
+
+const SHIRTS = [0x7a3a34, 0x3e5a7a, 0x4f6a3e, 0x8a7a4a, 0x5a4a6a, 0x9a9a92, 0x2e3a4a, 0xa0603a];
+const PANTS = [0x2e3a52, 0x3a3a3c, 0x4a3e2e, 0x5a5a50, 0x24303e];
+const SKIN = [0xe0b48a, 0xc8936a, 0x9a6a48, 0xf0c8a0, 0x6e4a32];
+const HAIR = [0x2a1e14, 0x5a3a20, 0x8a6a3a, 0x1a1a1a, 0x9a9590, 0xb08040];
+
+export const PLAYER_SHIRT = 0x3d6fb5;
+export const NPC_SHIRTS: Record<string, { shirt: number; marker: number }> = {
+  FRIENDLY_TRADER: { shirt: 0x3f9a5a, marker: 0x9cf0b0 },
+  CAUTIOUS_NEUTRAL: { shirt: 0xb59a3d, marker: 0xf0e09c },
+  HOSTILE_RAIDER: { shirt: 0xa8352f, marker: 0xff9c9c },
+};
+
+const pick = (arr: number[], h: number): number => arr[h % arr.length] as number;
+
+/** Mix a colour toward grey-brown grime (zombie clothing). */
+export function grime(c: number, amount: number): number {
+  const mix = (v: number, t: number): number => Math.round(v + (t - v) * amount);
+  return (mix((c >> 16) & 255, 0x5a) << 16) | (mix((c >> 8) & 255, 0x52) << 8) | mix(c & 255, 0x44);
+}
+
+export function humanLook(id: number, shirt: number | null, marker: number | null): Appearance {
+  const h = actorHash(id);
+  return {
+    build: 'HUMAN', zombie: false, hair: (h >>> 3) % 4, stains: 0,
+    shirt: shirt ?? pick(SHIRTS, h >>> 5), pants: pick(PANTS, h >>> 9), skin: pick(SKIN, h >>> 13), hairColor: pick(HAIR, h >>> 17), marker,
+  };
+}
+
+const BUILD_OF: Record<string, Build> = {
+  SHAMBLER: 'SHAMBLER', SPRINTER: 'SPRINTER', BRUTE: 'BRUTE', SCREAMER: 'SCREAMER', CRAWLER: 'CRAWLER', RIOT: 'RIOT', BLOATER: 'BLOATER', STALKER: 'STALKER',
+};
+
+export function zombieLook(id: number, type: string, skinColor: number): Appearance {
+  const h = actorHash(id);
+  if (type === 'RIOT') {
+    // Riot cop: dark armoured uniform and a helmet (cap-style hair layer).
+    return { build: 'RIOT', zombie: true, hair: 3, stains: (h >>> 7) % 3, shirt: 0x2f3d58, pants: 0x222a38, skin: grime(skinColor, 0.15), hairColor: 0x1c2230, marker: null };
+  }
+  if (type === 'BLOATER') skinColor = 0x8f9a4a;
+  return {
+    build: BUILD_OF[type] ?? 'SHAMBLER', zombie: true, hair: (h >>> 3) % 3, stains: (h >>> 7) % 3,
+    shirt: grime(pick(SHIRTS, h >>> 5), 0.45), pants: grime(pick(PANTS, h >>> 9), 0.35),
+    skin: grime(skinColor, 0.15) , hairColor: grime(pick(HAIR, h >>> 17), 0.4), marker: null,
+  };
+}

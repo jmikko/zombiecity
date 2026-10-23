@@ -45,7 +45,7 @@ export class HudOverlay {
     this.objective = el('div', 'hud-objective', this.root);
   }
 
-  update(sim: Simulation, extra: { debug: boolean; renderer: string; fps: number; paused: boolean }): void {
+  update(sim: Simulation, extra: { debug: boolean; renderer: string; fps: number; paused: boolean; perf?: string }): void {
     const s = sim.state;
     const p = s.player;
     const v = p.vitals;
@@ -64,7 +64,8 @@ export class HudOverlay {
     const lvl = viewLevel(p.actor);
     setHtml(this.clock, `<div class="clock-time">${esc(formatTime(s.clock))}</div><div class="clock-sub">${amb > 0.6 ? '☀ Day' : amb > 0.3 ? '◐ Dusk' : '☾ Night'} · Floor ${lvl}${extra.paused ? ' · <b>PAUSED</b>' : ''}</div>` +
       envLine(sim) +
-      (extra.debug ? `<div class="clock-sub">${esc(extra.renderer)} · ${extra.fps.toFixed(0)} fps · zombies ${s.zombies.filter((z) => !z.actor.dead).length} · hordes ${s.director.hordes.length}</div>` : ''));
+      (extra.debug ? `<div class="clock-sub">${esc(extra.renderer)} · ${extra.fps.toFixed(0)} fps · zombies ${s.zombies.filter((z) => !z.actor.dead).length} · hordes ${s.director.hordes.length}</div>` +
+        (extra.perf ? `<div class="clock-sub perf">${esc(extra.perf)}</div>` : '') : ''));
     const w = weaponOf(p.equipped);
     const name = p.equipped ? ITEMS.get(p.equipped)?.name ?? p.equipped : 'Fists';
     const ammo = w.kind === 'FIREARM' && w.ammoItem ? ` · ${p.loadedAmmo}/${w.magazine} (+${countOf(p.inventory.items, w.ammoItem)})` : '';
@@ -93,7 +94,7 @@ export class HudOverlay {
     }).join(''));
     const k = (a: string): string => `<kbd>${esc(this.key(a))}</kbd>`;
     setHtml(this.help, this.showHelp
-      ? `<b>Controls</b> <span class="dim">(${k('help')} to hide)</span><br>${k('up')}${k('left')}${k('down')}${k('right')} move ${k('sprint')} sprint ${k('sneak')} sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire/throw ${k('shove')} shove/stomp<br>${k('interact')} interact / sleep ${k('barricade')} barricade ${k('reload')} reload<br>${k('flashlight')} flashlight ${k('grab')} lift furniture ${k('lock')} lock door<br>${k('health')} health ${k('inventory')} inventory ${k('character')} skills ${k('trade')} trade<br>${k('map')} map ${k('journal')} journal ${k('mute')} mute <kbd>Esc</kbd> menu <kbd>Wheel</kbd> zoom<br>${k('quicksave')}/${k('quickload')} quick save/load ${k('debug')} debug`
+      ? `<b>Controls</b> <span class="dim">(${k('help')} to hide)</span><br>${k('up')}${k('left')}${k('down')}${k('right')} move ${k('sprint')} sprint ${k('sneak')} sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire/throw ${k('shove')} shove/stomp<br>${k('interact')} interact / sleep ${k('barricade')} barricade ${k('reload')} reload<br>${k('flashlight')} flashlight ${k('grab')} lift furniture ${k('lock')} lock door<br>${k('health')} health ${k('inventory')} inventory ${k('character')} skills ${k('trade')} trade<br>${k('map')} map ${k('journal')} journal ${k('mute')} mute <kbd>Esc</kbd> menu <kbd>Wheel</kbd> zoom<br>${k('quicksave')}/${k('quickload')} quick save/load ${k('debug')} debug <kbd>F4</kbd> weather preview`
       : `${k('help')} help`);
     setHtml(this.objective, objectiveLine(sim));
   }

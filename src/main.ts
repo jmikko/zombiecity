@@ -160,6 +160,11 @@ class Game {
       return true;
     }
     if (this.pause.open) return true;
+    if (code === 'F4') {
+      const mode = this.renderer.weather.cycle();
+      this.sim?.bus.emit('MESSAGE', { text: mode === 'clear' ? 'Weather preview off (F4).' : `Weather preview: ${mode} (F4).`, tone: 'info' });
+      return true;
+    }
     switch (actionFor(this.prefs, code)) {
       case 'health': this.body.toggle(); return true;
       case 'inventory': if (this.inv.open) this.inv.close(); else this.inv.show(null); return true;
@@ -212,7 +217,8 @@ class Game {
     this.uiTimer -= dt;
     if (this.uiTimer <= 0) {
       this.uiTimer = UI_INTERVAL;
-      this.hud.update(sim, { debug: this.renderer.debug.enabled, renderer: this.renderer.rendererName, fps: this.fps, paused: this.paused });
+      const debug = this.renderer.debug.enabled;
+      this.hud.update(sim, { debug, renderer: this.renderer.rendererName, fps: this.fps, paused: this.paused, perf: debug ? this.renderer.perfLine() : undefined });
       this.body.update(sim);
       this.inv.update(sim);
       this.char.update(sim);
