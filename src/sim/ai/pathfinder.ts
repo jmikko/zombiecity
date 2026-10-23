@@ -1,6 +1,6 @@
 import { TileFlags } from '../../core/types';
 import type { WorldGrid } from '../world/chunk_manager';
-import { tileWalkable, edgeBetween, edgeStructure, barricadeHp, isEdgeOpen, isLocked } from '../world/tile_flags';
+import { tileWalkable, edgeStructure, barricadeHp, isEdgeOpen, isLocked } from '../world/tile_flags';
 import { runLanding, runTop, type StairRun } from '../world/stairs';
 import { BinaryHeap } from './binary_heap';
 import { furnitureDef } from '../../data/furniture_registry';
@@ -74,9 +74,19 @@ export function bashableFurniture(world: WorldGrid, x: number, y: number, z: num
 }
 
 /** Cost to cross between two orthogonal neighbours (Infinity = impassable). */
+const EDGE_N = TileFlags.WALL_NORTH | TileFlags.WINDOW_NORTH | TileFlags.DOOR_NORTH;
+const EDGE_W = TileFlags.WALL_WEST | TileFlags.WINDOW_WEST | TileFlags.DOOR_WEST;
+
 export function crossingCost(world: WorldGrid, ax: number, ay: number, bx: number, by: number, z: number, o: PathOptions): number {
-  const e = edgeBetween(ax, ay, bx, by, z);
-  if (!e) return Infinity;
+  // Fast path (no allocation): an edge with no structure on it costs 1.
+  let ex: number;
+  let ey: number;
+  let north: boolean;
+  if (ay === by && (ax - bx === 1 || bx - ax === 1)) { ex = ax > bx ? ax : bx; ey = ay; north = false; }
+  else if (ax === bx && (ay - by === 1 || by - ay === 1)) { ex = ax; ey = ay > by ? ay : by; north = true; }
+  else return Infinity;
+  if ((world.flags(ex, ey, z) & (north ? EDGE_N : EDGE_W)) === 0) return 1;
+  const e = { x: ex, y: ey, edge: (north ? 'N' : 'W') as 'N' | 'W' };
   const kind = edgeStructure(world, e.x, e.y, z, e.edge);
   if (kind === 'NONE') return 1;
   if (kind === 'WALL') return Infinity;

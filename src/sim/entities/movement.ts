@@ -1,6 +1,6 @@
 import type { WorldGrid } from '../world/chunk_manager';
 import type { Actor } from './actor';
-import { edgeBlocksMovement, tileWalkable } from '../world/tile_flags';
+import { edgeBlocksMovement } from '../world/tile_flags';
 import { TileFlags } from '../../core/types';
 import { clamp } from '../../core/vec';
 import { stairProgress, positionAtProgress, isAxisNS, type StairRun } from '../world/stairs';
@@ -9,6 +9,10 @@ const MAX_SUBSTEP = 0.1;
 const RESOLVE_ITERATIONS = 2;
 
 interface Segment { ax: number; ay: number; bx: number; by: number; }
+
+const EDGE_N = TileFlags.WALL_NORTH | TileFlags.WINDOW_NORTH | TileFlags.DOOR_NORTH;
+const EDGE_W = TileFlags.WALL_WEST | TileFlags.WINDOW_WEST | TileFlags.DOOR_WEST;
+const STAND = TileFlags.SOLID_FLOOR | TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN;
 
 /**
  * Move an actor by (dx, dy) tiles with continuous circle-vs-thin-wall
@@ -29,6 +33,8 @@ export function moveActor(world: WorldGrid, a: Actor, dx: number, dy: number): v
 function flatStep(world: WorldGrid, a: Actor, dx: number, dy: number): void {
   const px = a.pos.x;
   const py = a.pos.y;
+  // One gather covers both axis moves: the scan keeps a tile of margin and a substep is <= 0.1 tiles.
+  gatherSegments(world, a, scratch);
   a.pos.x += dx;
   resolve(world, a, px, py);
   const qx = a.pos.x;
@@ -37,9 +43,21 @@ function flatStep(world: WorldGrid, a: Actor, dx: number, dy: number): void {
   tryEnterStairs(world, a);
 }
 
-/** Collect blocking segments around the actor on its level. */
+/** Segment objects are pooled: collision runs for every actor several times per tick. */
+const pool: Segment[] = [];
+let used = 0;
+
+function seg(out: Segment[], ax: number, ay: number, bx: number, by: number): void {
+  let s = pool[used];
+  if (!s) { s = { ax, ay, bx, by }; pool.push(s); } else { s.ax = ax; s.ay = ay; s.bx = bx; s.by = by; }
+  used++;
+  out.push(s);
+}
+
+/** Collect blocking segments around the actor on its level (one flags read per tile in the common case). */
 function gatherSegments(world: WorldGrid, a: Actor, out: Segment[]): void {
   out.length = 0;
+  used = 0;
   const z = a.level;
   const x0 = Math.floor(a.pos.x - a.radius) - 1;
   const x1 = Math.floor(a.pos.x + a.radius) + 1;
@@ -47,13 +65,15 @@ function gatherSegments(world: WorldGrid, a: Actor, out: Segment[]): void {
   const y1 = Math.floor(a.pos.y + a.radius) + 1;
   for (let ty = y0; ty <= y1; ty++) {
     for (let tx = x0; tx <= x1; tx++) {
-      if (edgeBlocksMovement(world, tx, ty, z, 'N')) out.push({ ax: tx, ay: ty, bx: tx + 1, by: ty });
-      if (edgeBlocksMovement(world, tx, ty, z, 'W')) out.push({ ax: tx, ay: ty, bx: tx, by: ty + 1 });
-      if (!tileWalkable(world, tx, ty, z)) {
-        out.push({ ax: tx, ay: ty, bx: tx + 1, by: ty });
-        out.push({ ax: tx, ay: ty + 1, bx: tx + 1, by: ty + 1 });
-        out.push({ ax: tx, ay: ty, bx: tx, by: ty + 1 });
-        out.push({ ax: tx + 1, ay: ty, bx: tx + 1, by: ty + 1 });
+      const f = world.flags(tx, ty, z);
+      if ((f & EDGE_N) && edgeBlocksMovement(world, tx, ty, z, 'N')) seg(out, tx, ty, tx + 1, ty);
+      if ((f & EDGE_W) && edgeBlocksMovement(world, tx, ty, z, 'W')) seg(out, tx, ty, tx, ty + 1);
+      const walkable = world.inBounds(tx, ty, z) && !(f & TileFlags.BLOCKS_MOVEMENT) && (f & STAND) !== 0;
+      if (!walkable) {
+        seg(out, tx, ty, tx + 1, ty);
+        seg(out, tx, ty + 1, tx + 1, ty + 1);
+        seg(out, tx, ty, tx, ty + 1);
+        seg(out, tx + 1, ty, tx + 1, ty + 1);
       }
     }
   }
@@ -62,7 +82,6 @@ function gatherSegments(world: WorldGrid, a: Actor, out: Segment[]): void {
 const scratch: Segment[] = [];
 
 function resolve(world: WorldGrid, a: Actor, prevX: number, prevY: number): void {
-  gatherSegments(world, a, scratch);
   const r = a.radius;
   for (let it = 0; it < RESOLVE_ITERATIONS; it++) {
     let moved = false;

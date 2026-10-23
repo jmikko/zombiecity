@@ -159,8 +159,7 @@ export class MenuUi {
       powerShutoffDay: pwrVal !== undefined && pwrVal !== '' ? Number(pwrVal) : undefined,
       waterShutoffDay: wtrVal !== undefined && wtrVal !== '' ? Number(wtrVal) : undefined,
     } : undefined;
-    this.hooks.start({
-      custom,
+    const opts: NewGameOptions = {
       seed,
       map: q<HTMLSelectElement>('#m-map').value as MapKind,
       occupation: q<HTMLSelectElement>('#m-occ').value,
@@ -168,8 +167,11 @@ export class MenuUi {
       mode,
       difficulty: (radio('diff') || 'SURVIVOR') as DifficultyId,
       livingWorld: q<HTMLInputElement>('#m-living').checked,
-    });
-    this.hide();
+      custom,
+    };
+    // Show progress first: planning the county and generating the home sectors takes a moment.
+    this.card(`<h2>${opts.map === 'county' ? 'Generating the county…' : 'Generating…'}</h2><div class="dim">Seed ${opts.seed}</div>`);
+    setTimeout(() => { this.hooks.start(opts); this.hide(); }, 40);
   }
 }
 

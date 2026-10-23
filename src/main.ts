@@ -116,6 +116,8 @@ class Game {
   }
 
   private quitToTitle(): void {
+    // Leaving mid-run keeps the run: it goes to the autosave slot.
+    if (this.sim && !this.sim.state.gameOver) void this.saveTo('auto', true);
     this.sim = null;
     for (const p of [this.body, this.char, this.map, this.journal]) p.toggle(false);
     this.inv.close();
@@ -211,6 +213,8 @@ class Game {
       }
       if (steps === cap) this.acc = 0;
       this.maybeAutosave(sim);
+    } else {
+      this.input.clearLatched();
     }
     this.renderer.render(sim, dt);
     this.audio.update(dt);

@@ -180,8 +180,10 @@ export function furnishAll(ctx: SectorCtx): void {
   for (const p of ctx.buildings) furnishBuilding(ctx.world, ctx.rng, p, ctx.containers);
   if (ctx.lootMult !== 1) {
     for (const c of ctx.containers) {
-      for (const s of c.loot) if (s.count > 1) s.count = Math.max(1, Math.round(s.count * ctx.lootMult));
-      if (ctx.lootMult < 1 && c.loot.length > 1 && ctx.rng.chance(1 - ctx.lootMult)) c.loot.pop();
+      const keep = c.keep ?? [];
+      for (const s of c.loot) if (s.count > 1 && !keep.includes(s.itemId)) s.count = Math.max(1, Math.round(s.count * ctx.lootMult));
+      const last = c.loot[c.loot.length - 1];
+      if (ctx.lootMult < 1 && last && c.loot.length > 1 && !keep.includes(last.itemId) && ctx.rng.chance(1 - ctx.lootMult)) c.loot.pop();
     }
   }
 }

@@ -1,5 +1,5 @@
 import { Rng } from '../../core/rng';
-import { TileFlags } from '../../core/types';
+import { TileFlags, type EdgeRef } from '../../core/types';
 import { WorldGrid } from './chunk_manager';
 import { FloorMat } from '../../data/materials';
 import { BUILDINGS, NEIGHBORHOOD_LOTS, CAR_LOOT, type BuildingKind } from '../../data/buildings_registry';
@@ -80,6 +80,8 @@ export function frontPath(world: WorldGrid, plan: BuildingPlan, lot: Rect): void
 }
 
 export function furnishBuilding(world: WorldGrid, rng: Rng, plan: BuildingPlan, containers: ContainerSpawn[]): void {
+  const first = containers.length;
+  const pending = [...BUILDINGS[plan.kind].guaranteed];
   for (let z = 0; z < plan.floors; z++) {
     const blocked = doorClearance(plan.doors, z);
     const stairTiles: string[] = [];
@@ -99,13 +101,39 @@ export function furnishBuilding(world: WorldGrid, rng: Rng, plan: BuildingPlan, 
       });
       const fc: FurnishContext = { world, rng, blocked, entrances: [...entrances, ...stairTiles], containers };
       const made = furnishRoom(fc, room);
-      for (const g of BUILDINGS[plan.kind].guaranteed) {
-        if (g.room === room.type && made[0] && !made[0].loot.some((s) => s.itemId === g.items[0]?.itemId)) {
-          for (const it of g.items) addItem(made[0].loot, it.itemId, it.count);
-        }
+      const g = pending.find((it) => it.room === room.type);
+      if (g && made[0]) {
+        for (const it of g.items) addItem(made[0].loot, it.itemId, it.count);
+        made[0].keep = g.items.map((it) => it.itemId);
+        pending.splice(pending.indexOf(g), 1);
       }
     }
   }
+  // A guaranteed room that got no container still delivers: any container of the building, else a crate.
+  for (const g of pending) {
+    let c = containers.slice(first)[0];
+    if (!c) {
+      const room = plan.rooms.find((r) => r.type === g.room && r.z === 0) ?? plan.rooms.find((r) => r.z === 0);
+      const spot = room && freeInteriorTile(world, room.rect, plan.doors);
+      if (!spot) continue;
+      placeFurniture(world, spot.x, spot.y, 0, furnitureByKey('CRATE').id);
+      c = { x: spot.x, y: spot.y, z: 0, loot: [] };
+      containers.push(c);
+    }
+    for (const it of g.items) addItem(c.loot, it.itemId, it.count);
+    c.keep = [...(c.keep ?? []), ...g.items.map((it) => it.itemId)];
+  }
+}
+
+function freeInteriorTile(world: WorldGrid, r: Rect, doors: readonly EdgeRef[]): { x: number; y: number } | null {
+  const clear = doorClearance(doors, 0);
+  for (let y = r.y0; y < r.y1; y++) {
+    for (let x = r.x0; x < r.x1; x++) {
+      if (clear.has(`${x},${y}`) || !tileWalkable(world, x, y, 0) || world.has(x, y, 0, TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN)) continue;
+      return { x, y };
+    }
+  }
+  return null;
 }
 
 function decorateOutdoors(world: WorldGrid, rng: Rng, lots: Rect[], containers: ContainerSpawn[]): void {

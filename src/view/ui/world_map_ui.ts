@@ -28,6 +28,7 @@ export class WorldMapUi {
   private view: HTMLCanvasElement;
   private planSeed = -1;
   private zoom = 1;
+  private painted: unknown = null;   // the GameState whose parked chunks were painted once
   markers: MapMarker[] = [];
 
   constructor(parent: HTMLElement) {
@@ -37,7 +38,7 @@ export class WorldMapUi {
     this.root.innerHTML = `<div class="panel-head"><span id="map-title">Map</span><span>
       <button data-action="zoom" data-z="1">1×</button><button data-action="zoom" data-z="2">2×</button><button data-action="zoom" data-z="4">4×</button>
       <button data-action="close">✕</button></span></div><canvas class="map-canvas" width="576" height="576"></canvas>
-      <div class="map-legend dim small">You: ▲ · Gold: objectives · Detailed areas are places you have seen</div>`;
+      <div class="map-legend dim small">North is up (in the game view north points up-right) · You: ▲ · Gold: objective · Detailed areas: places you have seen</div>`;
     this.view = this.root.querySelector('canvas') as HTMLCanvasElement;
     onAction(this.root, (a, d) => {
       if (a === 'close') this.toggle(false);
@@ -92,15 +93,25 @@ export class WorldMapUi {
     g.beginPath(); g.moveTo(0, hy); g.lineTo(size, hy); g.stroke();
   }
 
-  /** Paint seen ground-floor tiles of every existing chunk into the detail layer. */
+  /**
+   * Paint seen ground-floor tiles into the detail layer: every existing chunk
+   * once per game (that wakes parked chunks), then only chunks in memory.
+   */
   private paintDetail(sim: Simulation): void {
     const w = sim.state.world;
     const g = this.detail.getContext('2d') as CanvasRenderingContext2D;
+    const all = this.painted !== sim.state;
+    if (all) g.clearRect(0, 0, this.detail.width, this.detail.height);
+    this.painted = sim.state;
     const img = g.getImageData(0, 0, this.detail.width, this.detail.height);
     const data = img.data;
-    for (let cy = 0; cy < w.chunksY; cy++) {
-      for (let cx = 0; cx < w.chunksX; cx++) {
-        if (!w.hasChunk(cx, cy)) continue;
+    const chunks: number[] = [];
+    if (all) { for (let i = 0; i < w.chunksX * w.chunksY; i++) if (w.hasChunk(i % w.chunksX, Math.floor(i / w.chunksX))) chunks.push(i); }
+    else chunks.push(...w.loadedChunks());
+    for (const ci of chunks) {
+      const cx = ci % w.chunksX;
+      const cy = Math.floor(ci / w.chunksX);
+      {
         for (let ty = 0; ty < CHUNK_SIZE; ty += PX) {
           for (let tx = 0; tx < CHUNK_SIZE; tx += PX) {
             const x = cx * CHUNK_SIZE + tx;
