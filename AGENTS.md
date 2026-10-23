@@ -8,7 +8,7 @@
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
 > **Status:** Phases 1–7 and 9 implemented (Phase 8, Graphics v1, is in progress on `claude/graphics-v1`);
-> `npm run check` = 3 strict typechecks + 148 Vitest tests.
+> `npm run check` = 3 strict typechecks + 154 Vitest tests.
 
 ---
 
@@ -96,6 +96,7 @@ project-root/
     │   │   ├── wearables.ts  item_condition.ts        # Clothing/armour/bags; weapon durability
     │   │   ├── food.ts  crafting.ts  locks.ts         # Spoilage/cooking; recipes; locked doors
     │   │   ├── throwables.ts                          # Alarm clocks, firecrackers, Molotovs, fire
+    │   │   ├── item_info.ts                           # Read-only UI facts: spoil clocks, condition, gear compare, notes
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -378,7 +379,15 @@ helmet is worn), Stalker (fast; sees a lit flashlight from any direction at 2.2�
 in the school/church. Cautious survivors join for a gift worth ≥ 25 (max 2 companions); companions
 follow (sprinting to catch up) or hold position, fight nearby zombies, swap items for free and shrug
 off friendly fire. Raiders hunt the player and companions and alert gang members within 30 tiles.
-Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_survivors`.
+**Item info UI** (pure helpers in `item_info.ts`, rendered by `item_rows.ts`): perishables show
+"fresh · 9h" → "stale in 4h" (≤ 6 h, yellow) → "stale · rots in 16h" → "rotten"; non-perishable
+food shows "keeps". Weapons and protective clothing show a condition bar (green > 60 %, yellow,
+red ≤ 25 %; "about to break" ≤ 15 %) and the HUD shows the held weapon's condition; the player is
+warned once when it drops to 25 %. Unworn clothing in any list shows slot, condition-scaled
+bite/scratch block and ▲/▼/= vs the worn piece. Notes explain missing can openers, raw food,
+throw range/effect and repair amount. The H screen lists the pieces covering each region and
+marks unprotected regions with a dashed outline.
+Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_survivors`, `item_info`.
 
 ---
 

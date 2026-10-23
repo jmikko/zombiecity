@@ -1,10 +1,12 @@
 import { ITEMS } from '../../data/items_registry';
 import { WEAR_SLOTS } from '../../data/item_types';
-import type { PlayerState } from '../../sim/game_state';
+import type { Human, PlayerState } from '../../sim/game_state';
 import type { ItemStack } from '../../sim/entities/inventory';
-import { freshness } from '../../sim/entities/food';
-import { conditionOf, maxConditionOf } from '../../sim/entities/item_condition';
-import { wearStats, wornCondition } from '../../sim/entities/wearables';
+import { wearStats } from '../../sim/entities/wearables';
+import {
+  freshnessInfo, conditionFraction, compareToWorn, effectiveDefence, itemNotes,
+  LOW_CONDITION, SPOIL_SOON_HOURS, type FreshInfo,
+} from '../../sim/entities/item_info';
 import { esc } from './dom';
 
 /** Shared item-row rendering for the inventory, container and trade views. */
@@ -13,23 +15,57 @@ export function btn(action: string, label: string, item = '', count = 1, enabled
   return `<button data-action="${action}" data-item="${esc(item)}" data-count="${count}" ${enabled ? '' : 'disabled'}${title ? ` title="${esc(title)}"` : ''}>${label}</button>`;
 }
 
-/** "Name ×3  72%  (stale)" with tooltips. */
-export function itemLabel(s: ItemStack, now: number): string {
-  const d = ITEMS.get(s.itemId);
-  let tag = '';
-  const max = maxConditionOf(s.itemId);
-  if (max !== undefined) tag += ` <span class="dim">${Math.round((conditionOf(s) / max) * 100)}%</span>`;
-  const f = freshness(s, now);
-  if (f === 'STALE') tag += ' <span class="warnc">(stale)</span>';
-  if (f === 'ROTTEN') tag += ' <span class="bad">(rotten)</span>';
-  return `<span class="iname" title="${esc(d?.description ?? '')}">${esc(d?.name ?? s.itemId)}${s.count > 1 ? ` ×${s.count}` : ''}${tag}</span>`;
+/** Game hours as "40m", "5h" or "3d". */
+export function hoursText(h: number): string {
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))}m`;
+  return h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`;
 }
 
-export function rows(items: readonly ItemStack[], now: number, buttons: (s: ItemStack) => string): string {
+function freshTag(f: FreshInfo): string {
+  const left = f.hoursLeft ?? 0;
+  if (f.state === 'FRESH') {
+    return left <= SPOIL_SOON_HOURS ? `<span class="warnc">stale in ${hoursText(left)}</span>` : `<span class="good">fresh · ${hoursText(left)}</span>`;
+  }
+  if (f.state === 'STALE') return `<span class="warnc">stale · rots in ${hoursText(left)}</span>`;
+  return '<span class="bad">rotten</span>';
+}
+
+/** Small coloured bar + percentage for anything that wears out. */
+export function conditionBar(frac: number): string {
+  const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
+  const cls = frac > 0.6 ? 'good' : frac > LOW_CONDITION ? 'warnc' : 'bad';
+  const col = frac > 0.6 ? '#7ac070' : frac > LOW_CONDITION ? '#d0a040' : '#d05040';
+  return `<span class="cbar"><span style="width:${pct}%;background:${col}"></span></span><span class="${cls} small">${pct}%</span>`;
+}
+
+const COMPARE: Record<string, string> = {
+  BETTER: '<span class="good" title="Better than what you wear">▲</span>',
+  WORSE: '<span class="bad" title="Worse than what you wear">▼</span>',
+  SAME: '<span class="dim" title="Same as what you wear">=</span>',
+  EMPTY_SLOT: '<span class="good" title="Nothing worn in that slot">▲</span>',
+};
+
+/** "Name ×3  [bar] 72%  fresh · 9h" plus a note line, from the viewpoint of `who`. */
+export function itemLabel(s: ItemStack, now: number, who: Human): string {
+  const d = ITEMS.get(s.itemId);
+  const tags: string[] = [];
+  const cmp = compareToWorn(who, s);
+  if (cmp) tags.push(COMPARE[cmp] as string);
+  const cond = conditionFraction(s);
+  if (cond !== null) tags.push(conditionBar(cond));
+  const f = freshnessInfo(s, now);
+  if (f) tags.push(freshTag(f));
+  else if (d?.food) tags.push('<span class="dim small">keeps</span>');
+  const notes = itemNotes(who, s).map((n) => `<span class="${n.tone === 'bad' ? 'bad' : n.tone === 'warn' ? 'warnc' : 'dim'}">${esc(n.text)}</span>`);
+  const name = `${esc(d?.name ?? s.itemId)}${s.count > 1 ? ` ×${s.count}` : ''}`;
+  return `<span class="iname" title="${esc(d?.description ?? '')}"><span class="itop">${name} ${tags.join(' ')}</span>${notes.length ? `<span class="inote">${notes.join(' · ')}</span>` : ''}</span>`;
+}
+
+export function rows(items: readonly ItemStack[], now: number, who: Human, buttons: (s: ItemStack) => string): string {
   if (items.length === 0) return '<div class="dim">Empty</div>';
   return items.map((s) => {
     const d = ITEMS.get(s.itemId);
-    return `<div class="item">${itemLabel(s, now)}<span class="iw">${((d?.weight ?? 0) * s.count).toFixed(1)}</span><span class="ib">${buttons(s)}</span></div>`;
+    return `<div class="item">${itemLabel(s, now, who)}<span class="iw">${((d?.weight ?? 0) * s.count).toFixed(1)}</span><span class="ib">${buttons(s)}</span></div>`;
   }).join('');
 }
 
@@ -56,9 +92,11 @@ export function wornSection(p: PlayerState): string {
     const s = p.worn[slot];
     if (!s) continue;
     const ws = wearStats(s.itemId);
-    const pct = ws ? Math.round((wornCondition(s) / ws.maxCondition) * 100) : 100;
-    const def = ws && ws.covers.length ? ` · bite ${Math.round(ws.bite * 100)}% / scratch ${Math.round(ws.scratch * 100)}%` : ws?.capacity ? ` · +${ws.capacity} kg` : '';
-    parts.push(`<div class="item"><span class="iname"><span class="dim">${slot.toLowerCase()}</span> ${esc(ITEMS.get(s.itemId)?.name ?? s.itemId)} <span class="dim">${pct}%${def}</span></span><span class="ib">${btn('unwear', 'Take off', slot)}</span></div>`);
+    const d = effectiveDefence(s);
+    const cond = conditionFraction(s);
+    const stats = d ? `bite ${Math.round(d.bite * 100)}% / scratch ${Math.round(d.scratch * 100)}%` : ws?.capacity ? `+${ws.capacity} kg` : '';
+    parts.push(`<div class="item"><span class="iname"><span class="itop"><span class="dim">${slot.toLowerCase()}</span> ${esc(ITEMS.get(s.itemId)?.name ?? s.itemId)} ${cond !== null ? conditionBar(cond) : ''}</span>` +
+      `${stats ? `<span class="inote dim">${stats}${ws?.faceGuard ? ' · face guard' : ''}</span>` : ''}</span><span class="ib">${btn('unwear', 'Take off', slot)}</span></div>`);
   }
   return `<h4>Wearing</h4>${parts.length ? parts.join('') : '<div class="dim">Nothing</div>'}`;
 }

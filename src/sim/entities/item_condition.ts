@@ -6,6 +6,9 @@ import { countOf, removeItem, type ItemStack } from './inventory';
 
 /** Melee weapon durability: wear on hits, breakage, and repair with tape/glue. */
 
+/** Condition fraction at which the player is warned that the held weapon is wearing out. */
+export const WORN_WARNING = 0.25;
+
 export function maxConditionOf(itemId: string): number | undefined {
   return ITEMS.get(itemId)?.maxCondition;
 }
@@ -23,9 +26,16 @@ export function equippedStack(h: Human): ItemStack | undefined {
 export function wearWeapon(ctx: SimContext, h: Human): void {
   const s = equippedStack(h);
   if (!s || maxConditionOf(s.itemId) === undefined) return;
-  s.condition = conditionOf(s) - 1;
-  if (s.condition > 0) return;
+  const max = maxConditionOf(s.itemId) as number;
+  const before = conditionOf(s);
+  s.condition = before - 1;
   const name = ITEMS.get(s.itemId)?.name ?? s.itemId;
+  if (s.condition > 0) {
+    if (h === ctx.state.player && before / max > WORN_WARNING && s.condition / max <= WORN_WARNING) {
+      message(ctx, `Your ${name.toLowerCase()} is badly worn. Repair it with duct tape or wood glue.`, 'warn');
+    }
+    return;
+  }
   h.inventory.items.splice(h.inventory.items.indexOf(s), 1);
   if (countOf(h.inventory.items, s.itemId) === 0) h.equipped = null;
   if (h === ctx.state.player) message(ctx, `Your ${name.toLowerCase()} breaks!`, 'danger');

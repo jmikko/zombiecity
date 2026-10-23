@@ -25,12 +25,12 @@ export function renderTrade(state: GameState, npc: NpcState, give: ItemStack[], 
   const tradeLabel = npc.companion ? 'Swap items' : 'Propose trade';
   return `${head}
     <div class="cols">
-      <div class="col"><h3>You</h3>${rows(p.inventory.items, now, (st) => btn('offer', 'Offer', st.itemId))}</div>
-      <div class="col"><h3>${title}</h3>${rows(npc.inventory.items, now, (st) => btn('want', 'Want', st.itemId))}</div>
+      <div class="col"><h3>You</h3>${rows(p.inventory.items, now, p, (st) => btn('offer', 'Offer', st.itemId))}</div>
+      <div class="col"><h3>${title}</h3>${rows(npc.inventory.items, now, p, (st) => btn('want', 'Want', st.itemId))}</div>
     </div>
     <div class="cols trade">
-      <div class="col"><h4>Your offer (value ${stacksValue(give).toFixed(0)})</h4>${rows(give, now, (st) => btn('unoffer', '−', st.itemId))}</div>
-      <div class="col"><h4>Their goods (value ${stacksValue(take).toFixed(0)}, asks ${q.required.toFixed(0)})</h4>${rows(take, now, (st) => btn('unwant', '−', st.itemId))}</div>
+      <div class="col"><h4>Your offer (value ${stacksValue(give).toFixed(0)})</h4>${rows(give, now, p, (st) => btn('unoffer', '−', st.itemId))}</div>
+      <div class="col"><h4>Their goods (value ${stacksValue(take).toFixed(0)}, asks ${q.required.toFixed(0)})</h4>${rows(take, now, p, (st) => btn('unwant', '−', st.itemId))}</div>
     </div>
     <div class="buttons">${btn('trade', tradeLabel, '', 1, q.ok)}${extra.join('')}</div>`;
 }

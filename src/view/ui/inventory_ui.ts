@@ -106,8 +106,8 @@ export class InventoryUi {
     const reach = c ? containerInReach(p, c) && c.searched : false;
     if (c && !reach) this.containerId = null;
     const ictx = { reach, stove: !!nearFurniture(s, p, 'STOVE'), toilet: !!nearFurniture(s, p, 'TOILET') };
-    const mine = rows(inv.items, now, (st) => playerItemButtons(p, st, ictx));
-    const theirs = reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${rows(c.items, now, (st) => btn('take', 'Take', st.itemId, st.count))}</div>` : '';
+    const mine = rows(inv.items, now, p, (st) => playerItemButtons(p, st, ictx));
+    const theirs = reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${rows(c.items, now, p, (st) => btn('take', 'Take', st.itemId, st.count))}</div>` : '';
     const canCrate = countOf(inv.items, 'Hammer') > 0 && countOf(inv.items, 'WoodenPlank') >= CRATE_PLANKS && countOf(inv.items, 'Nails') >= CRATE_NAILS;
     const molotov = RECIPES.find((r) => r.id === 'MOLOTOV');
     const craft = `<h4>Craft</h4><div class="buttons">${btn('crate', `Build crate (Hammer, ${CRATE_PLANKS} planks, ${CRATE_NAILS} nails)`, '', 1, canCrate, 'Builds on the tile you face')}` +

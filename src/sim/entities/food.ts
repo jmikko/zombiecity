@@ -15,7 +15,7 @@ import { viewLevel } from './actor';
 
 export type Freshness = 'FRESH' | 'STALE' | 'ROTTEN';
 export const COOK_TIME = 5;
-const BLADE_OPENERS = ['KitchenKnife', 'Machete', 'Screwdriver'];
+export const BLADE_OPENERS = ['KitchenKnife', 'Machete', 'Screwdriver'];
 
 /** Freshness of a perishable stack at game time `now` (null = never spoils). */
 export function freshness(stack: ItemStack, now: number): Freshness | null {

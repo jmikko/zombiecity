@@ -12,6 +12,9 @@ import { viewLevel } from '../../sim/entities/actor';
 import { hasFlashlight } from '../../sim/entities/rest_and_light';
 import { liftableInFront } from '../../sim/entities/carpentry';
 import { furnitureDef } from '../../data/furniture_registry';
+import { equippedStack } from '../../sim/entities/item_condition';
+import { conditionFraction, LOW_CONDITION, CRITICAL_CONDITION } from '../../sim/entities/item_info';
+import { conditionBar } from './item_rows';
 import { el, esc, setHtml, bar } from './dom';
 
 /** Always-on HUD: vitals, moodles, clock, weapon/ammo, prompts, message log. */
@@ -57,11 +60,14 @@ export class HudOverlay {
     const w = weaponOf(p.equipped);
     const name = p.equipped ? ITEMS.get(p.equipped)?.name ?? p.equipped : 'Fists';
     const ammo = w.kind === 'FIREARM' && w.ammoItem ? ` · ${p.loadedAmmo}/${w.magazine} (+${countOf(p.inventory.items, w.ammoItem)})` : '';
+    const held = equippedStack(p);
+    const cond = held ? conditionFraction(held) : null;
+    const condLine = cond === null ? '' : `<div class="weapon-cond"><span class="dim">condition</span>${conditionBar(cond)}${cond <= CRITICAL_CONDITION ? ' <span class="bad">about to break!</span>' : cond <= LOW_CONDITION ? ' <span class="warnc">worn — repair it</span>' : ''}</div>`;
     const action = p.action ? `<div class="action"><span>${esc(p.action.kind.toLowerCase())}…</span><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (p.action.elapsed / p.action.duration) * 100).toFixed(0)}%;background:#9ad08a"></div></div></div>` : '';
     const light = hasFlashlight(p)
       ? `<div class="clock-sub">🔦 ${p.flashlightOn ? '<b>ON</b>' : 'off'} · ${p.flashlightCharge.toFixed(0)}% <kbd>F</kbd></div>` : '';
     const carry = p.carrying ? `<div class="clock-sub warnc">Carrying ${esc(furnitureDef(p.carrying.furnitureId)?.name ?? 'furniture')} — <kbd>G</kbd> put down</div>` : '';
-    setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}</div><div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${carriedWeight(p).toFixed(1)}/${carryCapacity(p, skillLevel(p.skills, 'Strength')).toFixed(1)} kg</div>${light}${carry}${action}`);
+    setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}</div>${condLine}<div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${carriedWeight(p).toFixed(1)}/${carryCapacity(p, skillLevel(p.skills, 'Strength')).toFixed(1)} kg</div>${light}${carry}${action}`);
     const t = findInteractable(s, p);
     const npc = nearestTalkableNpc(s);
     const prompts: string[] = [];

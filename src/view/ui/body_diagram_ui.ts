@@ -4,6 +4,9 @@ import { BodyRegionId, type Wound } from '../../core/types';
 import { REGION_NAMES, region, effectiveBleed, type MedicalAction } from '../../sim/entities/body_health';
 import { injuredArms, meleeSpeedMult, aimScatterMult, moveSpeedMult, canSprint } from '../../sim/entities/body_penalties';
 import { countOf } from '../../sim/entities/inventory';
+import { regionCoverage, type Coverage } from '../../sim/entities/item_info';
+import { ITEMS } from '../../data/items_registry';
+import { conditionBar } from './item_rows';
 import { el, esc, setHtml, onAction } from './dom';
 
 /** H: anatomical inspection & treatment menu. */
@@ -36,6 +39,16 @@ function describe(w: Wound): string {
   return `<div class="wound"><b>${esc(w.type.replace('_', ' ').toLowerCase())}</b> — ${tags.join(', ') || 'untreated'} <span class="dim">(~${h.toFixed(1)} h to heal)</span></div>`;
 }
 
+function coverLine(c: Coverage): string {
+  const name = ITEMS.get(c.stack.itemId)?.name ?? c.stack.itemId;
+  return `<div class="cover">🛡 ${esc(name)} ${conditionBar(c.condition)} <span class="dim">bite ${Math.round(c.bite * 100)}% / scratch ${Math.round(c.scratch * 100)}%</span></div>`;
+}
+
+/** Best bite block among the pieces covering a region (for the grid badge). */
+function bestBite(cov: Coverage[]): number {
+  return cov.reduce((m, c) => Math.max(m, c.bite), 0);
+}
+
 export class BodyDiagramUi {
   readonly root: HTMLElement;
   selected: BodyRegionId = BodyRegionId.TorsoUpper;
@@ -64,10 +77,13 @@ export class BodyDiagramUi {
     const grid = LAYOUT.map((row) => row.map((id) => {
       if (!id) return '<div class="cell empty"></div>';
       const r = region(body, id);
+      const cov = regionCoverage(p, id);
       const sel = id === this.selected ? ' sel' : '';
-      return `<div class="cell${sel}" data-action="select" data-region="${id}" style="background:${woundColor(r.wounds)}">${esc(REGION_NAMES[id])}${r.wounds.length ? `<span class="count">${r.wounds.length}</span>` : ''}</div>`;
+      const shield = cov.length ? `<span class="shield" title="Best bite block">🛡${Math.round(bestBite(cov) * 100)}%</span>` : '';
+      return `<div class="cell${sel}${cov.length ? '' : ' bare'}" data-action="select" data-region="${id}" style="background:${woundColor(r.wounds)}">${esc(REGION_NAMES[id])}${r.wounds.length ? `<span class="count">${r.wounds.length}</span>` : ''}${shield}</div>`;
     }).join('')).join('');
     const r = region(body, this.selected);
+    const cover = regionCoverage(p, this.selected);
     const inv = p.inventory.items;
     const btn = (kind: MedicalAction, label: string, item: string | null): string => {
       const have = item ? countOf(inv, item) : 1;
@@ -81,6 +97,8 @@ export class BodyDiagramUi {
         <div class="body-detail">
           <h3>${esc(REGION_NAMES[this.selected])}</h3>
           ${r.wounds.length ? r.wounds.map(describe).join('') : '<div class="dim">No injuries.</div>'}
+          <h4>Protection</h4>
+          ${cover.length ? cover.map(coverLine).join('') : '<div class="warnc">Unprotected — nothing you wear covers this.</div>'}
           <div class="buttons">
             ${btn('BANDAGE', 'Bandage', 'Bandage')}
             ${btn('DIRTY_BANDAGE', 'Rag bandage', 'RippedSheet')}
@@ -91,7 +109,7 @@ export class BodyDiagramUi {
           </div>${busy}
           <div class="effects dim">
             Injured arms: ${injuredArms(body)} · swing speed ×${meleeSpeedMult(body).toFixed(2)} · aim scatter ×${aimScatterMult(body).toFixed(2)}<br>
-            Move speed ×${moveSpeedMult(body).toFixed(2)} · sprint ${canSprint(body) ? 'OK' : '<span class="bad">impossible</span>'}
+            Move speed ×${moveSpeedMult(body).toFixed(2)} · sprint ${canSprint(body) ? 'OK' : '<span class="bad">impossible</span>'}<br>🛡 = worn protection (best bite block) · dashed outline = unprotected
           </div>
         </div>
       </div>`);
