@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–19 implemented; `npm run check` = 3 strict typechecks + 282 Vitest tests.
+> **Status:** Phases 1–20 implemented; `npm run check` = 3 strict typechecks + 296 Vitest tests.
 
 ---
 
@@ -115,7 +115,7 @@ project-root/
     │       ├── pathfinder.ts  binary_heap.ts  steering.ts   # 3D A* across floors/stairs/doors
     │       ├── perception.ts  zombie_fsm.ts  zombie_modes.ts  animal_brain.ts # Senses + FSM + wildlife AI
 │       ├── scent.ts  zombie_memory.ts                   # Player scent trail, 3h target memory, noise heat
-    │       ├── meta_director.ts                             # Off-screen hordes, meta-events
+    │       ├── meta_director.ts  flow_field.ts              # Off-screen hordes, meta-events, BFS horde flow fields
     │       ├── npc_brain.ts  npc_trade.ts                   # Survivor AI + barter
     │       ├── npc_companion.ts  companion_orders.ts  factions.ts # Recruiting, orders, factions
     └── view/
@@ -599,6 +599,22 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   - Persisted hotbar (slots 1–9) on player state.
   - Companion carry weight bonus integration (+15 capacity with CARRY order).
 - Save version 13 with lossless v12→v13 migration. **Tests:** `map_notes`, `tutorial`, `view_input_gamepad`.
+
+### PHASE 20 — Replayability & Performance
+- **Sandbox Options & Custom Presets (`settings.ts`):**
+  - Granular sandbox settings: zombie density, sprinter ratio, respawn rate, power/water shutoff day, loot rarity, starting season, horde frequency (`GameSettings.custom`).
+  - Seamless merge into difficulty modifiers via `difficultyOf()`.
+  - Daily challenge mode with deterministic day-hashed seed (`dailyChallengeSeed('YYYY-MM-DD')`).
+- **Multiple Campaign Endings (`campaign.ts`):**
+  - Helicopter Evacuation: hold Fort Halden helipad for 40 min until transport touchdown.
+  - Boat Escape (`escapeByBoat`): repair and fuel lake marina boat with 1 Engine Parts + 20 Gasoline.
+  - Commune Membership (`joinCommune`, `deliverCommuneSupply`): achieve stance ≥ 80 with Green River Commune and deliver 3 food/medicine supply drops.
+  - Hold Out (`checkHoldOutEnding`): survive 30 full days in the county.
+- **Horde Flow Fields & Scalability (`flow_field.ts`):**
+  - Edge-aware BFS flow field navigation when hordes pursue targets.
+  - 1-second cached flow vectors replace per-zombie A* path calculations for large swarms.
+  - Active zombie limit raised from 160 to 300 while maintaining 60 FPS budget.
+- Save version 14 with lossless v13→v14 migration. **Tests:** `flow_field`, `sandbox_options`, `endings`.
 
 ---
 

@@ -1,10 +1,9 @@
 /**
  * New-game settings chosen on the menu and stored in the GameState: game mode,
- * difficulty preset and the living-world flag (weather, temperature and
- * utility shut-offs). The simulation reads tuning multipliers from here.
+ * difficulty preset, custom sandbox options and the living-world flag.
  */
 
-export type GameMode = 'SANDBOX' | 'CAMPAIGN';
+export type GameMode = 'SANDBOX' | 'CAMPAIGN' | 'DAILY_CHALLENGE';
 export type DifficultyId = 'CASUAL' | 'SURVIVOR' | 'NIGHTMARE';
 
 export interface Difficulty {
@@ -34,15 +33,43 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
   },
 };
 
+export interface CustomSandboxOptions {
+  zombieDensity?: number;
+  sprinterRatio?: number;
+  respawnRate?: number;
+  powerShutoffDay?: number;
+  waterShutoffDay?: number;
+  lootRarity?: number;
+  startingSeason?: 'AUTUMN' | 'WINTER' | 'SPRING' | 'SUMMER';
+  hordeFrequency?: number;
+}
+
 export interface GameSettings {
   mode: GameMode;
   difficulty: DifficultyId;
-  /** Weather, temperature, power and water shut-offs. */
   livingWorld: boolean;
+  custom?: CustomSandboxOptions;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = { mode: 'SANDBOX', difficulty: 'SURVIVOR', livingWorld: true };
 
 export function difficultyOf(s: GameSettings | undefined): Difficulty {
-  return DIFFICULTIES[s?.difficulty ?? 'SURVIVOR'] ?? DIFFICULTIES.SURVIVOR;
+  const base = DIFFICULTIES[s?.difficulty ?? 'SURVIVOR'] ?? DIFFICULTIES.SURVIVOR;
+  if (!s?.custom) return base;
+  return {
+    ...base,
+    zombieDensity: s.custom.zombieDensity ?? base.zombieDensity,
+    lootMult: s.custom.lootRarity ?? base.lootMult,
+    hordeMult: s.custom.hordeFrequency ?? base.hordeMult,
+  };
+}
+
+/** Deterministic seed computed from date string YYYY-MM-DD for daily challenges. */
+export function dailyChallengeSeed(dateString: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < dateString.length; i++) {
+    hash ^= dateString.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
 }

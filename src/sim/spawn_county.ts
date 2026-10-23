@@ -38,8 +38,14 @@ export function createCountyState(opts: NewGameOptions): GameState {
   const world = new WorldGrid(plan.size * SECTOR_CHUNKS, plan.size * SECTOR_CHUNKS, false);
   const shell = emptyStateShell(opts.seed, 'county', world);
   const state = { ...shell, player: null as unknown as GameState['player'] } as GameState;
-  state.settings = { ...DEFAULT_SETTINGS, mode: opts.mode ?? 'SANDBOX', difficulty: opts.difficulty ?? 'SURVIVOR', livingWorld: opts.livingWorld ?? true };
+  state.settings = { ...DEFAULT_SETTINGS, mode: opts.mode ?? 'SANDBOX', difficulty: opts.difficulty ?? 'SURVIVOR', livingWorld: opts.livingWorld ?? true, custom: opts.custom };
   state.env = createEnv(new Rng(opts.seed ^ 0x51ed27), state.settings.livingWorld);
+  if (opts.custom?.powerShutoffDay !== undefined) state.env.powerOffAt = opts.custom.powerShutoffDay < 0 ? -1 : opts.custom.powerShutoffDay * 86400;
+  if (opts.custom?.waterShutoffDay !== undefined) state.env.waterOffAt = opts.custom.waterShutoffDay < 0 ? -1 : opts.custom.waterShutoffDay * 86400;
+  const SEASON_DAYS: Record<string, number> = { AUTUMN: 1, WINTER: 31, SPRING: 61, SUMMER: 91 };
+  if (opts.custom?.startingSeason && SEASON_DAYS[opts.custom.startingSeason]) {
+    state.clock.totalSeconds = (SEASON_DAYS[opts.custom.startingSeason]! - 1) * 86400 + 8 * 3600;
+  }
   const d = difficultyOf(state.settings);
   const [hx, hy] = homeSectorFor(state, state.settings.mode);
   state.stream = createStreamState(hx + hy * plan.size);

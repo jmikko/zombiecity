@@ -14,6 +14,7 @@ import { followPath, steerToward } from './steering';
 import { dist, normalize } from '../../core/vec';
 import { TileFlags } from '../../core/types';
 import { damageFurniture, isMovable } from '../entities/carpentry';
+import { sampleCachedHordeFlow } from './flow_field';
 
 /** Per-mode behaviour for zombies (called every tick by zombie_fsm). */
 
@@ -54,6 +55,13 @@ function travel(ctx: SimContext, z: ZombieState, speed: number, dt: number, spen
     if (dist(a.pos.x, a.pos.y, t.x, t.y) < 0.4) return true;
     steerToward(world, a, t.x, t.y, speed, dt);
     return false;
+  }
+  if (ai.mode === 'PURSUE') {
+    const fv = sampleCachedHordeFlow(a.pos.x, a.pos.y, a.level);
+    if (fv) {
+      steerToward(world, a, a.pos.x + fv.x, a.pos.y + fv.y, speed, dt);
+      return dist(a.pos.x, a.pos.y, t.x, t.y) < 0.6;
+    }
   }
   ai.repathTimer -= dt;
   if (ai.needsPath || (ai.repathTimer <= 0 && ai.mode === 'PURSUE')) planPath(ctx, z, spend);

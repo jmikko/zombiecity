@@ -9,6 +9,7 @@ import { findVisibleTarget, hearsSound } from './perception';
 import { runModes } from './zombie_modes';
 import { findScentNear } from './scent';
 import { updateZombieMemory } from './zombie_memory';
+import { getCachedHordeFlowField } from './flow_field';
 
 /**
  * Zombie finite-state machine:
@@ -79,6 +80,13 @@ export function attachHearing(ctx: SimContext): void {
 export function updateZombies(ctx: SimContext, dt: number): void {
   let budget = PATH_BUDGET_PER_TICK;
   const spend = (): boolean => (budget > 0 ? (budget--, true) : false);
+  let pursuing = 0;
+  for (const z of ctx.state.zombies) {
+    if (!z.actor.dead && z.ai.mode === 'PURSUE') pursuing++;
+  }
+  if (pursuing >= 12) {
+    getCachedHordeFlowField(ctx.state.world, ctx.state.player.actor.pos, ctx.state.clock.totalSeconds);
+  }
   for (const z of ctx.state.zombies) {
     if (z.actor.dead) continue;
     tickTimers(ctx, z, dt);

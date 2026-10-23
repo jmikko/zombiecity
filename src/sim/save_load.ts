@@ -124,6 +124,14 @@ function migrate(saved: SavedState): void {
     saved.player.hotbar ??= [];
     saved.version = 13;
   }
+  if (saved.version === 13) {
+    if (saved.campaign) {
+      saved.campaign.boatRepaired ??= false;
+      saved.campaign.communeSuppliesDelivered ??= 0;
+      saved.campaign.endingAchieved ??= null;
+    }
+    saved.version = 14;
+  }
 }
 
 export function deserializeGameState(json: string): GameState {

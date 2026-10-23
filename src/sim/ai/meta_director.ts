@@ -22,7 +22,7 @@ import { hottestChunkTarget } from './zombie_memory';
 
 export const HORDE_SPEED = 1.4;            // tiles / sim second
 export const HORDE_PULL_FACTOR = 2.5;      // hordes within radius * factor respond
-export const MAX_ACTIVE_ZOMBIES = 160;
+export const MAX_ACTIVE_ZOMBIES = 300;
 export const HORDE_MIN_OFFSET = 10;
 export const HORDE_MAX_OFFSET = 26;
 
@@ -98,6 +98,10 @@ function activeZombies(ctx: SimContext): number {
 }
 
 function pickType(ctx: SimContext): ZombieType {
+  const custom = ctx.state.settings.custom;
+  if (custom?.sprinterRatio !== undefined && ctx.state.rng.chance(custom.sprinterRatio)) {
+    return 'SPRINTER';
+  }
   return ctx.state.rng.weighted(ZOMBIE_TYPES, (t) => ZOMBIES[t].spawnWeight);
 }
 

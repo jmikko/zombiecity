@@ -9,7 +9,7 @@ import { createHorde } from './ai/meta_director';
 import { EventBus } from '../core/event_bus';
 import type { SimEvents } from './events';
 import type { ZombieType } from '../data/zombies_registry';
-import { DEFAULT_SETTINGS, type GameMode, type DifficultyId } from './settings';
+import { DEFAULT_SETTINGS, type GameMode, type DifficultyId, type CustomSandboxOptions } from './settings';
 import { createCountyState } from './spawn_county';
 import { createEnv } from './world/environment';
 import { createStats } from './stats';
@@ -28,6 +28,7 @@ export interface NewGameOptions {
   mode?: GameMode;
   difficulty?: DifficultyId;
   livingWorld?: boolean;
+  custom?: CustomSandboxOptions;
 }
 
 export function buildMap(kind: MapKind, seed: number): MapResult {
@@ -39,8 +40,14 @@ export function createGameState(opts: NewGameOptions): GameState {
   const map = buildMap(opts.map, opts.seed);
   const shell = emptyStateShell(opts.seed, opts.map, map.world);
   const state = { ...shell, player: null as unknown as GameState['player'] } as GameState;
-  state.settings = { ...DEFAULT_SETTINGS, mode: opts.mode ?? 'SANDBOX', difficulty: opts.difficulty ?? 'SURVIVOR', livingWorld: opts.livingWorld ?? false };
+  state.settings = { ...DEFAULT_SETTINGS, mode: opts.mode ?? 'SANDBOX', difficulty: opts.difficulty ?? 'SURVIVOR', livingWorld: opts.livingWorld ?? false, custom: opts.custom };
   state.env = createEnv(new Rng(opts.seed ^ 0x51ed27), state.settings.livingWorld);
+  if (opts.custom?.powerShutoffDay !== undefined) state.env.powerOffAt = opts.custom.powerShutoffDay < 0 ? -1 : opts.custom.powerShutoffDay * 86400;
+  if (opts.custom?.waterShutoffDay !== undefined) state.env.waterOffAt = opts.custom.waterShutoffDay < 0 ? -1 : opts.custom.waterShutoffDay * 86400;
+  const SEASON_DAYS: Record<string, number> = { AUTUMN: 1, WINTER: 31, SPRING: 61, SUMMER: 91 };
+  if (opts.custom?.startingSeason && SEASON_DAYS[opts.custom.startingSeason]) {
+    state.clock.totalSeconds = (SEASON_DAYS[opts.custom.startingSeason]! - 1) * 86400 + 8 * 3600;
+  }
   state.player = createPlayer(state, map.playerSpawn, opts.occupation ?? 'unemployed', opts.traits ?? []);
   state.player.actor.facing = { x: -0.7071, y: -0.7071 };
   state.stats = createStats(state.player.actor.pos.x, state.player.actor.pos.y);

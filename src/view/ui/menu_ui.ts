@@ -1,5 +1,5 @@
 import { OCCUPATIONS, TRAITS } from '../../data/skills_registry';
-import { DIFFICULTIES, type DifficultyId, type GameMode } from '../../sim/settings';
+import { DIFFICULTIES, dailyChallengeSeed, type DifficultyId, type GameMode, type CustomSandboxOptions } from '../../sim/settings';
 import type { NewGameOptions } from '../../sim/spawn';
 import type { MapKind } from '../../sim/game_state';
 import { listSaves, deleteSave, loadRecords, SLOT_NAMES, type SlotId } from '../storage';
@@ -25,6 +25,7 @@ export interface EndInfo {
 const MODES: { id: GameMode; name: string; text: string }[] = [
   { id: 'SANDBOX', name: 'Sandbox', text: 'No goal but one: survive as long as you can. Your best runs go on the records board.' },
   { id: 'CAMPAIGN', name: 'Campaign — Last Broadcast', text: 'Find a radio, restart the WKNX transmitter and reach the Fort Halden evacuation flight before it leaves.' },
+  { id: 'DAILY_CHALLENGE', name: 'Daily Challenge', text: 'A unique deterministic seed and fixed conditions for today. Compete for the best survival time.' },
 ];
 
 export class MenuUi {
@@ -89,7 +90,13 @@ export class MenuUi {
       <div class="traits">${traits}</div>
       <details><summary class="dim">Advanced</summary><div class="row">
         <label>Map <select id="m-map"><option value="county">The county (huge, streamed)</option><option value="neighborhood">Classic neighbourhood</option><option value="test">Test house</option></select></label>
-        <label>Seed <input id="m-seed" type="number" value="${this.defaults.seed}"></label></div></details>
+        <label>Seed <input id="m-seed" type="number" value="${this.defaults.seed}"></label></div>
+        <div class="row">
+          <label>Sprinters (%) <input id="m-sprinters" type="number" min="0" max="100" placeholder="Default"></label>
+          <label>Starting Season <select id="m-season"><option value="">Default (Autumn)</option><option value="AUTUMN">Autumn</option><option value="WINTER">Winter</option><option value="SPRING">Spring</option><option value="SUMMER">Summer</option></select></label>
+          <label>Power Off (day) <input id="m-power" type="number" min="-1" max="60" placeholder="Default"></label>
+          <label>Water Off (day) <input id="m-water" type="number" min="-1" max="60" placeholder="Default"></label>
+        </div></details>
       <div class="buttons"><button data-action="start" class="primary">Start</button><button data-action="title">Back</button></div>`, true);
     (this.root.querySelector('#m-map') as HTMLSelectElement).value = this.defaults.map;
   }
@@ -138,12 +145,27 @@ export class MenuUi {
     const q = <T extends HTMLElement>(sel: string): T => this.root.querySelector(sel) as T;
     const radio = (name: string): string => (this.root.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement | null)?.value ?? '';
     const traits = [...this.root.querySelectorAll<HTMLInputElement>('.trait input:checked')].map((i) => i.value);
+    const mode = (radio('mode') || 'SANDBOX') as GameMode;
+    const seed = mode === 'DAILY_CHALLENGE'
+      ? dailyChallengeSeed(new Date().toISOString().slice(0, 10))
+      : (Number(q<HTMLInputElement>('#m-seed')?.value) || 1);
+    const sprVal = q<HTMLInputElement>('#m-sprinters')?.value;
+    const ssnVal = (q<HTMLSelectElement>('#m-season')?.value || undefined) as any;
+    const pwrVal = q<HTMLInputElement>('#m-power')?.value;
+    const wtrVal = q<HTMLInputElement>('#m-water')?.value;
+    const custom: CustomSandboxOptions | undefined = (sprVal || ssnVal || (pwrVal !== undefined && pwrVal !== '') || (wtrVal !== undefined && wtrVal !== '')) ? {
+      sprinterRatio: sprVal ? Number(sprVal) / 100 : undefined,
+      startingSeason: ssnVal,
+      powerShutoffDay: pwrVal !== undefined && pwrVal !== '' ? Number(pwrVal) : undefined,
+      waterShutoffDay: wtrVal !== undefined && wtrVal !== '' ? Number(wtrVal) : undefined,
+    } : undefined;
     this.hooks.start({
-      seed: Number(q<HTMLInputElement>('#m-seed').value) || 1,
+      custom,
+      seed,
       map: q<HTMLSelectElement>('#m-map').value as MapKind,
       occupation: q<HTMLSelectElement>('#m-occ').value,
       traits,
-      mode: (radio('mode') || 'SANDBOX') as GameMode,
+      mode,
       difficulty: (radio('diff') || 'SURVIVOR') as DifficultyId,
       livingWorld: q<HTMLInputElement>('#m-living').checked,
     });

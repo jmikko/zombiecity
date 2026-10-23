@@ -2,7 +2,8 @@ import type { SimContext } from './context';
 import { emitSound, message } from './context';
 import type { GameState } from './game_state';
 import { getTimeOfDay } from '../core/clock';
-import { countOf } from './entities/inventory';
+import { countOf, removeItem } from './entities/inventory';
+import { adjustFactionStance } from './ai/factions';
 import { countyPlan, SECTOR_SIZE, type Landmark } from './world/county/county_plan';
 import { HELIPAD_LOCAL } from './world/county/sector_special';
 import { isPowered } from './world/environment';
@@ -10,32 +11,34 @@ import { furnitureDef } from '../data/furniture_registry';
 import { difficultyOf } from './settings';
 
 /**
- * Campaign "Last Broadcast": find a radio, hear the dawn broadcast, restart
- * the WKNX transmitter, call Fort Halden, cross the county and hold out on
- * the helipad until the evacuation helicopter lands — before the deadline.
+ * Campaign "Last Broadcast": radio, broadcast, transmitter, Fort Halden helipad.
+ * Alternate endings: Boat escape, Join Commune, Hold Out (day 30).
  */
-
-export type CampaignStep =
-  | 'FIND_RADIO' | 'LISTEN' | 'REACH_STATION' | 'POWER_STATION' | 'TRANSMIT'
-  | 'REACH_BASE' | 'SIGNAL' | 'HOLD_OUT' | 'WON' | 'FAILED';
+export type CampaignStep = 'FIND_RADIO' | 'LISTEN' | 'REACH_STATION' | 'POWER_STATION' | 'TRANSMIT' | 'REACH_BASE' | 'SIGNAL' | 'HOLD_OUT' | 'WON' | 'FAILED';
 
 export interface CampaignState {
   step: CampaignStep;
-  deadline: number;                    // game second the last flight leaves
+  deadline: number;
   radioAt: { x: number; y: number } | null;
   consoleAt: { x: number; y: number; z: number } | null;
-  heliAt: number;                      // game second the helicopter lands (HOLD_OUT)
+  heliAt: number;
   heliPulse: number;
   log: { t: number; text: string }[];
+  boatRepaired?: boolean;
+  communeSuppliesDelivered?: number;
+  endingAchieved?: 'HELICOPTER' | 'BOAT' | 'COMMUNE' | 'HOLD_OUT' | null;
 }
 
-export const HELI_DELAY = 40 * 60;     // game seconds from the call to touchdown
-export const HELI_WAIT = 20 * 60;      // how long it waits on the pad
+export const HELI_DELAY = 40 * 60;
+export const HELI_WAIT = 20 * 60;
 const DEADLINE_DAY = { CASUAL: 10, SURVIVOR: 8, NIGHTMARE: 6 } as const;
 
 export function createCampaign(state: GameState, radioAt: { x: number; y: number } | null): CampaignState {
   const day = DEADLINE_DAY[difficultyOf(state.settings).id];
-  return { step: 'FIND_RADIO', deadline: (day - 1) * 86400 + 12 * 3600, radioAt, consoleAt: null, heliAt: 0, heliPulse: 0, log: [] };
+  return {
+    step: 'FIND_RADIO', deadline: (day - 1) * 86400 + 12 * 3600, radioAt, consoleAt: null,
+    heliAt: 0, heliPulse: 0, log: [], boatRepaired: false, communeSuppliesDelivered: 0, endingAchieved: null,
+  };
 }
 
 function landmark(state: GameState, id: string): Landmark | undefined {
@@ -84,6 +87,83 @@ function findConsole(state: GameState): { x: number; y: number; z: number } | nu
   return null;
 }
 
+export function escapeByBoat(ctx: SimContext): boolean {
+  const s = ctx.state;
+  const c = s.campaign;
+  if (countOf(s.player.inventory.items, 'EngineParts') < 1 || countOf(s.player.inventory.items, 'Gasoline') < 20) {
+    message(ctx, 'The boat needs 1 Engine Parts and 20 Gasoline to be repaired and fueled.', 'warn');
+    return false;
+  }
+  removeItem(s.player.inventory.items, 'EngineParts', 1);
+  removeItem(s.player.inventory.items, 'Gasoline', 20);
+  if (c) {
+    c.boatRepaired = true;
+    c.endingAchieved = 'BOAT';
+    advance(ctx, c, 'WON', 'You repaired the boat engine, filled the fuel tanks and cast off across the lake. You escaped the county!');
+  }
+  s.gameOver = 'Escaped by Boat';
+  return true;
+}
+
+export function deliverCommuneSupply(ctx: SimContext): boolean {
+  const s = ctx.state;
+  const c = s.campaign;
+  const foodItems = ['CannedBeans', 'CannedTuna', 'CannedSoup', 'Carrots', 'Potatoes', 'Cabbages', 'RawVenison', 'RabbitMeat', 'CookedMeat'];
+  let delivered = false;
+  for (const f of foodItems) {
+    if (countOf(s.player.inventory.items, f) >= 1) {
+      removeItem(s.player.inventory.items, f, 1);
+      delivered = true;
+      break;
+    }
+  }
+  if (!delivered) {
+    message(ctx, 'You do not have any suitable food supplies to deliver.', 'warn');
+    return false;
+  }
+  if (c) c.communeSuppliesDelivered = (c.communeSuppliesDelivered ?? 0) + 1;
+  adjustFactionStance(ctx, 'commune', 15, 'Delivered food supplies.');
+  const count = c?.communeSuppliesDelivered ?? 1;
+  message(ctx, `Commune supply drop delivered (${count}/3).`, 'good');
+  if (count >= 3) {
+    const commune = s.factions?.find((f) => f.kind === 'COMMUNE' || f.id === 'commune');
+    if (commune && commune.stance >= 80) joinCommune(ctx);
+  }
+  return true;
+}
+
+export function joinCommune(ctx: SimContext): boolean {
+  const s = ctx.state;
+  const c = s.campaign;
+  const commune = s.factions?.find((f) => f.kind === 'COMMUNE' || f.id === 'commune');
+  if (!commune || commune.stance < 80 || (c && (c.communeSuppliesDelivered ?? 0) < 3)) {
+    message(ctx, 'The Commune requires high trust (stance >= 80) and 3 supply drops before admitting new members.', 'warn');
+    return false;
+  }
+  if (c) {
+    c.endingAchieved = 'COMMUNE';
+    advance(ctx, c, 'WON', 'The Green River Commune welcomed you as a permanent member behind their fortified walls. You found safety.');
+  }
+  s.gameOver = 'Joined the Commune';
+  return true;
+}
+
+export function checkHoldOutEnding(ctx: SimContext): boolean {
+  const s = ctx.state;
+  const c = s.campaign;
+  const day = getTimeOfDay(s.clock).day;
+  if (day >= 30 || s.clock.totalSeconds >= 29 * 86400) {
+    if (c && c.step === 'WON') return false;
+    if (c) {
+      c.endingAchieved = 'HOLD_OUT';
+      advance(ctx, c, 'WON', 'You survived 30 days against all odds in the infected county. A true survivor.');
+    }
+    s.gameOver = 'Survived 30 Days';
+    return true;
+  }
+  return false;
+}
+
 export function attachCampaign(ctx: SimContext): void {
   ctx.bus.on('RADIO_LISTEN', (e) => {
     const c = ctx.state.campaign;
@@ -118,6 +198,7 @@ export function updateCampaign(ctx: SimContext): void {
   const s = ctx.state;
   const c = s.campaign;
   if (!c || s.tick % 60 !== 0 || c.step === 'WON' || c.step === 'FAILED') return;
+  if (checkHoldOutEnding(ctx)) return;
   const now = s.clock.totalSeconds;
   const p = s.player.actor.pos;
   if (c.step !== 'HOLD_OUT' && now >= c.deadline) {
@@ -155,6 +236,7 @@ export function updateCampaign(ctx: SimContext): void {
         emitSound(ctx, at, 'META_EVENT', -1);
       }
       if (now >= c.heliAt && onPad(s)) {
+        c.endingAchieved = 'HELICOPTER';
         advance(ctx, c, 'WON', 'The helicopter touches down. Hands pull you aboard. You made it out of the county.');
         s.gameOver = 'Evacuated';
       } else if (now >= c.heliAt + HELI_WAIT) {
@@ -175,6 +257,14 @@ export interface Objective { title: string; detail: string; marker: { x: number;
 export function campaignObjective(state: GameState): Objective | null {
   const c = state.campaign;
   if (!c) return null;
+  if (c.step === 'WON') {
+    switch (c.endingAchieved) {
+      case 'BOAT': return { title: 'Escaped by Boat', detail: 'You crossed the lake to safety.', marker: null };
+      case 'COMMUNE': return { title: 'Joined the Commune', detail: 'Safe behind fortified walls.', marker: null };
+      case 'HOLD_OUT': return { title: 'Survived 30 Days', detail: 'You conquered the outbreak.', marker: null };
+      default: return { title: 'Evacuated', detail: 'You made it out by air.', marker: null };
+    }
+  }
   const centre = (id: string, dy = 48): { x: number; y: number } | null => {
     const l = landmark(state, id);
     return l ? { x: l.sx * SECTOR_SIZE + 48, y: l.sy * SECTOR_SIZE + dy } : null;
@@ -194,7 +284,6 @@ export function campaignObjective(state: GameState): Objective | null {
       const mins = Math.max(0, Math.ceil((c.heliAt - state.clock.totalSeconds) / 60));
       return { title: mins > 0 ? `Hold the helipad — touchdown in ${mins} min` : 'Get on the helipad!', detail: 'Stand on the H when it lands.', marker: padC };
     }
-    case 'WON': return { title: 'Evacuated', detail: 'You made it out.', marker: null };
     case 'FAILED': return { title: 'Campaign failed', detail: 'The flights are gone. Survive as long as you can.', marker: null };
   }
 }

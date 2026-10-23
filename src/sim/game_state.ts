@@ -223,7 +223,7 @@ export interface GameState {
   lootedBuildings: number[];
 }
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
