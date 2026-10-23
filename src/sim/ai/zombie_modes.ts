@@ -12,6 +12,8 @@ import { zombieWoundsHuman } from '../combat/damage';
 import { findPath, nearestNode, ZOMBIE_PATH } from './pathfinder';
 import { followPath, steerToward } from './steering';
 import { dist, normalize } from '../../core/vec';
+import { TileFlags } from '../../core/types';
+import { damageFurniture, isMovable } from '../entities/carpentry';
 
 /** Per-mode behaviour for zombies (called every tick by zombie_fsm). */
 
@@ -60,8 +62,17 @@ function travel(ctx: SimContext, z: ZombieState, speed: number, dt: number, spen
     return dist(a.pos.x, a.pos.y, t.x, t.y) < 0.6;
   }
   const r = followPath(world, a, ai, speed, dt);
+  if (r.status === 'BLOCKED' && r.tile) {
+    ai.bashTile = r.tile;
+    ai.bash = null;
+    ai.resumeMode = ai.mode;
+    ai.mode = 'BASH';
+    ai.timer = 0.4;
+    return false;
+  }
   if (r.status === 'BLOCKED' && r.edge) {
     ai.bash = r.edge;
+    ai.bashTile = null;
     ai.resumeMode = ai.mode;
     ai.mode = 'BASH';
     ai.timer = 0.4;
@@ -111,8 +122,32 @@ function attack(ctx: SimContext, z: ZombieState, dt: number): void {
   if (z.attackCooldown <= 0) z.attackWindup = ATTACK_WINDUP;
 }
 
+function bashFurniture(ctx: SimContext, z: ZombieState, dt: number): void {
+  const ai = z.ai;
+  const t = ai.bashTile as { x: number; y: number; z: number };
+  if (!ctx.state.world.has(t.x, t.y, t.z, TileFlags.BLOCKS_MOVEMENT)) {
+    ai.bashTile = null;
+    ai.needsPath = true;
+    ai.mode = ai.resumeMode === 'BASH' ? 'WANDER' : ai.resumeMode;
+    return;
+  }
+  z.actor.vel = { x: 0, y: 0 };
+  ai.timer -= dt;
+  if (ai.timer > 0) return;
+  const def = ZOMBIES[z.type];
+  ai.timer = def.attackInterval;
+  faceToward(z.actor, t.x + 0.5, t.y + 0.5);
+  emitSound(ctx, { x: t.x + 0.5, y: t.y + 0.5, z: t.z }, 'BASH', z.actor.id);
+  // Outdoor obstacles (trees, wrecks) cannot be destroyed: give up and re-plan.
+  if (!damageFurniture(ctx, t.x, t.y, t.z, BASH_DAMAGE * def.barricadeMult) && !isMovable(ctx.state.world.get('furnitureId', t.x, t.y, t.z))) {
+    ai.bashTile = null;
+    ai.mode = 'WANDER';
+  }
+}
+
 function bash(ctx: SimContext, z: ZombieState, dt: number): void {
   const ai = z.ai;
+  if (ai.bashTile) { bashFurniture(ctx, z, dt); return; }
   const e = ai.bash;
   const world = ctx.state.world;
   if (!e || !edgeBlocksMovement(world, e.x, e.y, e.z, e.edge)) {

@@ -7,6 +7,7 @@ import { lineOfSight } from '../world/raycast';
 import { nearbyOpenings, toggleOpening, canBarricade, plankCount, isBroken } from '../world/construction';
 import { isEdgeOpen } from '../world/tile_flags';
 import { startBarricade, startLoot } from './actions';
+import { isBed, tryStartSleep } from './rest_and_light';
 import { angleTo, clamp, dist } from '../../core/vec';
 
 /** Context-sensitive E / B / T interactions. */
@@ -15,7 +16,7 @@ export const INTERACT_REACH = 1.5;
 export const TALK_REACH = 2.5;
 
 export interface Interactable {
-  kind: 'CONTAINER' | 'DOOR' | 'WINDOW';
+  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED';
   label: string;
   score: number;
   containerId?: number;
@@ -47,6 +48,16 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
       best = { kind: 'CONTAINER', label: `${c.searched ? 'Open' : 'Search'} ${c.name}`, score, containerId: c.id };
     }
   }
+  for (let y = Math.floor(a.pos.y) - 1; y <= Math.floor(a.pos.y) + 1; y++) {
+    for (let x = Math.floor(a.pos.x) - 1; x <= Math.floor(a.pos.x) + 1; x++) {
+      if (!isBed(state.world.get('furnitureId', x, y, lvl))) continue;
+      const nx = clamp(a.pos.x, x, x + 1);
+      const ny = clamp(a.pos.y, y, y + 1);
+      if (dist(a.pos.x, a.pos.y, nx, ny) > INTERACT_REACH - 0.5) continue;
+      const score = containerScore(h, x, y);
+      if (!best || score < best.score) best = { kind: 'BED', label: 'Sleep in bed', score };
+    }
+  }
   for (const o of nearbyOpenings(state.world, a.pos.x, a.pos.y, lvl, INTERACT_REACH, a.facing.x, a.facing.y)) {
     const score = o.distance + 0.2;
     if (best && best.score <= score) break;
@@ -64,6 +75,10 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
 export function interact(ctx: SimContext, h: Human): void {
   const t = findInteractable(ctx.state, h);
   if (!t) return;
+  if (t.kind === 'BED') {
+    if (h === ctx.state.player) tryStartSleep(ctx, ctx.state.player);
+    return;
+  }
   if (t.kind === 'CONTAINER' && t.containerId !== undefined) {
     const c = ctx.state.containers.find((it) => it.id === t.containerId);
     if (!c) return;

@@ -67,10 +67,11 @@ export function createHuman(state: GameState, pos: Vec3, name: string, kind: 'PL
 
 export function createPlayer(state: GameState, pos: Vec3, occupationId: string, traits: string[]): PlayerState {
   const occ = occupationById(occupationId);
-  const base = createHuman(state, pos, 'You', 'PLAYER', [{ itemId: 'Chips', count: 1 }, ...occ.startItems]);
+  const kit = [{ itemId: 'Chips', count: 1 }, { itemId: 'Flashlight', count: 1 }, ...occ.startItems];
+  const base = createHuman(state, pos, 'You', 'PLAYER', kit);
   const skills = createSkills(occ.id, traits);
   base.inventory.baseCarryWeight += traitBonus(skills, 'carryBonus');
-  return { ...base, skills };
+  return { ...base, skills, sleeping: false, flashlightOn: false, flashlightCharge: 70, carrying: null };
 }
 
 const NPC_NAMES = ['Marla', 'Dex', 'Rosa', 'Abe', 'Tamsin', 'Hugo', 'Ines', 'Wade'];

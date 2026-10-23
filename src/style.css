@@ -67,3 +67,4 @@ button.primary { background: #6a2a22; border-color: #a04030; }
 .traits { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .trait { flex-direction: row !important; align-items: center; gap: 6px !important; color: var(--text) !important; }
 .fatal { position: fixed; top: 10px; left: 10px; color: var(--bad); background: #000; padding: 10px; }
+.hud-prompt .sleep { color: #9ab8ff; font-size: 16px; }

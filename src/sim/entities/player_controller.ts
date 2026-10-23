@@ -12,6 +12,8 @@ import { skillLevel, traitMult, type SkillsState } from './skills_tracker';
 import { applyUiCommand } from './ui_commands';
 import { cancelOnMove, startReload, updateAction } from './actions';
 import { interact, tryBarricade } from './interactions';
+import { wake, toggleFlashlight } from './rest_and_light';
+import { grabOrPlace, CARRY_SPEED_MULT } from './carpentry';
 import { updateCombat, startMeleeSwing, shoveOrStomp, skillsOf } from '../combat/combat_resolver';
 import { fireWeapon } from '../combat/firearms';
 import { weaponOf } from '../../data/items_registry';
@@ -39,6 +41,7 @@ export function stanceSpeed(stance: Stance): number {
 export function humanMoveSpeed(h: Human, stance: Stance): number {
   const s = skillsOf(h);
   let v = stanceSpeed(stance) * moveSpeedMult(h.body) * encumbranceSpeedMult(h.inventory, skillLevel(s, 'Strength'));
+  if ('carrying' in h && (h as PlayerState).carrying) v *= CARRY_SPEED_MULT;
   if (h.vitals.endurance < 10 && stance !== 'SPRINT') v *= 0.8;
   return v;
 }
@@ -75,13 +78,18 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
   const p: PlayerState = ctx.state.player;
   const a = p.actor;
   if (a.dead) return;
-  for (const cmd of intent.commands) applyUiCommand(ctx, cmd);
-
-  if (intent.aimAt) faceToward(a, intent.aimAt.x, intent.aimAt.y);
   const moving = Math.abs(intent.moveX) + Math.abs(intent.moveY) > 1e-6;
-  const sprintOk = canSprint(p.body) && p.vitals.endurance > 5;
+  if (p.sleeping) {
+    const wakeUp = moving || intent.attack || intent.interact || intent.commands.some((c) => c.type === 'WAKE');
+    if (!wakeUp) { a.vel = { x: 0, y: 0 }; a.stance = 'PRONE'; return; }
+    wake(ctx, p, 'manual');
+  }
+  if (intent.aimAt) faceToward(a, intent.aimAt.x, intent.aimAt.y);
+  for (const cmd of intent.commands) applyUiCommand(ctx, cmd);
+  const hauling = p.carrying !== null;
+  const sprintOk = canSprint(p.body) && p.vitals.endurance > 5 && !hauling;
   let stance: Stance;
-  if (intent.aim) stance = 'AIM_STANCE';
+  if (intent.aim && !hauling) stance = 'AIM_STANCE';
   else if (moving && intent.sprint && sprintOk) stance = 'SPRINT';
   else if (intent.sneak) stance = 'SNEAK';
   else stance = moving ? 'WALK' : 'STAND';
@@ -98,6 +106,9 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
   else p.combat.aimTime = 0;
 
   updateCombat(ctx, p, dt, true);
+  if (intent.toggleLight) toggleFlashlight(ctx, p);
+  if (intent.grab) grabOrPlace(ctx, p);
+  if (hauling) { updateAction(ctx, p, dt); return; }
   if (intent.attack && !p.action) {
     const w = weaponOf(p.equipped);
     if (w.kind === 'FIREARM' && stance === 'AIM_STANCE') fireWeapon(ctx, p, true);

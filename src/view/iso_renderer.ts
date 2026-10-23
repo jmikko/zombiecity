@@ -4,6 +4,7 @@ import { worldToScreen, screenToWorld } from '../core/iso_math';
 import { ambientLight } from '../core/clock';
 import type { Simulation } from '../sim/sim_loop';
 import { viewLevel } from '../sim/entities/actor';
+import { flashlightActive } from '../sim/entities/rest_and_light';
 import { TextureBank } from './textures';
 import { TileLayer } from './tile_layer';
 import { ActorLayer } from './actor_layer';
@@ -100,11 +101,13 @@ export class IsoRenderer {
       sim.worldVersion, Math.floor(minSX / 128), Math.floor(minSY / 64), Math.floor(maxSX / 128), Math.floor(maxSY / 64),
       this.cut.active, this.cut.level, this.cut.buildingId, Math.round(ambient * 40),
       Math.floor(a.pos.x * 2), Math.floor(a.pos.y * 2),
+      flashlightActive(s.player) ? Math.round(Math.atan2(a.facing.y, a.facing.x) * 12) : 'off',
     ].join('|');
     if (key !== this.rebuildKey) {
       this.rebuildKey = key;
       this.tiles.rebuild(s.world, {
         cut: this.cut, ambient,
+        beam: flashlightActive(s.player) ? { x: a.pos.x, y: a.pos.y, z: lvl, fx: a.facing.x, fy: a.facing.y } : null,
         minSX: minSX - 128, maxSX: maxSX + 128, minSY: minSY - 64, maxSY: maxSY + 64,
       });
     }

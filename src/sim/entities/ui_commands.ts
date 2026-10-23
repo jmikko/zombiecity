@@ -10,6 +10,8 @@ import { startMedical } from './actions';
 import { viewLevel } from './actor';
 import { dist } from '../../core/vec';
 import { beginTrade, endTrade, executeTrade } from '../ai/npc_trade';
+import { insertBattery, wake } from './rest_and_light';
+import { startBuildCrate } from './carpentry';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -69,6 +71,8 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
         removeItem(p.inventory.items, cmd.itemId, 1);
         consumeFood(p.vitals, def.food);
         message(ctx, `You consume the ${def.name.toLowerCase()}.`, 'good');
+      } else if (cmd.itemId === 'Battery') {
+        insertBattery(ctx, p);
       } else if (def.medical === 'PAINKILLERS') {
         removeItem(p.inventory.items, cmd.itemId, 1);
         p.body.painkillerTimer = 4 * 3600;
@@ -87,6 +91,12 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     }
     case 'MEDICAL':
       startMedical(ctx, p, cmd.action, cmd.region);
+      return;
+    case 'BUILD_CRATE':
+      if (!p.action) startBuildCrate(ctx, p);
+      return;
+    case 'WAKE':
+      wake(ctx, p, 'manual');
       return;
     case 'TALK':
       beginTrade(ctx, cmd.npcId);

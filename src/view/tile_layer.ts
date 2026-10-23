@@ -6,6 +6,7 @@ import { edgeStructure, barricadeHp, EDGE_MASKS } from '../sim/world/tile_flags'
 import { plankCount } from '../sim/world/construction';
 import { stairProgress, findRunAt, type StairRun } from '../sim/world/stairs';
 import { WallMat } from '../data/materials';
+import { BEAM_CONE_DEG, BEAM_RANGE } from '../sim/entities/rest_and_light';
 import type { TextureBank, WallState } from './textures';
 import { visibilityOf, tintFor, variantFor, bestSeen, type TileVisibility } from './lighting_mask';
 import { isCut, isLowWall, occludesViewer, FADE_ALPHA, type Cutaway } from './cutaway';
@@ -18,6 +19,22 @@ export interface TileView {
   ambient: number;
   /** World-pixel rectangle that must be covered (camera viewport + margin). */
   minSX: number; maxSX: number; minSY: number; maxSY: number;
+  /** Flashlight beam (eye position, unit facing), or null when off. */
+  beam: { x: number; y: number; z: number; fx: number; fy: number } | null;
+}
+
+const BEAM_COS = Math.cos(((BEAM_CONE_DEG / 2) * Math.PI) / 180);
+const BEAM_TINT = 0xffeed2;
+
+/** Is the tile centre inside the flashlight cone? */
+function inBeam(v: TileView, x: number, y: number, z: number): boolean {
+  const b = v.beam;
+  if (!b || b.z !== z) return false;
+  const dx = x + 0.5 - b.x;
+  const dy = y + 0.5 - b.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d > BEAM_RANGE) return false;
+  return d < 1 || (dx * b.fx + dy * b.fy) / d >= BEAM_COS;
 }
 
 export class TileLayer {
@@ -114,7 +131,7 @@ export class TileLayer {
       this.sprite(`floor:${world.get('floorId', x, y, z)}:normal`, x, y, z, 0x000000, 1, depthFloor(x, y, z));
     }
     if (!ownCut && vis !== 'UNSEEN') {
-      const tint = tintFor(vis, v.ambient, interior);
+      const tint = vis === 'VISIBLE' && inBeam(v, x, y, z) ? BEAM_TINT : tintFor(vis, v.ambient, interior);
       const variant = variantFor(vis);
       if (f & TileFlags.STAIRS_UP) {
         const ri = findRunAt(world, x, y, z);
@@ -151,7 +168,8 @@ export class TileLayer {
     if (s === 'DOOR') st = f & m.broken ? 'door_broken' : f & m.open ? 'door_open' : 'door';
     const mat = world.get(edge === 'N' ? 'northId' : 'westId', x, y, z) || WallMat.SIDING;
     const interior = world.has(x, y, z, TileFlags.INTERIOR_TILE) || world.has(nx, ny, z, TileFlags.INTERIOR_TILE);
-    const tint = tintFor(vis, v.ambient, interior);
+    const lit = vis === 'VISIBLE' && (inBeam(v, x, y, z) || inBeam(v, nx, ny, z));
+    const tint = lit ? BEAM_TINT : tintFor(vis, v.ambient, interior);
     if (mat !== WallMat.RAILING && isLowWall(world, v.cut, x, y, z, edge)) {
       const low = s === 'WINDOW' ? 'window' : s === 'DOOR' ? 'door' : 'solid';
       this.sprite(`low:${edge}:${mat}:${low}:${variantFor(vis)}`, x, y, z, tint, 1, depthWall(x, y, z, edge));

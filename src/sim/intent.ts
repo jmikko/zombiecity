@@ -18,6 +18,8 @@ export interface PlayerIntent {
   interact: boolean;      // E
   barricade: boolean;     // B
   reload: boolean;        // R
+  toggleLight: boolean;   // F
+  grab: boolean;          // G: lift / put down furniture
   aimAt: Vec2 | null;     // cursor projected onto the player's floor plane
   commands: UiCommand[];  // discrete UI actions, applied at the start of the tick
 }
@@ -29,6 +31,8 @@ export type UiCommand =
   | { type: 'USE'; itemId: string }
   | { type: 'DROP'; itemId: string; count: number }
   | { type: 'MEDICAL'; action: MedicalAction; region: BodyRegionId }
+  | { type: 'BUILD_CRATE' }
+  | { type: 'WAKE' }
   | { type: 'TALK'; npcId: number }
   | { type: 'END_TRADE'; npcId: number }
   | { type: 'TRADE'; npcId: number; give: ItemStack[]; take: ItemStack[] };
@@ -36,6 +40,6 @@ export type UiCommand =
 export function emptyIntent(): PlayerIntent {
   return {
     moveX: 0, moveY: 0, sprint: false, sneak: false, aim: false, attack: false, shove: false,
-    interact: false, barricade: false, reload: false, aimAt: null, commands: [],
+    interact: false, barricade: false, reload: false, toggleLight: false, grab: false, aimAt: null, commands: [],
   };
 }

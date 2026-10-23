@@ -16,6 +16,7 @@ export const SOUND_RADII = {
   BASH: 10,
   SHRIEK: 65,
   DOOR: 3,
+  FURNITURE: 6,
   META_EVENT: 160,
 } as const;
 export type SoundType = keyof typeof SOUND_RADII;
@@ -48,6 +49,10 @@ export interface SimEvents {
   PLANK_NAILED: { actorId: number; edge: EdgeRef; hp: number };
   CONTAINER_SEARCHED: { actorId: number; containerId: number };
   EDGE_BROKEN: { edge: EdgeRef; kind: 'WINDOW' | 'DOOR' | 'BARRICADE' };
+  FURNITURE_CHANGED: { x: number; y: number; z: number; kind: 'BUILT' | 'MOVED' | 'PLACED' | 'BROKEN' };
+  CRATE_BUILT: { actorId: number; x: number; y: number; z: number };
+  SLEEP: { actorId: number; asleep: boolean; reason: string };
+  FLASHLIGHT: { actorId: number; on: boolean };
   SCREAM: { zombieId: number; origin: Vec3 };
   LEVEL_UP: { actorId: number; skill: SkillId; level: number };
   HORDE_MATERIALIZED: { hordeId: number; count: number; at: Vec3 };

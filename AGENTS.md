@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–6 implemented; `npm run check` = 3 strict typechecks + 116 Vitest tests.
+> **Status:** Phases 1–7 implemented; `npm run check` = 3 strict typechecks + 128 Vitest tests.
 
 ---
 
@@ -86,6 +86,8 @@ project-root/
     │   │   ├── body_health.ts  body_penalties.ts      # 12 regions, wounds, treatment, penalties
     │   │   ├── survival_vitals.ts                     # Endurance, hunger, thirst, fatigue, pain, infection
     │   │   ├── inventory.ts  actions.ts  interactions.ts  ui_commands.ts
+    │   │   ├── rest_and_light.ts                      # Sleeping in beds, battery flashlight
+    │   │   ├── carpentry.ts                           # Crates, lifting/placing furniture, furniture HP
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -107,6 +109,9 @@ project-root/
         ├── combat_overlay.ts       # Aim arc, tracers
         ├── debug_overlay.ts        # F2: sound rings, AI paths, hordes
         ├── input.ts                # Keyboard/mouse → PlayerIntent
+        ├── audio/                  # Procedural Web Audio (no asset files)
+        │   ├── audio_engine.ts  sfx.ts  sound_director.ts
+        │   └── spatial.ts          # Pure distance/floor/pan rules (unit-tested)
         └── ui/                     # DOM overlay UI
             ├── hud_overlay.ts  body_diagram_ui.ts  inventory_ui.ts
             ├── character_ui.ts  menu_ui.ts  dom.ts
@@ -303,12 +308,36 @@ survivors leave a lootable “Body of …” container with their gear.
 whole world (floors, zombies, barricades, wounds, RNG) and F9 restores it exactly (hash-equal
 continuation). **Tests:** `skills`, `npc`, `save_load`, `architecture`.
 
+### PHASE 7 — v0.2 Gap Fixes: Sleep, Flashlight, Audio, Crates & Furniture
+**Build:** `rest_and_light`, `carpentry`, `view/audio/*`, HUD/inventory additions.
+- **Sleep:** E on a bed (fatigue ≥ 25, not bleeding, no zombie in sight within 12 tiles).
+  Fatigue −100 per 8 game hours; the view fast-forwards time ×40 (`main.ts`). Wakes at
+  fatigue ≤ 1, on any movement, on injury, or on a sound within 50 % of its radius
+  (×0.6 per floor) — sirens and helicopters included. FoV is empty while asleep. Fatigue > 70
+  now also lowers the endurance cap (−0.5 per point).
+- **Flashlight** (everyone starts with one at 70 %; Flashlight/Battery in loot): F toggles;
+  drains 100 % per 8 game hours; Battery (Use) refills. While on, FoV range uses light
+  `max(ambient, 0.85)`, a 60° / 14-tile beam is drawn warm-lit, and zombies see the carrier as
+  if in full daylight.
+- **Crates:** inventory button; Hammer + 3 planks + 4 nails, 3 s (−6 %/Carpentry level),
+  hammering noise, empty "Crate" container on the faced tile, +25 Carpentry XP.
+- **Furniture moving:** G lifts the faced indoor furniture (contents included) and puts it
+  down on a free faced tile; carrying = ×0.55 speed, no sprint/aim/attack. Zombies may path
+  through movable furniture (A* cost +10) and smash it (40 HP; bash damage 2 × barricade
+  multiplier), leaving a lootable "Wreckage" container.
+- **Audio:** every sim sound type maps to a synthesized recipe, positioned by distance
+  (audible to `clamp(1.2·radius, 8, 60)` tiles), floors (×0.6 each) and screen-x pan; zombie
+  groans, horde moans, siren/helicopter cues, hurt grunts and a wind bed. M mutes (remembered).
+- Saves are version 2; version-1 saves are migrated on load.
+**Tests:** `rest_light_carpentry`, `audio_spatial`.
+
 ---
 
 ## 6. CONTROLS
 `WASD` move · `Shift` sprint · `Q` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
-shove / stomp · `E` interact (doors, windows, containers) · `B` barricade · `R` reload ·
-`H` health · `I` inventory · `C` skills · `T` trade · `F2` debug · `F5`/`F9` quick save/load ·
+shove / stomp · `E` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
+`R` reload · `F` flashlight · `G` lift / place furniture · `M` mute · `H` health ·
+`I` inventory (+ build crate) · `C` skills · `T` trade · `F2` debug · `F5`/`F9` quick save/load ·
 `P` pause · `Esc` close panels · mouse wheel zoom. URL: `?seed=N&map=test|neighborhood&autostart`.
 
 ---
@@ -330,8 +359,7 @@ shove / stomp · `E` interact (doors, windows, containers) · `B` barricade · `
 10. UI panels are DOM overlays (accessible, cheap) — PixiJS draws only the world.
 11. Save/load produces strings in the sim; `localStorage` lives in `main.ts` (headless rule).
 12. Sneak is `Q` (C is the character sheet; Ctrl+W closes browser tabs); `E` also opens doors.
-13. Crate building and furniture moving are out of v0.1 scope (backlog); carpentry XP comes from
-    planks.
+13. Crate building and furniture moving were deferred from v0.1 and landed in Phase 7.
 14. Headless and 300-line rules are machine-enforced (`tsconfig.sim.json`, architecture tests).
 15. Defined how upper storeys render from outside (building discovery) and indoors (wall
     cutaway) — the original cutaway rule only covered hiding storeys above the player.

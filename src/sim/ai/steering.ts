@@ -1,4 +1,4 @@
-import type { EdgeRef } from '../../core/types';
+import { TileFlags, type EdgeRef } from '../../core/types';
 import type { WorldGrid } from '../world/chunk_manager';
 import type { Actor } from '../entities/actor';
 import { faceToward } from '../entities/actor';
@@ -12,7 +12,7 @@ export interface PathFollower { path: number[]; pathIdx: number; }
 
 export type FollowStatus = 'MOVING' | 'ARRIVED' | 'BLOCKED' | 'NO_PATH';
 
-export interface FollowResult { status: FollowStatus; edge?: EdgeRef; }
+export interface FollowResult { status: FollowStatus; edge?: EdgeRef; tile?: { x: number; y: number; z: number }; }
 
 const ARRIVE_DIST = 0.3;
 
@@ -40,6 +40,11 @@ export function followPath(world: WorldGrid, a: Actor, f: PathFollower, speed: n
   }
   const tx = Math.floor(a.pos.x);
   const ty = Math.floor(a.pos.y);
+  if (a.stairRun < 0 && wz === a.level && world.has(wx, wy, wz, TileFlags.BLOCKS_MOVEMENT) &&
+      Math.max(Math.abs(wx - tx), Math.abs(wy - ty)) <= 1) {
+    faceToward(a, wx + 0.5, wy + 0.5);
+    return { status: 'BLOCKED', tile: { x: wx, y: wy, z: wz } };
+  }
   if (a.stairRun < 0 && wz === a.level) {
     const e = edgeBetween(tx, ty, wx, wy, wz);
     if (e && edgeBlocksMovement(world, e.x, e.y, e.z, e.edge)) {

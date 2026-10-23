@@ -4,6 +4,7 @@ import type { Simulation } from '../sim/sim_loop';
 import type { Actor } from '../sim/entities/actor';
 import { viewLevel, isProne } from '../sim/entities/actor';
 import { ZOMBIES } from '../data/zombies_registry';
+import { furnitureDef } from '../data/furniture_registry';
 import { depthActor, depthCorpse } from './depth_sorter';
 import { grayTint } from './color';
 import { litBrightness } from './lighting_mask';
@@ -47,6 +48,11 @@ export class ActorLayer {
     const tint = grayTint(Math.max(0.55, litBrightness(ambient, false)));
     const p = s.player;
     this.drawHuman(p.actor, PLAYER_LOOK, tint, p.combat.windup > 0);
+    const pg = this.gfx.get(p.actor.id);
+    if (pg && p.carrying) {
+      const color = furnitureDef(p.carrying.furnitureId)?.color ?? 0x8b6a3e;
+      pg.rect(-13, -66, 26, 16).fill(shade(color, (tint & 255) / 255)).stroke({ width: 1.5, color: 0x1a1410 });
+    }
     for (const n of s.npcs) {
       if (!this.shown(sim, n.actor, viewLvl)) continue;
       const look = NPC_LOOKS[n.hostile ? 'HOSTILE_RAIDER' : n.archetype] ?? PLAYER_LOOK;
@@ -95,6 +101,13 @@ export class ActorLayer {
     if (a.dead) {
       g.ellipse(0, 0, 16, 7).fill({ color: 0x5a0d0d, alpha: 0.7 });
       g.ellipse(0, -3, 12, 5).fill(shade(look.body, 0.6));
+      return;
+    }
+    if (a.stance === 'PRONE') {
+      // Lying down (asleep).
+      g.ellipse(0, 0, 18, 7).fill({ color: 0x000000, alpha: 0.3 });
+      g.ellipse(-3, -4, 13, 5).fill(shade(look.body, (tint & 255) / 255)).stroke({ width: 1.5, color: look.outline });
+      g.circle(11, -6, 5).fill(shade(look.head, (tint & 255) / 255)).stroke({ width: 1.5, color: look.outline });
       return;
     }
     const sneak = a.stance === 'SNEAK';

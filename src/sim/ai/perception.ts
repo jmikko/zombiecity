@@ -5,6 +5,7 @@ import { ZOMBIES } from '../../data/zombies_registry';
 import { viewLevel } from '../entities/actor';
 import { lineOfSight, countBlockingEdges } from '../world/raycast';
 import { ambientLight } from '../../core/clock';
+import { targetLight } from '../entities/rest_and_light';
 import { angleTo, degToRad } from '../../core/vec';
 import { TileFlags } from '../../core/types';
 
@@ -16,7 +17,8 @@ const DORMANT_HEARING_MULT = 0.6;
 
 export function zombieSightRange(state: GameState, z: ZombieState, target: Human): number {
   const def = ZOMBIES[z.type];
-  const light = 0.35 + 0.65 * ambientLight(state.clock);
+  const lit = targetLight(state, target.actor.id, ambientLight(state.clock));
+  const light = 0.35 + 0.65 * lit;
   let r = def.sightRange * light;
   const t = target.actor;
   if (t.stance === 'SNEAK') r *= 0.55;

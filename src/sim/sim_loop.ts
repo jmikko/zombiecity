@@ -11,6 +11,7 @@ import { updateVitals, isWellFed } from './entities/survival_vitals';
 import { skillLevel, traitBonus } from './entities/skills_tracker';
 import { separateActors } from './entities/separation';
 import { attachSkillHooks, trackPassiveSkills } from './entities/skill_hooks';
+import { attachSleepHooks, updateSleep, updateFlashlight, flashlightActive, FLASHLIGHT_LIGHT } from './entities/rest_and_light';
 import { killHumanIfDead, } from './combat/damage';
 import { skillsOf } from './combat/combat_resolver';
 import { computeFov, applyVisibility, visionRange } from './world/fov';
@@ -42,6 +43,7 @@ export class Simulation implements SimContext {
     attachHearing(this);
     attachDirector(this);
     attachSkillHooks(this);
+    attachSleepHooks(this);
     this.bus.on('SOUND_EMITTED', (s) => {
       this.sounds.push({ origin: s.origin, radius: s.radius, type: s.sourceType, age: 0 });
       if (this.sounds.length > 64) this.sounds.shift();
@@ -51,6 +53,7 @@ export class Simulation implements SimContext {
       if (this.messages.length > 40) this.messages.shift();
     });
     this.bus.on('EDGE_BROKEN', () => this.worldVersion++);
+    this.bus.on('FURNITURE_CHANGED', () => this.worldVersion++);
     this.bus.on('PLANK_NAILED', () => this.worldVersion++);
     this.bus.on('ACTOR_DIED', (e) => {
       if (e.actorId === this.state.player.actor.id) this.state.gameOver = e.cause;
@@ -72,6 +75,8 @@ export class Simulation implements SimContext {
     updateZombies(this, dt);
     separateActors(this.state, dt);
     for (const h of [s.player as Human, ...s.npcs]) this.updateHuman(h, dt);
+    updateSleep(this, s.player);
+    updateFlashlight(this, s.player, GAME_SECONDS_PER_TICK);
     trackPassiveSkills(this, dt);
     updateDirector(this, dt);
     this.pruneCorpses(dt);
@@ -87,6 +92,7 @@ export class Simulation implements SimContext {
     updateBody(h.body, dt, GAME_SECONDS_PER_TICK);
     updateVitals(h.vitals, h.body, dt, GAME_SECONDS_PER_TICK, {
       moving, sprinting: h.actor.stance === 'SPRINT' && moving, aiming: h.actor.stance === 'AIM_STANCE',
+      sleeping: h === this.state.player && this.state.player.sleeping,
     }, skillLevel(s, 'Fitness'));
     if (h.vitals.zombieInfection >= 100) h.body.health = 0;
     killHumanIfDead(this, h, h.vitals.zombieInfection >= 100 ? 'Succumbed to the infection' : 'Bled out');
@@ -107,8 +113,10 @@ export class Simulation implements SimContext {
   refreshFov(): void {
     const p = this.state.player;
     const a = p.actor;
-    const range = visionRange(ambientLight(this.state.clock), traitBonus(p.skills, 'sightBonus'));
-    const next = a.dead ? [] : computeFov(this.state.world, a.pos.x, a.pos.y, viewLevel(a), a.facing, range);
+    const ambient = ambientLight(this.state.clock);
+    const light = flashlightActive(p) ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
+    const range = visionRange(light, traitBonus(p.skills, 'sightBonus'));
+    const next = a.dead || p.sleeping ? [] : computeFov(this.state.world, a.pos.x, a.pos.y, viewLevel(a), a.facing, range);
     this.visible = applyVisibility(this.state.world, this.visible, next);
     this.worldVersion++;
   }

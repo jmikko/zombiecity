@@ -18,13 +18,13 @@ const L = (itemId: string, weight: number, min = 1, max = 1): LootEntry => ({ it
 export const ROOMS: Record<RoomType, RoomDef> = {
   LIVING_ROOM: { type: 'LIVING_ROOM', name: 'Living Room', floor: FloorMat.WOOD,
     furniture: [{ key: 'SOFA', min: 1, max: 1 }, { key: 'TV_STAND', min: 1, max: 1 }, { key: 'BOOKSHELF', min: 0, max: 1 }, { key: 'TABLE', min: 0, max: 1 }],
-    loot: { rolls: [0, 2], entries: [L('Chips', 3), L('Soda', 2), L('Painkillers', 1), L('RippedSheet', 2), L('Screwdriver', 1)] } },
+    loot: { rolls: [0, 2], entries: [L('Chips', 3), L('Soda', 2), L('Painkillers', 1), L('RippedSheet', 2), L('Screwdriver', 1), L('Battery', 1)] } },
   KITCHEN: { type: 'KITCHEN', name: 'Kitchen', floor: FloorMat.TILE,
     furniture: [{ key: 'COUNTER', min: 2, max: 3 }, { key: 'FRIDGE', min: 1, max: 1 }, { key: 'STOVE', min: 1, max: 1 }],
-    loot: { rolls: [1, 3], entries: [L('CannedBeans', 4, 1, 2), L('WaterBottle', 3), L('Soda', 2), L('Apple', 3, 1, 3), L('Bread', 2), L('KitchenKnife', 2)] } },
+    loot: { rolls: [1, 3], entries: [L('CannedBeans', 4, 1, 2), L('WaterBottle', 3), L('Soda', 2), L('Apple', 3, 1, 3), L('Bread', 2), L('KitchenKnife', 2), L('Battery', 1)] } },
   BEDROOM: { type: 'BEDROOM', name: 'Bedroom', floor: FloorMat.CARPET,
     furniture: [{ key: 'BED', min: 1, max: 1 }, { key: 'DRESSER', min: 1, max: 1 }, { key: 'WARDROBE', min: 0, max: 1 }],
-    loot: { rolls: [0, 2], entries: [L('RippedSheet', 4, 1, 2), L('Painkillers', 1), L('BaseballBat', 1), L('Ammo9mm', 1, 4, 10), L('Pistol9mm', 0.3)] } },
+    loot: { rolls: [0, 2], entries: [L('RippedSheet', 4, 1, 2), L('Painkillers', 1), L('BaseballBat', 1), L('Ammo9mm', 1, 4, 10), L('Pistol9mm', 0.3), L('Flashlight', 0.5)] } },
   BATHROOM: { type: 'BATHROOM', name: 'Bathroom', floor: FloorMat.LINOLEUM,
     furniture: [{ key: 'TOILET', min: 1, max: 1 }, { key: 'MED_CABINET', min: 1, max: 1 }],
     loot: { rolls: [1, 2], entries: [L('Bandage', 3), L('Disinfectant', 2), L('Painkillers', 2), L('RippedSheet', 2)] } },
@@ -39,16 +39,16 @@ export const ROOMS: Record<RoomType, RoomDef> = {
     loot: { rolls: [0, 2], entries: [L('Painkillers', 2), L('Bandage', 2), L('Soda', 1)] } },
   HARDWARE: { type: 'HARDWARE', name: 'Hardware Floor', floor: FloorMat.CONCRETE,
     furniture: [{ key: 'TOOL_RACK', min: 2, max: 3 }, { key: 'SHELF', min: 1, max: 2 }, { key: 'WORKBENCH', min: 1, max: 1 }, { key: 'CRATE', min: 1, max: 2 }],
-    loot: { rolls: [1, 3], entries: [L('Hammer', 3), L('Nails', 5, 4, 12), L('WoodenPlank', 5, 2, 4), L('Crowbar', 1), L('Screwdriver', 2), L('FireAxe', 0.5)] } },
+    loot: { rolls: [1, 3], entries: [L('Hammer', 3), L('Nails', 5, 4, 12), L('WoodenPlank', 5, 2, 4), L('Crowbar', 1), L('Screwdriver', 2), L('FireAxe', 0.5), L('Flashlight', 1), L('Battery', 2, 1, 3)] } },
   STORAGE: { type: 'STORAGE', name: 'Storage', floor: FloorMat.CONCRETE,
     furniture: [{ key: 'CRATE', min: 2, max: 4 }, { key: 'SHELF', min: 1, max: 2 }],
-    loot: { rolls: [0, 2], entries: [L('WoodenPlank', 3, 1, 3), L('Nails', 3, 2, 8), L('CannedBeans', 2), L('WaterBottle', 2), L('RippedSheet', 1)] } },
+    loot: { rolls: [0, 2], entries: [L('WoodenPlank', 3, 1, 3), L('Nails', 3, 2, 8), L('CannedBeans', 2), L('WaterBottle', 2), L('RippedSheet', 1), L('Battery', 1)] } },
   GROCERY: { type: 'GROCERY', name: 'Grocery Aisles', floor: FloorMat.LINOLEUM,
     furniture: [{ key: 'SHELF', min: 3, max: 5 }, { key: 'FREEZER', min: 1, max: 2 }, { key: 'CHECKOUT', min: 1, max: 1 }],
     loot: { rolls: [1, 3], entries: [L('CannedBeans', 4, 1, 3), L('Chips', 4, 1, 3), L('Bread', 3), L('WaterBottle', 4, 1, 2), L('Soda', 3, 1, 3), L('Apple', 2, 1, 4)] } },
   OFFICE: { type: 'OFFICE', name: 'Office', floor: FloorMat.CARPET,
     furniture: [{ key: 'DESK', min: 1, max: 2 }, { key: 'FILING_CABINET', min: 1, max: 1 }, { key: 'LOCKER', min: 0, max: 1 }],
-    loot: { rolls: [0, 2], entries: [L('Soda', 2), L('Painkillers', 1), L('Ammo9mm', 0.5, 3, 8), L('Screwdriver', 1)] } },
+    loot: { rolls: [0, 2], entries: [L('Soda', 2), L('Painkillers', 1), L('Ammo9mm', 0.5, 3, 8), L('Screwdriver', 1), L('Battery', 1)] } },
 };
 
 export type BuildingKind = 'HOUSE' | 'CLINIC' | 'HARDWARE_STORE' | 'GROCERY';
@@ -88,5 +88,5 @@ export const NEIGHBORHOOD_LOTS: (BuildingKind | 'EMPTY')[] = [
 
 /** Generic loot for outdoor containers (car trunks). */
 export const CAR_LOOT: LootTable = {
-  rolls: [0, 2], entries: [L('WaterBottle', 2), L('Crowbar', 1), L('Chips', 2), L('Bandage', 1), L('ShotgunShells', 0.5, 2, 6)],
+  rolls: [0, 2], entries: [L('WaterBottle', 2), L('Crowbar', 1), L('Flashlight', 0.6), L('Battery', 1), L('Chips', 2), L('Bandage', 1), L('ShotgunShells', 0.5, 2, 6)],
 };

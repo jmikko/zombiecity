@@ -11,15 +11,21 @@ import { BodyDiagramUi } from './view/ui/body_diagram_ui';
 import { InventoryUi } from './view/ui/inventory_ui';
 import { CharacterUi } from './view/ui/character_ui';
 import { MenuUi } from './view/ui/menu_ui';
+import { SoundDirector } from './view/audio/sound_director';
 
 /** App entry point: fixed-step Sim -> View loop, input, UI and quick save/load. */
 
 const SAVE_KEY = 'zombiecity.quicksave.v1';
+const MUTE_KEY = 'zombiecity.muted';
 const MAX_STEPS_PER_FRAME = 8;
+/** While asleep, time runs 40x faster (a night passes in ~12 real seconds), capped per frame. */
+const SLEEP_TIME_SCALE = 40;
+const SLEEP_STEPS_PER_FRAME = 120;
 const UI_INTERVAL = 1 / 8;
 
 class Game {
   renderer = new IsoRenderer();
+  audio = new SoundDirector();
   sim: Simulation | null = null;
   input!: InputController;
   hud!: HudOverlay;
@@ -44,6 +50,11 @@ class Game {
     this.char = new CharacterUi(ui);
     this.menu = new MenuUi(ui, (o) => this.start(o), () => this.quickLoad());
     this.input.onHotkey = (code) => this.hotkey(code);
+    // Browsers only allow audio after a user gesture.
+    const unlock = (): void => this.audio.unlock();
+    window.addEventListener('keydown', unlock);
+    window.addEventListener('mousedown', unlock);
+    try { if (localStorage.getItem(MUTE_KEY) === '1') this.audio.engine.setMuted(true); } catch { /* storage blocked */ }
     this.input.onWheel = (d) => { this.renderer.zoom = Math.max(0.5, Math.min(2.2, this.renderer.zoom * (d > 0 ? 0.9 : 1.1))); };
     this.renderer.app.ticker.add((t) => this.frame(t.deltaMS / 1000));
     const params = new URLSearchParams(location.search);
@@ -60,6 +71,7 @@ class Game {
   private attach(sim: Simulation): void {
     this.sim = sim;
     this.renderer.bind(sim);
+    this.audio.bind(sim);
     this.inv.close();
     sim.bus.on('CONTAINER_SEARCHED', (e) => { if (e.actorId === sim.state.player.actor.id) this.inv.show(e.containerId); });
     this.acc = 0;
@@ -105,6 +117,12 @@ class Game {
       case 'F5': this.quickSave(); return true;
       case 'F9': this.quickLoad(); return true;
       case 'KeyP': this.paused = !this.paused; return true;
+      case 'KeyM': {
+        const muted = this.audio.toggleMute();
+        try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* storage blocked */ }
+        this.sim?.bus.emit('MESSAGE', { text: muted ? 'Sound muted (M).' : 'Sound on (M).', tone: 'info' });
+        return true;
+      }
       case 'Slash': this.hud.showHelp = !this.hud.showHelp; return true;
       case 'Escape': this.body.toggle(false); this.inv.close(); this.char.toggle(false); return true;
       default: return false;
@@ -117,18 +135,21 @@ class Game {
     if (!sim) return;
     const running = !this.paused && !this.menu.open && !sim.state.gameOver;
     if (running) {
-      this.acc += Math.min(dt, 0.25);
+      const sleeping = sim.state.player.sleeping;
+      this.acc += Math.min(dt, 0.25) * (sleeping ? SLEEP_TIME_SCALE : 1);
+      const cap = sleeping ? SLEEP_STEPS_PER_FRAME : MAX_STEPS_PER_FRAME;
       let steps = 0;
-      while (this.acc >= SIM_DT && steps < MAX_STEPS_PER_FRAME) {
+      while (this.acc >= SIM_DT && steps < cap) {
         const a = sim.state.player.actor;
         const m = this.input.mouseScreen;
         sim.step(this.input.buildIntent(this.renderer.screenToWorldAt(m.x, m.y, a.pos.z)));
         this.acc -= SIM_DT;
         steps++;
       }
-      if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
+      if (steps === cap) this.acc = 0;
     }
     this.renderer.render(sim, dt);
+    this.audio.update(dt);
     this.uiTimer -= dt;
     if (this.uiTimer <= 0) {
       this.uiTimer = UI_INTERVAL;

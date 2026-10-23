@@ -11,7 +11,7 @@ export const SKILLS: readonly SkillDef[] = [
   { id: 'Blunt', name: 'Blunt', trainedBy: 'Successful blunt hits', effect: '+10% blunt damage, +4% swing speed per level' },
   { id: 'Blade', name: 'Blade', trainedBy: 'Successful blade hits', effect: '+10% blade damage, +4% swing speed per level' },
   { id: 'Firearms', name: 'Firearms', trainedBy: 'Shots landed', effect: '-7% scatter, faster aim settle per level' },
-  { id: 'Carpentry', name: 'Carpentry', trainedBy: 'Nailing barricade planks', effect: '-6% barricading time per level' },
+  { id: 'Carpentry', name: 'Carpentry', trainedBy: 'Nailing barricade planks, building crates', effect: '-6% barricading time per level' },
   { id: 'FirstAid', name: 'First Aid', trainedBy: 'Bandaging, stitching, splinting', effect: '-8% treatment time per level' },
   { id: 'Sneaking', name: 'Sneaking', trainedBy: 'Sneaking near unaware zombies', effect: '-6% footstep noise per level' },
 ];
@@ -28,6 +28,7 @@ export const XP_AWARDS = {
   MELEE_HIT_STRENGTH: 2,
   SHOT_LANDED: 10,
   PLANK_NAILED: 15,
+  CRATE_BUILT: 25,
   FIRST_AID: 12,
   FITNESS_PER_SEC: 0.8,       // sprinting above 50% endurance
   FITNESS_PER_SWING: 1.5,     // fighting above 50% endurance

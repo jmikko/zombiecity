@@ -100,6 +100,8 @@ export class InputController {
     it.interact = this.take('KeyE');
     it.barricade = this.take('KeyB');
     it.reload = this.take('KeyR');
+    it.toggleLight = this.take('KeyF');
+    it.grab = this.take('KeyG');
     it.aimAt = aimAt;
     this.latched.clear();
     return it;

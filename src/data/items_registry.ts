@@ -75,6 +75,8 @@ const items: ItemDef[] = [
   // ---- Materials ----
   { id: 'Nails', name: 'Nails', category: 'MATERIAL', weight: 0.01, value: 0.5, stackable: true, description: 'Two per plank.' },
   { id: 'WoodenPlank', name: 'Wooden Plank', category: 'MATERIAL', weight: 1.0, value: 4, stackable: true, description: 'Barricade material.' },
+  { id: 'Flashlight', name: 'Flashlight', category: 'TOOL', weight: 0.4, value: 14, stackable: false, description: 'F toggles. Lights the night but draws eyes.' },
+  { id: 'Battery', name: 'Battery', category: 'MATERIAL', weight: 0.1, value: 5, stackable: true, description: 'Use to recharge the flashlight.' },
   { id: 'Screwdriver', name: 'Screwdriver', category: 'TOOL', weight: 0.3, value: 5, stackable: false, description: 'Handy.' },
 ];
 

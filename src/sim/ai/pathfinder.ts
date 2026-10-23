@@ -3,6 +3,7 @@ import type { WorldGrid } from '../world/chunk_manager';
 import { tileWalkable, edgeBetween, edgeStructure, barricadeHp, isEdgeOpen } from '../world/tile_flags';
 import { runLanding, runTop, type StairRun } from '../world/stairs';
 import { BinaryHeap } from './binary_heap';
+import { furnitureDef } from '../../data/furniture_registry';
 
 /**
  * 3D A* over tiles (x, y, floor). 8-connected on a floor with no corner
@@ -37,6 +38,16 @@ function buffers(world: WorldGrid): Buffers {
 /** Can a pathing agent stand on this tile? (stairwell openings are not nodes) */
 export function isNode(world: WorldGrid, x: number, y: number, z: number): boolean {
   return tileWalkable(world, x, y, z) && !world.has(x, y, z, TileFlags.STAIRS_DOWN);
+}
+
+/** Extra cost for a zombie to smash through movable furniture standing in its way. */
+export const FURNITURE_BASH_COST = 10;
+
+/** Indoor furniture on solid floor that a bashing agent may path through (by destroying it). */
+export function bashableFurniture(world: WorldGrid, x: number, y: number, z: number): boolean {
+  if (!world.has(x, y, z, TileFlags.BLOCKS_MOVEMENT) || !world.has(x, y, z, TileFlags.SOLID_FLOOR)) return false;
+  const d = furnitureDef(world.get('furnitureId', x, y, z));
+  return !!d && !d.outdoor;
 }
 
 /** Cost to cross between two orthogonal neighbours (Infinity = impassable). */
@@ -104,7 +115,14 @@ export function findPath(
     for (const [dx, dy] of DIRS) {
       const nx = x + dx;
       const ny = y + dy;
-      if (!isNode(world, nx, ny, z)) continue;
+      if (!isNode(world, nx, ny, z)) {
+        // Zombies may plan straight through furniture, smashing it on arrival.
+        if (o.canBash && (dx === 0 || dy === 0) && bashableFurniture(world, nx, ny, z)) {
+          const c = crossingCost(world, x, y, nx, ny, z, o);
+          if (c !== Infinity) relax(cur, nx, ny, z, c + FURNITURE_BASH_COST);
+        }
+        continue;
+      }
       if (dx !== 0 && dy !== 0) {
         // Diagonal: both L-shaped routes must be fully open floor.
         if (!isNode(world, x + dx, y, z) || !isNode(world, x, y + dy, z)) continue;

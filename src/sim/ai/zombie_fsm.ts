@@ -31,6 +31,7 @@ export function createZombieAI(dormant: boolean): ZombieAI {
     repathTimer: 0,
     wanderDir: { x: 1, y: 0 },
     bash: null,
+    bashTile: null,
     screamCooldown: 0,
     senseTimer: 0,
     stuckTimer: 0,

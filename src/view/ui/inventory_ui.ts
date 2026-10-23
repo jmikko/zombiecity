@@ -4,6 +4,7 @@ import { ITEMS } from '../../data/items_registry';
 import { currentWeight, maxCarryWeight, stacksValue, addItem, removeItem, countOf, type ItemStack } from '../../sim/entities/inventory';
 import { skillLevel } from '../../sim/entities/skills_tracker';
 import { containerInReach } from '../../sim/entities/ui_commands';
+import { CRATE_PLANKS, CRATE_NAILS } from '../../sim/entities/carpentry';
 import { quoteTrade, canTrade } from '../../sim/ai/npc_trade';
 import { el, esc, setHtml, onAction } from './dom';
 
@@ -59,6 +60,7 @@ export class InventoryUi {
       case 'want': addItem(this.take, item, 1); return;
       case 'unoffer': removeItem(this.give, item, 1); return;
       case 'unwant': removeItem(this.take, item, 1); return;
+      case 'crate': this.send({ type: 'BUILD_CRATE' }); return;
       case 'trade':
         if (this.npcId !== null) this.send({ type: 'TRADE', npcId: this.npcId, give: this.give, take: this.take });
         this.give = [];
@@ -106,12 +108,14 @@ export class InventoryUi {
       const d = ITEMS.get(st.itemId);
       const btns: string[] = [];
       if (d?.weapon) btns.push(p.equipped === st.itemId ? b('equip', 'Unequip', '') : b('equip', 'Equip', st.itemId));
-      if (d?.food || d?.medical === 'PAINKILLERS') btns.push(b('use', 'Use', st.itemId));
+      if (d?.food || d?.medical === 'PAINKILLERS' || st.itemId === 'Battery') btns.push(b('use', 'Use', st.itemId));
       if (reach && c) btns.push(b('put', 'Put', st.itemId, st.count));
       else btns.push(b('drop', 'Drop', st.itemId, st.count));
       return btns.join('');
     });
     const theirs = reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${this.rows(c.items, (st) => b('take', 'Take', st.itemId, st.count))}</div>` : '';
-    setHtml(this.root, `${head}<div class="cols"><div class="col"><h3>You${p.equipped ? ` <span class="dim">(holding ${esc(ITEMS.get(p.equipped)?.name ?? '')})</span>` : ''}</h3>${mine}</div>${theirs}</div>`);
+    const canCrate = countOf(inv.items, 'Hammer') > 0 && countOf(inv.items, 'WoodenPlank') >= CRATE_PLANKS && countOf(inv.items, 'Nails') >= CRATE_NAILS;
+    const craft = `<div class="buttons"><button data-action="crate" ${canCrate ? '' : 'disabled'} title="Builds on the tile you face">Build crate (Hammer, ${CRATE_PLANKS} planks, ${CRATE_NAILS} nails)</button></div>`;
+    setHtml(this.root, `${head}<div class="cols"><div class="col"><h3>You${p.equipped ? ` <span class="dim">(holding ${esc(ITEMS.get(p.equipped)?.name ?? '')})</span>` : ''}</h3>${mine}${craft}</div>${theirs}</div>`);
   }
 }

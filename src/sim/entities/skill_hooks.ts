@@ -36,6 +36,9 @@ export function attachSkillHooks(ctx: SimContext): void {
   ctx.bus.on('PLANK_NAILED', (e) => {
     if (e.actorId === pid()) award(ctx, 'Carpentry', XP_AWARDS.PLANK_NAILED);
   });
+  ctx.bus.on('CRATE_BUILT', (e) => {
+    if (e.actorId === pid()) award(ctx, 'Carpentry', XP_AWARDS.CRATE_BUILT);
+  });
   ctx.bus.on('MEDICAL_APPLIED', (e) => {
     if (e.actorId === pid() && e.action !== 'REMOVE_BANDAGE') award(ctx, 'FirstAid', XP_AWARDS.FIRST_AID);
   });

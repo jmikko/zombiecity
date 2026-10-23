@@ -12,7 +12,7 @@ import type { ZombieType } from '../data/zombies_registry';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
-export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL';
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD';
 
 export interface TimedAction {
   kind: ActionKind;
@@ -21,6 +21,7 @@ export interface TimedAction {
   soundTimer: number;
   containerId?: number;
   edge?: EdgeRef;
+  tile?: Vec3;
   medical?: { action: MedicalAction; region: BodyRegionId; itemId: string | null };
 }
 
@@ -46,8 +47,15 @@ export interface Human {
   stepAccum: number;         // distance since last footstep sound
 }
 
+/** Furniture lifted with G: travels with the player, container contents included. */
+export interface CarriedFurniture { furnitureId: number; container: Container | null; }
+
 export interface PlayerState extends Human {
   skills: SkillsState;
+  sleeping: boolean;
+  flashlightOn: boolean;
+  flashlightCharge: number;  // 0..100, drains while on
+  carrying: CarriedFurniture | null;
 }
 
 export type NpcArchetype = 'FRIENDLY_TRADER' | 'CAUTIOUS_NEUTRAL' | 'HOSTILE_RAIDER';
@@ -87,6 +95,7 @@ export interface ZombieAI {
   repathTimer: number;
   wanderDir: Vec2;
   bash: EdgeRef | null;
+  bashTile: Vec3 | null;     // furniture being smashed (blocks the path)
   screamCooldown: number;
   senseTimer: number;
   stuckTimer: number;
@@ -138,10 +147,12 @@ export interface GameState {
   npcs: NpcState[];
   zombies: ZombieState[];
   director: DirectorState;
+  /** Damage taken by furniture that zombies are smashing, keyed "x,y,z". */
+  furnitureHp: Record<string, number>;
   gameOver: string | null;
 }
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
@@ -170,6 +181,7 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     npcs: [],
     zombies: [],
     director: createDirector(),
+    furnitureHp: {},
     gameOver: null,
   };
 }

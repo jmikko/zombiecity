@@ -10,6 +10,7 @@ import { addPlank, canBarricade, BARRICADE_TIME } from '../world/construction';
 import { finishReload, RELOAD_TIME, reloadAmount } from '../combat/firearms';
 import { skillLevel } from './skills_tracker';
 import { skillsOf } from '../combat/combat_resolver';
+import { finishBuildCrate } from './carpentry';
 
 /** Timed actions: scavenging, barricading, reloading, medical treatment. */
 
@@ -108,6 +109,9 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       if (h === ctx.state.player && n > 0) message(ctx, `Reloaded ${n} rounds.`);
       return;
     }
+    case 'BUILD':
+      if (a.tile && h === ctx.state.player) finishBuildCrate(ctx, ctx.state.player, a.tile);
+      return;
     case 'MEDICAL':
       applyMedical(ctx, h, a);
   }
@@ -123,7 +127,7 @@ export function updateAction(ctx: SimContext, h: Human, dt: number): void {
     if (a.kind === 'LOOT') {
       emitSound(ctx, h.actor.pos, 'RUMMAGE', h.actor.id, SCAVENGE_SOUND_RADIUS);
       a.soundTimer = 1.0;
-    } else if (a.kind === 'BARRICADE' && a.elapsed > 0) {
+    } else if ((a.kind === 'BARRICADE' || a.kind === 'BUILD') && a.elapsed > 0) {
       emitSound(ctx, h.actor.pos, 'HAMMERING', h.actor.id);
       a.soundTimer = 0.8;
     } else a.soundTimer = 1.0;

@@ -19,6 +19,7 @@ export interface Activity {
   moving: boolean;
   sprinting: boolean;
   aiming: boolean;
+  sleeping?: boolean;
 }
 
 /** Game-second rates (1 game minute per real second). */
@@ -34,6 +35,8 @@ const REGEN_IDLE = 5;
 const REGEN_WALK = 3;
 const REGEN_AIM = 2;
 const STARVATION_DAMAGE = 0.05;
+/** A full night (8 game hours) clears 100 fatigue. */
+export const SLEEP_RECOVERY_PER_GAME_SEC = 100 / (8 * 3600);
 
 export const LOW_ENDURANCE = 25;
 
@@ -41,9 +44,9 @@ export function createVitals(): Vitals {
   return { endurance: 100, fatigue: 10, hunger: 15, thirst: 15, pain: 0, zombieInfection: 0 };
 }
 
-/** High hunger/thirst caps how far endurance can recover. */
+/** High hunger/thirst, and heavy fatigue, cap how far endurance can recover. */
 export function maxEndurance(v: Vitals): number {
-  return 100 - 0.6 * Math.max(0, Math.max(v.hunger, v.thirst) - 60);
+  return 100 - 0.6 * Math.max(0, Math.max(v.hunger, v.thirst) - 60) - 0.5 * Math.max(0, v.fatigue - 70);
 }
 
 /** Recovery multiplier from hunger, thirst and fatigue. */
@@ -59,7 +62,8 @@ export function updateVitals(
 ): void {
   v.hunger = clamp(v.hunger + dtGame * HUNGER_PER_GAME_SEC, 0, 100);
   v.thirst = clamp(v.thirst + dtGame * THIRST_PER_GAME_SEC, 0, 100);
-  v.fatigue = clamp(v.fatigue + dtGame * FATIGUE_PER_GAME_SEC * (act.sprinting ? 1.5 : 1), 0, 100);
+  const fatigueRate = act.sleeping ? -SLEEP_RECOVERY_PER_GAME_SEC : FATIGUE_PER_GAME_SEC * (act.sprinting ? 1.5 : 1);
+  v.fatigue = clamp(v.fatigue + dtGame * fatigueRate, 0, 100);
   if (act.sprinting) {
     v.endurance -= SPRINT_DRAIN * (1 - 0.04 * fitnessLevel) * dtSim;
   } else {
