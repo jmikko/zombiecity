@@ -1,0 +1,187 @@
+import { GraphicsContext } from 'pixi.js';
+import type { PoseId } from '../anim/pose';
+import { project, skeleton, BUILDS, type Build, type Joint, type Skeleton } from '../anim/skeleton';
+import { drawWeapon, weaponInFront, type WeaponArt } from './weapon_art';
+import { artRng } from './variants';
+
+/**
+ * Procedural humanoids as cached GraphicsContexts, one per (build, pose,
+ * frame, direction, layer). Geometry is drawn in white/greys so each layer
+ * (pants, shirt, skin, hair) takes its colour from the sprite tint; `detail`
+ * holds fixed-colour bits (eyes, shoes, blood). Contexts are shared by every
+ * actor showing the same frame, so nothing is tessellated per frame.
+ */
+export type Layer = 'pants' | 'shirt' | 'skin' | 'hair' | 'detail';
+export const LAYERS: Layer[] = ['pants', 'shirt', 'skin', 'hair', 'detail'];
+
+const OUT = 0x3a3a3a;
+const FAR = 0xc4c4c4;
+type Pt = [number, number, number];
+
+function limb(c: GraphicsContext, pts: Pt[], w: number, color: number): void {
+  c.moveTo(pts[0]![0], pts[0]![1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i]![0], pts[i]![1]);
+  c.stroke({ width: w + 2, color: OUT, cap: 'round', join: 'round' });
+  c.moveTo(pts[0]![0], pts[0]![1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i]![0], pts[i]![1]);
+  c.stroke({ width: w, color, cap: 'round', join: 'round' });
+}
+
+function quad(c: GraphicsContext, pts: Pt[], color: number): void {
+  c.poly(pts.flatMap((p) => [p[0], p[1]])).fill(color).stroke({ width: 1.2, color: OUT, join: 'round' });
+}
+
+export interface Look { build: Build; zombie: boolean; hair: number; stains: number; }
+
+export class CharacterArt {
+  private cache = new Map<string, GraphicsContext>();
+  private fronts = new Map<string, boolean>();
+  readonly shadow = new GraphicsContext();
+
+  constructor() {
+    for (let i = 0; i < 4; i++) this.shadow.ellipse(0, 0, 13 - i * 2.5, 6 - i * 1.1).fill({ color: 0x000000, alpha: 0.12 });
+  }
+
+  get size(): number {
+    return this.cache.size;
+  }
+
+  private key(look: Look, pose: PoseId, frame: number, dir: number): string {
+    return `${look.build}|${pose}|${frame}|${dir}`;
+  }
+
+  /** Context for one layer; `variant` selects hair style / stain pattern. */
+  layer(look: Look, pose: PoseId, frame: number, dir: number, layer: Layer): GraphicsContext {
+    const v = layer === 'hair' ? look.hair : layer === 'detail' ? look.stains + (look.zombie ? 10 : 0) : 0;
+    const key = `${this.key(look, pose, frame, dir)}|${layer}|${v}`;
+    let c = this.cache.get(key);
+    if (!c) {
+      c = new GraphicsContext();
+      const a = (dir * Math.PI) / 4;
+      const s = skeleton(look.build, pose, frame);
+      const P = {} as Record<Joint, Pt>;
+      for (const j of Object.keys(s) as Joint[]) P[j] = project(s[j], a);
+      this.drawLayer(c, look, s, P, layer, a);
+      this.cache.set(key, c);
+    }
+    return c;
+  }
+
+  weapon(look: Look, pose: PoseId, frame: number, dir: number, kind: WeaponArt): GraphicsContext {
+    const key = `${this.key(look, pose, frame, dir)}|w|${kind}`;
+    let c = this.cache.get(key);
+    if (!c) {
+      c = new GraphicsContext();
+      drawWeapon(c, skeleton(look.build, pose, frame), pose, kind, (dir * Math.PI) / 4);
+      this.cache.set(key, c);
+    }
+    return c;
+  }
+
+  weaponFront(look: Look, pose: PoseId, frame: number, dir: number): boolean {
+    const key = this.key(look, pose, frame, dir);
+    let f = this.fronts.get(key);
+    if (f === undefined) {
+      f = weaponInFront(skeleton(look.build, pose, frame), (dir * Math.PI) / 4);
+      this.fronts.set(key, f);
+    }
+    return f;
+  }
+
+  private drawLayer(c: GraphicsContext, look: Look, s: Skeleton, P: Record<Joint, Pt>, layer: Layer, a: number): void {
+    const b = BUILDS[look.build];
+    const chest = (P.shL[2] + P.shR[2]) / 2;
+    const sides = (['L', 'R'] as const).slice().sort((x, y) => P[`ha${x}`][2] + P[`ft${x}`][2] - (P[`ha${y}`][2] + P[`ft${y}`][2]));
+    const near = (side: 'L' | 'R'): boolean => side === sides[1];
+    switch (layer) {
+      case 'pants': {
+        const leg = (sd: 'L' | 'R'): void => limb(c, [P[`hip${sd}`], P[`kn${sd}`], P[`ft${sd}`]], b.limb + 1, near(sd) ? 0xffffff : FAR);
+        leg(sides[0]!);
+        quad(c, [P.hipL, P.hipR, [P.hipR[0], P.hipR[1] + 3, 0], [P.hipL[0], P.hipL[1] + 3, 0]], 0xf0f0f0);
+        leg(sides[1]!);
+        break;
+      }
+      case 'shirt': {
+        const arm = (sd: 'L' | 'R'): void => {
+          const pts = look.zombie ? [P[`sh${sd}`], P[`el${sd}`]] : [P[`sh${sd}`], P[`el${sd}`], P[`ha${sd}`]];
+          limb(c, pts, b.limb, near(sd) ? 0xffffff : FAR);
+        };
+        arm(sides[0]!);
+        const hipUp = (p: Pt): Pt => [p[0], p[1] - 3, p[2]];
+        quad(c, [P.shL, P.shR, hipUp(P.hipR), hipUp(P.hipL)], 0xffffff);
+        if (look.zombie) {
+          const r = artRng(look.stains * 7 + 3);
+          const hl = hipUp(P.hipL);
+          const hr = hipUp(P.hipR);
+          const pts: number[] = [];
+          for (let i = 0; i <= 4; i++) {
+            const t = i / 4;
+            pts.push(hl[0] + (hr[0] - hl[0]) * t, hl[1] + (hr[1] - hl[1]) * t + (i % 2 ? 3 + r() * 3 : 0));
+          }
+          c.poly([...pts, hr[0], hr[1], hl[0], hl[1]]).fill(0xffffff);
+        }
+        arm(sides[1]!);
+        break;
+      }
+      case 'skin': {
+        const handHidden = (sd: 'L' | 'R'): boolean => P[`ha${sd}`][2] < chest - 0.02 && Math.abs(P[`ha${sd}`][0] - (P.shL[0] + P.shR[0]) / 2) < 7;
+        const hand = (sd: 'L' | 'R'): void => {
+          if (look.zombie) limb(c, [P[`el${sd}`], P[`ha${sd}`]], b.limb - 0.6, near(sd) ? 0xffffff : FAR);
+          else if (!handHidden(sd)) c.circle(P[`ha${sd}`][0], P[`ha${sd}`][1], b.limb * 0.55).fill(near(sd) ? 0xffffff : FAR).stroke({ width: 1, color: OUT });
+        };
+        hand(sides[0]!);
+        limb(c, [P.neck, [P.neck[0], P.neck[1] - 2, 0]], 3.5, 0xe8e8e8);
+        c.circle(P.head[0], P.head[1], b.head).fill(0xffffff).stroke({ width: 1.2, color: OUT });
+        hand(sides[1]!);
+        break;
+      }
+      case 'hair': {
+        if (look.hair === 2) break; // bald
+        const back = project([s.head[0] - 0.035, 0, s.head[2] + 2], a);
+        const r = b.head * (look.hair === 1 ? 1.05 : 0.95);
+        if (look.zombie) {
+          const rr = artRng(look.hair + 5);
+          for (let i = 0; i < 4; i++) c.circle(back[0] + (rr() - 0.5) * 6, back[1] - 2 + (rr() - 0.5) * 3, 2.2).fill(0xffffff);
+        } else {
+          c.circle(back[0], back[1], r).fill(0xffffff);
+          if (look.hair === 1) c.ellipse(back[0], back[1] + 5, r * 0.85, 6).fill(0xffffff);
+          if (look.hair === 3) c.ellipse(back[0], back[1] - 2, r * 1.15, r * 0.55).fill(0xffffff);
+        }
+        break;
+      }
+      case 'detail': {
+        for (const sd of sides) c.ellipse(P[`ft${sd}`][0], P[`ft${sd}`][1], 3.2, 1.8).fill(0x1e1c1a);
+        const facing = Math.cos(a) + Math.sin(a);
+        if (facing > -0.1 && s.head[2] > 20) {
+          const eye = look.zombie ? 0xd03020 : 0x1a1a1a;
+          for (const r of [-0.025, 0.025]) {
+            const e = project([s.head[0] + 0.05, r, s.head[2] + 1], a);
+            c.circle(e[0], e[1], 1).fill(eye);
+          }
+          if (look.build === 'SCREAMER' || look.zombie) {
+            const m = project([s.head[0] + 0.05, 0, s.head[2] - 3], a);
+            c.ellipse(m[0], m[1], look.build === 'SCREAMER' ? 2.2 : 1.4, look.build === 'SCREAMER' ? 3 : 0.9).fill(0x2a0808);
+          }
+        }
+        if (look.zombie) {
+          const r = artRng(look.stains * 31 + 1);
+          for (let i = 0; i < 2; i++) {
+            const t = 0.2 + r() * 0.6;
+            const x = P.shL[0] + (P.shR[0] - P.shL[0]) * t;
+            const y = P.shL[1] + (P.hipL[1] - P.shL[1]) * (0.2 + r() * 0.6);
+            c.ellipse(x, y, 1.5 + r() * 2, 1.2 + r() * 1.5).fill({ color: 0x4a0c08, alpha: 0.7 });
+          }
+        } else {
+          c.moveTo(P.hipL[0], P.hipL[1] - 3).lineTo(P.hipR[0], P.hipR[1] - 3).stroke({ width: 1.4, color: 0x2a2018 });
+        }
+        break;
+      }
+    }
+  }
+
+  destroy(): void {
+    for (const c of this.cache.values()) c.destroy();
+    this.cache.clear();
+    this.shadow.destroy();
+  }
+}
