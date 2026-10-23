@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–9 implemented; `npm run check` = 3 strict typechecks + 199 Vitest tests.
+> **Status:** Phases 1–12 implemented; `npm run check` = 3 strict typechecks + 211 Vitest tests.
 
 ---
 
@@ -48,7 +48,7 @@ project-root/
 ├── vite.config.ts  index.html
 ├── tests/                          # Vitest (Node) — one file per system + architecture rules
 └── src/
-    ├── main.ts                     # Boot, fixed-step Sim→View loop, hotkeys, F5/F9 storage
+    ├── main.ts                     # Boot, fixed-step Sim→View loop, hotkeys, menus, save slots, autosave
     ├── style.css                   # DOM UI styling
     ├── core/                       # Pure, dependency-free
     │   ├── types.ts                # Vec2/Vec3/AABB, TileFlags, SeenState, TileCell, BodyRegionId, Wound, EdgeRef
@@ -56,12 +56,13 @@ project-root/
     │   ├── event_bus.ts            # Strongly-typed synchronous pub/sub
     │   ├── rng.ts                  # Mulberry32 (state = one uint32)
     │   ├── clock.ts                # 60 Hz clock, day/time, ambient daylight curve
-    │   ├── vec.ts  base64.ts       # Small math helpers; typed-array codec for saves
+    │   ├── vec.ts  base64.ts  rle.ts  # Small math helpers; typed-array codecs for saves (raw, run-length)
     ├── data/                       # Static registries (pure data)
     │   ├── item_types.ts           # ItemDef / WeaponStats / WearStats contracts
     │   ├── items_registry.ts       # Weapons, ammo, food, medical, materials (+ merges items_gear)
     │   ├── items_gear.ts           # Clothing, armour, bags, repair, perishables, throwables
-    │   ├── zombies_registry.ts     # Shambler, Sprinter, Brute, Screamer, Crawler
+    │   ├── items_county.ts         # Hunting/military gear, cold-weather clothes, generator, lighter, radio
+    │   ├── zombies_registry.ts     # Shambler, Sprinter, Brute, Screamer, Crawler, Riot, Bloater, Stalker, Soldier
     │   ├── skills_registry.ts      # Skills, XP thresholds/awards, occupations, traits
     │   ├── buildings_registry.ts   # Building archetypes, guaranteed loot, lot mix, car loot
     │   ├── rooms_registry.ts       # Room types: floor, furniture rules, loot tables
@@ -69,9 +70,11 @@ project-root/
     │   └── materials.ts            # Floor / wall material ids and colours
     ├── sim/
     │   ├── game_state.ts           # Root serializable state + entity interfaces
-    │   ├── save_load.ts            # serialize / deserialize / hashState (strings only)
+    │   ├── save_load.ts            # serialize / deserialize / hashState (strings only), version migrations
+    │   ├── settings.ts             # Game mode, difficulty presets, living-world flag
+    │   ├── stats.ts  campaign.ts   # Run statistics; campaign objective chain
     │   ├── sim_loop.ts             # Simulation: tick order, FoV refresh, bodies, corpses
-    │   ├── spawn.ts  spawn_entities.ts  # New game; player/NPC/zombie factories
+    │   ├── spawn.ts  spawn_county.ts  spawn_entities.ts  # New game (fixed maps / county); factories
     │   ├── context.ts  events.ts  intent.ts  # SimContext, SimEvents + sound radii, PlayerIntent
     │   ├── world/
     │   │   ├── chunk_manager.ts    # WorldGrid of 32×32×4 SoA chunks
@@ -84,6 +87,10 @@ project-root/
     │   │   ├── test_map.ts         # Phase 1 hand-made fixture
     │   │   ├── proc_gen.ts  building_gen.ts  furnisher.ts  map_types.ts  # Phase 5 generator
     │   │   ├── proc_population.ts  # Player home, zombies, survivors, raider gang
+    │   │   ├── streaming.ts  stream_types.ts  # Sector generation on approach, chunk (de)activation, migrants
+    │   │   ├── environment.ts      # Living world: weather, temperature, utilities, generators, campfires
+    │   │   └── county/             # County plan (12×12 sectors), terrain fields, road routing,
+    │   │                           #   sector generators: town, rural, special (+ shared helpers / props)
     │   ├── entities/
     │   │   ├── actor.ts  movement.ts  separation.ts   # Spatial entity, collision, stairs
     │   │   ├── player_controller.ts                   # Intent → stance/move/combat/actions
@@ -96,6 +103,7 @@ project-root/
     │   │   ├── food.ts  crafting.ts  locks.ts         # Spoilage/cooking; recipes; locked doors
     │   │   ├── throwables.ts                          # Alarm clocks, firecrackers, Molotovs, fire
     │   │   ├── item_info.ts                           # Read-only UI facts: spoil clocks, condition, gear compare, notes
+    │   │   ├── body_temperature.ts  utilities.ts      # Wetness / cold; generators, campfires, barrels, fridges, radio
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -119,7 +127,8 @@ project-root/
         ├── combat_overlay.ts       # Aim arc, tracers
         ├── hazard_layer.ts         # Fires and ticking distractions
         ├── debug_overlay.ts        # F2: sound rings, AI paths, hordes
-        ├── input.ts                # Keyboard/mouse → PlayerIntent
+        ├── input.ts                # Keyboard/mouse → PlayerIntent (rebindable keys)
+        ├── prefs.ts  storage.ts    # Player prefs + key bindings (localStorage); IndexedDB save slots, records
         ├── art/                    # Procedural art baked to textures / contexts (Phase 8)
         │   ├── variants.ts         # PURE: tile hash, variants, art RNG, hip-roof heights
         │   ├── iso_draw.ts  floor_art.ts  wall_art.ts  wall_detail.ts  roof_art.ts
@@ -136,6 +145,8 @@ project-root/
             ├── hud_overlay.ts  body_diagram_ui.ts  inventory_ui.ts
             ├── character_ui.ts  menu_ui.ts  dom.ts
             ├── item_rows.ts  trade_view.ts  # Inventory rows, worn gear; barter/recruit view
+            ├── world_map_ui.ts  journal_ui.ts  hints_ui.ts  # County map (M), journal (J), first-day tips
+            └── settings_ui.ts  pause_ui.ts  # Settings form (audio, hints, key bindings); Esc pause menu
 ```
 
 ---
@@ -436,13 +447,71 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 
 ---
 
+### PHASE 10 — The County: a 144× Streamed World
+- **Plan** (`county_plan.ts`): 12 × 12 sectors of 96 × 96 tiles (3 × 3 chunks) = 1152² tiles. Seeded
+  template: meandering river (two summed sines, 8–11 wide) with bridges, an east–west interstate on row
+  6–7, the county seat (3 × 3 sectors: downtown, town, suburbs) east of the river, a 2 × 2 small town
+  south-west, a forest village, a lake with cabins (NE), farms on the southern plain, an industrial park,
+  a trailer park, the WKNX radio station and Fort Halden (military base, helipad) in the far south-east.
+  County roads are routed with Dijkstra on the sector grid (prefer existing roads, avoid river and lake);
+  every town and landmark reaches the interstate (test-enforced). All roads use the same band
+  `[43, 50)` across sector edges so neighbours line up; road over water becomes a railed bridge.
+- **Sectors** are generated deterministically from `hash(seed, sx, sy)` — identical in any order.
+  Town sectors: street grid + 16 lots with a building program; rural: farmsteads with fenced crops,
+  meadows, forest (fbm tree density), lake shore with docks; special: industrial yards, trailer lanes,
+  fenced base with barracks, HQ, tents, sandbags and helipad, radio station with mast and generator,
+  truck stops; traffic jams on the interstate. Building ids: 80 per sector.
+- **Streaming** (`streaming.ts`): sectors within 3 chunks of the player are generated; chunks within
+  2 chunks (Chebyshev) are simulated, kept until 3; zombies (compact records), survivors and containers
+  elsewhere are parked per chunk and restored on return; companions on FOLLOW travel along. Parked
+  zombies hear sounds ≥ 30 at 60 % range and walk toward them as migrants (1.1 tiles/s), materialising
+  when they reach the simulated area. Chunk memory beyond 6 chunks is parked RLE-encoded. Hordes (8 ×
+  difficulty) roam the whole county and materialise where they enter the simulated area.
+- **World storage:** sparse `WorldGrid` (absent chunk = air); stair spatial index; A* in a ≤ 192² window.
+  Saves RLE-encode chunks (a fresh county save ≈ 0.5 MB). Map screen (M) shows the road atlas plus
+  every tile you have seen. **Tests:** `county`.
+
+### PHASE 11 — Living World (new-game flag)
+- **Utilities:** grid fails day 3–6, water mains day 4–8 (seeded hour). Power: lamps light powered
+  interiors at night (light ≥ 0.75 for both sides), fridges ×0.25 / freezers ×0.05 food ageing,
+  stoves need power. After the water shut-off a toilet tank holds 2 bottles; rain barrels collect rain
+  (10 bottles); rivers and lakes give Tainted Water (boil on a stove or campfire).
+- **Generators** (item; set down, refuel +50 % per Gasoline, start/stop with E): power a 12-tile
+  radius, burn 100 % per 12 game hours, emit a 20-tile hum every 6 s. **Campfires:** 2 planks + lighter,
+  3 game hours, cook / boil / warm (+15 °C within 3.5 tiles) / dry ×4.
+- **Weather:** hourly rolls (30 % rain spells of 1–6 h, intensity 0.35–1), morning fog (30 %).
+  Sight ×(1 − 0.3·rain − 0.5·fog) for player and zombies; zombie hearing ×(1 − 0.35·rain).
+- **Temperature:** base 14 °C − 0.35 °C/day (≥ −8) ± 6 °C daily swing, −3 °C in rain. Felt =
+  outdoor (indoors +7, +6 more with power, capped 22) + 15 near fire − 0.1·wetness + 14·insulation.
+  Below 12 °C `cold` rises (10 °C below: 0 → 100 in 3 h); > 40 lowers the endurance cap, > 85
+  hypothermia drains health. Rain soaks the unprotected outdoors (raincoat = dry).
+- Flag off: no weather, always 18 °C, utilities never fail (generators and campfires still work).
+  **Tests:** `living_world`.
+
+### PHASE 12 — Game Modes, Menus and Saves
+- **Sandbox:** survive as long as possible; deaths go on a local top-10 records board.
+- **Campaign “Last Broadcast”:** emergency radio hidden in a nearby building → listen at dawn
+  (06–09, day ≥ 2) → reach WKNX → power it with its generator → transmit from the console → reach
+  Fort Halden → call from the HQ console → hold the helipad 40 game minutes (helicopter noise every
+  4 min pulls the county) → stand on the pad when it lands (it waits 20 min). Deadline: noon of day
+  10 / 8 / 6 (Casual / Survivor / Nightmare); missing it fails the campaign and the run continues.
+- **Difficulty:** zombie density 0.6 / 1 / 1.8, loot 1.4 / 1 / 0.7, hordes 0.6 / 1 / 1.8, hunger
+  0.75 / 1 / 1.2, infection 0.6 / 1 / 1.5.
+- **UI:** title screen (continue, new game, load, settings, records), pause menu (Esc), save slots in
+  IndexedDB (autosave at dawn and on campaign steps, quick save, 3 manual), journal (J), objective
+  tracker with arrow and distance, map marker, first-day tips, settings (volumes, hints, rebinding),
+  end-of-run statistics. Save version 6. **Tests:** `campaign`.
+
+---
+
 ## 6. CONTROLS
 `WASD` move · `Shift` sprint · `Q` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
 shove / stomp · `E` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
-`R` reload · `F` flashlight · `G` lift / place furniture · `L` lock door · `M` mute · `H` health ·
+`R` reload · `F` flashlight · `G` lift / place furniture · `L` lock door · `M` map · `J` journal · `N` mute · `H` health ·
 `I` inventory (wear, cook, repair, craft, build crate) · `C` skills · `T` trade / recruit ·
 `F2` debug · `F4` weather (view only) · `F5`/`F9` quick save/load ·
-`P` pause · `Esc` close panels · mouse wheel zoom. URL: `?seed=N&map=test|neighborhood&autostart`.
+`P` freeze time · `Esc` close panels / pause menu · mouse wheel zoom. All keys are rebindable in Settings.
+URL: `?seed=N&map=county|neighborhood|test&mode=campaign&living=0&autostart`.
 
 ---
 
