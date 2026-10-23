@@ -14,8 +14,9 @@ import { skillsOf } from '../combat/combat_resolver';
 import { finishBuildCrate } from './carpentry';
 import { finishCook } from './food';
 import { finishForce, forcingSound } from './locks';
+import { finishReading, canSeeZombie } from './reading';
 
-/** Timed actions: scavenging, barricading, reloading, medical treatment. */
+/** Timed actions: scavenging, barricading, reloading, medical treatment, reading. */
 
 export const MEDICAL_TIME = 2.5;
 
@@ -126,6 +127,10 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       return;
     case 'MEDICAL':
       applyMedical(ctx, h, a);
+      return;
+    case 'READ':
+      if (a.itemId) finishReading(ctx, h, a.itemId);
+      return;
   }
 }
 
@@ -133,6 +138,11 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
 export function updateAction(ctx: SimContext, h: Human, dt: number): void {
   const a = h.action;
   if (!a) return;
+  if (a.kind === 'READ' && canSeeZombie(ctx.state, h)) {
+    h.action = null;
+    if (h === ctx.state.player) message(ctx, 'Reading interrupted by a zombie!', 'warn');
+    return;
+  }
   a.elapsed += dt;
   a.soundTimer -= dt;
   if (a.soundTimer <= 0) {

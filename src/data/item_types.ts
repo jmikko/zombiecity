@@ -1,10 +1,11 @@
 import type { BodyRegionId } from '../core/types';
+import type { SkillId } from './skills_registry';
 
 /** Item definition contracts shared by the item registries. */
 
 export type ItemCategory =
   | 'WEAPON' | 'FIREARM' | 'AMMO' | 'FOOD' | 'DRINK' | 'MEDICAL' | 'MATERIAL' | 'TOOL'
-  | 'CLOTHING' | 'BAG' | 'THROWABLE';
+  | 'CLOTHING' | 'BAG' | 'THROWABLE' | 'LITERATURE' | 'MISC';
 export type WeaponKind = 'BLUNT' | 'BLADE' | 'FIREARM' | 'UNARMED';
 export type MedicalKind = 'BANDAGE' | 'DIRTY_BANDAGE' | 'DISINFECTANT' | 'SUTURE' | 'SPLINT' | 'PAINKILLERS';
 export type WearSlot = 'HEAD' | 'NECK' | 'TORSO' | 'HANDS' | 'LEGS' | 'FEET' | 'BACK';
@@ -41,6 +42,15 @@ export interface WearStats {
   waterproof?: boolean;  // keeps the wearer dry in rain
 }
 
+/** Magazines and skill books (READ timed action). */
+export interface ReadingStats {
+  minutes: number;       // game minutes to read
+  boredom: number;       // boredom removed on finishing (magazines)
+  skill?: SkillId;       // skill books: XP ×3 for this skill ...
+  minLevel?: number;     // ... while its level is within [minLevel, maxLevel]
+  maxLevel?: number;
+}
+
 export interface ItemDef {
   id: string;
   name: string;
@@ -60,5 +70,7 @@ export interface ItemDef {
   throwable?: { kind: ThrowKind; range: number };
   repair?: number;       // fraction of max condition restored on the held weapon
   opener?: boolean;      // can opener
+  reading?: ReadingStats;
+  stressRelief?: number; // smoking (Cigarettes): stress removed per use
   description: string;
 }

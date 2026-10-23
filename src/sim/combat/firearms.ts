@@ -26,7 +26,8 @@ export function scatterHalfAngle(h: Human, weapon: WeaponStats): number {
   const settle = 1.6 - Math.min(1, h.combat.aimTime / (AIM_SETTLE_TIME * (1 - 0.05 * skillLevel(s, 'Firearms')))) ;
   const moving = Math.abs(h.actor.vel.x) + Math.abs(h.actor.vel.y) > 0.05 ? 1.4 : 1;
   const skill = 1 - 0.07 * skillLevel(s, 'Firearms');
-  return degToRad(weapon.spreadDeg ?? 5) * aimScatterMult(h.body) * settle * moving * skill;
+  const panic = 1 + (h.vitals.panic ?? 0) / 100;
+  return degToRad(weapon.spreadDeg ?? 5) * aimScatterMult(h.body) * settle * moving * skill * panic;
 }
 
 /** Distance along a ray until a movement-blocking edge (bullets punch through glass). */

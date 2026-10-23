@@ -19,7 +19,7 @@ import type { CampaignState } from './campaign';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
-export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK';
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ';
 
 export interface TimedAction {
   kind: ActionKind;
@@ -193,7 +193,7 @@ export interface GameState {
   campaign: CampaignState | null;
 }
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export function allocId(state: GameState): number {
   return state.nextId++;

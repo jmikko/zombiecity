@@ -47,7 +47,8 @@ export type UiCommand =
   | { type: 'WAKE' }
   | { type: 'TALK'; npcId: number }
   | { type: 'END_TRADE'; npcId: number }
-  | { type: 'TRADE'; npcId: number; give: ItemStack[]; take: ItemStack[] };
+  | { type: 'TRADE'; npcId: number; give: ItemStack[]; take: ItemStack[] }
+  | { type: 'READ'; itemId: string };
 
 export function emptyIntent(): PlayerIntent {
   return {

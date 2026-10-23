@@ -111,7 +111,8 @@ export function meleeTargets(ctx: SimContext, h: Human, range: number, arcDeg: n
 /** Resolve a swing at its impact moment. */
 export function resolveMelee(ctx: SimContext, h: Human, includeHumans: boolean): void {
   const w = meleeProfile(h.combat.swingWeapon);
-  const targets = meleeTargets(ctx, h, w.range, w.arcDeg, includeHumans);
+  const arc = (h.vitals.panic ?? 0) > 60 ? w.arcDeg * 0.8 : w.arcDeg;
+  const targets = meleeTargets(ctx, h, w.range, arc, includeHumans);
   const s = skillsOf(h);
   let hits = 0;
   for (const t of targets.slice(0, w.maxHits)) {

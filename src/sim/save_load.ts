@@ -5,6 +5,7 @@ import { SAVE_VERSION, type GameState } from './game_state';
 import { DEFAULT_SETTINGS } from './settings';
 import { createEnv } from './world/environment';
 import { createStats } from './stats';
+import { SKILL_IDS } from '../data/skills_registry';
 
 /**
  * Lossless (de)serialization of the complete headless GameState: the
@@ -66,6 +67,20 @@ function migrate(saved: SavedState): void {
     saved.stats ??= createStats(saved.player.actor.pos.x, saved.player.actor.pos.y);
     saved.campaign ??= null;
     saved.version = 6;
+  }
+  if (saved.version === 6) {
+    for (const h of [saved.player, ...saved.npcs]) {
+      h.vitals.panic ??= 0;
+      h.vitals.stress ??= 0;
+      h.vitals.boredom ??= 0;
+    }
+    if (saved.player.skills?.xp) {
+      for (const id of SKILL_IDS) {
+        saved.player.skills.xp[id] ??= 0;
+      }
+    }
+    saved.player.skills.readBooks ??= [];
+    saved.version = 7;
   }
 }
 

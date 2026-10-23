@@ -2,19 +2,21 @@ import {
   SKILL_IDS, XP_THRESHOLDS, MAX_SKILL_LEVEL, levelFromXp, occupationById, traitById,
   type SkillId, type TraitEffects,
 } from '../../data/skills_registry';
+import { BOOK_ITEMS, BOOK_XP_MULT } from '../../data/books_registry';
 
 /** Learn-by-doing XP ledger for one character. */
 export interface SkillsState {
   xp: Record<SkillId, number>;
   occupation: string;
   traits: string[];
+  readBooks?: string[];
 }
 
 export function createSkills(occupationId: string, traits: string[] = []): SkillsState {
   const occ = occupationById(occupationId);
   const xp = {} as Record<SkillId, number>;
   for (const id of SKILL_IDS) xp[id] = XP_THRESHOLDS[occ.skills[id] ?? 0] as number;
-  return { xp, occupation: occ.id, traits: traits.filter((t) => traitById(t) !== undefined) };
+  return { xp, occupation: occ.id, traits: traits.filter((t) => traitById(t) !== undefined), readBooks: [] };
 }
 
 export function skillLevel(s: SkillsState | null | undefined, id: SkillId): number {
@@ -38,7 +40,21 @@ export function traitBonus(s: SkillsState | null | undefined, key: 'carryBonus' 
 }
 
 export function xpMultiplier(s: SkillsState, id: SkillId): number {
-  return (occupationById(s.occupation).xpBoost[id] ?? 1) * traitMult(s, 'xpMult');
+  const occMult = occupationById(s.occupation).xpBoost[id] ?? 1;
+  const trait = traitMult(s, 'xpMult');
+  let bookMult = 1;
+  if (s.readBooks && s.readBooks.length > 0) {
+    const lvl = levelFromXp(s.xp[id]);
+    for (const bId of s.readBooks) {
+      const book = BOOK_ITEMS.find((item) => item.id === bId);
+      if (book?.reading?.skill === id && book.reading.minLevel !== undefined && book.reading.maxLevel !== undefined) {
+        if (lvl >= book.reading.minLevel && lvl <= book.reading.maxLevel) {
+          bookMult = Math.max(bookMult, BOOK_XP_MULT);
+        }
+      }
+    }
+  }
+  return occMult * trait * bookMult;
 }
 
 /** Grant XP; returns the new level if this crossed a threshold, else null. */

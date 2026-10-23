@@ -1,7 +1,9 @@
 import type { ItemStack } from '../sim/entities/inventory';
 
 /** Learn-by-doing skills, occupations and traits. */
-export type SkillId = 'Fitness' | 'Strength' | 'Blunt' | 'Blade' | 'Firearms' | 'Carpentry' | 'FirstAid' | 'Sneaking';
+export type SkillId =
+  | 'Fitness' | 'Strength' | 'Blunt' | 'Blade' | 'Firearms' | 'Carpentry' | 'FirstAid' | 'Sneaking'
+  | 'Mechanics' | 'Farming' | 'Foraging' | 'Trapping';
 
 export interface SkillDef { id: SkillId; name: string; trainedBy: string; effect: string; }
 
@@ -14,6 +16,10 @@ export const SKILLS: readonly SkillDef[] = [
   { id: 'Carpentry', name: 'Carpentry', trainedBy: 'Nailing barricade planks, building crates', effect: '-6% barricading time per level' },
   { id: 'FirstAid', name: 'First Aid', trainedBy: 'Bandaging, stitching, splinting', effect: '-8% treatment time per level' },
   { id: 'Sneaking', name: 'Sneaking', trainedBy: 'Sneaking near unaware zombies', effect: '-6% footstep noise per level' },
+  { id: 'Mechanics', name: 'Mechanics', trainedBy: 'Hotwiring, repairing vehicles and generators', effect: 'Faster vehicle and generator repairs' },
+  { id: 'Farming', name: 'Farming', trainedBy: 'Tilling, sowing, watering, harvesting', effect: '+5% crop yield, faster growth per level' },
+  { id: 'Foraging', name: 'Foraging', trainedBy: 'Searching wild flora and woodlands', effect: 'Higher yield, safer wild food detection' },
+  { id: 'Trapping', name: 'Trapping', trainedBy: 'Setting and dismantling traps', effect: 'Higher trap damage and catch chance' },
 ];
 
 export const SKILL_IDS: readonly SkillId[] = SKILLS.map((s) => s.id);
@@ -34,6 +40,10 @@ export const XP_AWARDS = {
   FITNESS_PER_SWING: 1.5,     // fighting above 50% endurance
   STRENGTH_LOAD_PER_SEC: 0.4, // moving above 60% carry weight
   SNEAK_PER_SEC: 1.2,         // sneaking within 12 tiles of an unaware zombie
+  REPAIR_VEHICLE: 20,
+  FARM_HARVEST: 15,
+  FORAGE_SUCCESS: 10,
+  TRAP_DISMANTLE_OR_SET: 10,
 } as const;
 
 export interface Occupation {
@@ -47,7 +57,10 @@ export interface Occupation {
 
 export const OCCUPATIONS: readonly Occupation[] = [
   { id: 'unemployed', name: 'Unemployed', description: 'No head start, but learns everything a little faster.',
-    skills: {}, xpBoost: { Fitness: 1.25, Strength: 1.25, Blunt: 1.25, Blade: 1.25, Firearms: 1.25, Carpentry: 1.25, FirstAid: 1.25, Sneaking: 1.25 },
+    skills: {}, xpBoost: {
+      Fitness: 1.25, Strength: 1.25, Blunt: 1.25, Blade: 1.25, Firearms: 1.25, Carpentry: 1.25, FirstAid: 1.25, Sneaking: 1.25,
+      Mechanics: 1.25, Farming: 1.25, Foraging: 1.25, Trapping: 1.25,
+    },
     startItems: [{ itemId: 'WaterBottle', count: 1 }] },
   { id: 'police', name: 'Police Officer', description: 'Trained shooter in decent shape.',
     skills: { Firearms: 3, Fitness: 1 }, xpBoost: { Firearms: 1.5 },
@@ -64,6 +77,12 @@ export const OCCUPATIONS: readonly Occupation[] = [
   { id: 'burglar', name: 'Burglar', description: 'Quiet on their feet, quick with a knife.',
     skills: { Sneaking: 3, Blade: 1 }, xpBoost: { Sneaking: 1.5 },
     startItems: [{ itemId: 'KitchenKnife', count: 1 }] },
+  { id: 'mechanic', name: 'Mechanic', description: 'Handy with engines and tools. Knows how machines tick.',
+    skills: { Mechanics: 3, Blunt: 1 }, xpBoost: { Mechanics: 1.5 },
+    startItems: [{ itemId: 'Screwdriver', count: 1 }, { itemId: 'DuctTape', count: 1 }] },
+  { id: 'farmer', name: 'Farmer', description: 'Experienced with the land, crops and tools.',
+    skills: { Farming: 3, Fitness: 1 }, xpBoost: { Farming: 1.5 },
+    startItems: [{ itemId: 'WaterBottle', count: 1 }] },
 ];
 
 export interface TraitEffects {

@@ -4,7 +4,7 @@ import { totalPain, type BodyHealth } from './body_health';
 /**
  * Interconnected survival meters (all 0..100).
  *  endurance: 100 = fresh, 0 = exhausted (stamina)
- *  fatigue / hunger / thirst / pain / zombieInfection: 0 = fine, 100 = critical
+ *  fatigue / hunger / thirst / pain / zombieInfection / panic / stress / boredom: 0 = fine, 100 = critical
  */
 export interface Vitals {
   endurance: number;
@@ -16,6 +16,9 @@ export interface Vitals {
   sickness: number;          // food poisoning / bloater bile; fades over ~12 game hours
   wetness: number;           // soaked by rain (living world)
   cold: number;              // chill / hypothermia (living world)
+  panic: number;             // panic from visible pursuing zombies
+  stress: number;            // stress from kills, untreated wounds, infection, high boredom
+  boredom: number;           // boredom from being idle indoors
 }
 
 /** Difficulty multipliers on need and infection rates. */
@@ -45,13 +48,16 @@ const STARVATION_DAMAGE = 0.05;
 /** Food sickness fades in ~12 game hours; above 50 it slowly hurts. */
 export const SICKNESS_DECAY_PER_GAME_SEC = 100 / (12 * 3600);
 const SICKNESS_DAMAGE = 0.03;
-/** A full night (8 game hours) clears 100 fatigue. */
+/** A full night (8 game hours) clears 100 fatigue. Above 50 stress, sleep is 25% slower. */
 export const SLEEP_RECOVERY_PER_GAME_SEC = 100 / (8 * 3600);
 
 export const LOW_ENDURANCE = 25;
 
 export function createVitals(): Vitals {
-  return { endurance: 100, fatigue: 10, hunger: 15, thirst: 15, pain: 0, zombieInfection: 0, sickness: 0, wetness: 0, cold: 0 };
+  return {
+    endurance: 100, fatigue: 10, hunger: 15, thirst: 15, pain: 0, zombieInfection: 0,
+    sickness: 0, wetness: 0, cold: 0, panic: 0, stress: 0, boredom: 0,
+  };
 }
 
 /** High hunger/thirst, and heavy fatigue, cap how far endurance can recover. */
@@ -72,7 +78,8 @@ export function updateVitals(
 ): void {
   v.hunger = clamp(v.hunger + dtGame * HUNGER_PER_GAME_SEC * mods.hunger, 0, 100);
   v.thirst = clamp(v.thirst + dtGame * THIRST_PER_GAME_SEC * mods.hunger, 0, 100);
-  const fatigueRate = act.sleeping ? -SLEEP_RECOVERY_PER_GAME_SEC : FATIGUE_PER_GAME_SEC * (act.sprinting ? 1.5 : 1);
+  const sleepRate = v.stress > 50 ? SLEEP_RECOVERY_PER_GAME_SEC * 0.75 : SLEEP_RECOVERY_PER_GAME_SEC;
+  const fatigueRate = act.sleeping ? -sleepRate : FATIGUE_PER_GAME_SEC * (act.sprinting ? 1.5 : 1);
   v.fatigue = clamp(v.fatigue + dtGame * fatigueRate, 0, 100);
   if (act.sprinting) {
     v.endurance -= SPRINT_DRAIN * (1 - 0.04 * fitnessLevel) * dtSim;
@@ -116,5 +123,8 @@ export function moodles(v: Vitals, bleeding: boolean): string[] {
   if (v.sickness > 20) out.push(v.sickness > 60 ? 'Food Poisoning' : 'Nauseous');
   if (v.wetness > 30) out.push(v.wetness > 70 ? 'Soaked' : 'Damp');
   if (v.cold > 30) out.push(v.cold > 85 ? 'Hypothermia' : v.cold > 60 ? 'Freezing' : 'Chilly');
+  if (v.panic > 30) out.push(v.panic > 75 ? 'Panic' : 'Anxious');
+  if (v.stress > 30) out.push(v.stress > 75 ? 'Stressed' : 'Uneasy');
+  if (v.boredom > 30) out.push(v.boredom > 75 ? 'Depressed' : 'Bored');
   return out;
 }

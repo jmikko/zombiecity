@@ -23,6 +23,7 @@ import { updateHazards } from './entities/throwables';
 import { attachStreaming, updateStreaming } from './world/streaming';
 import { updateEnvironment, weatherSightMult, isPowered } from './world/environment';
 import { updateBodyTemperature, isIndoors } from './entities/body_temperature';
+import { updateMentalState } from './entities/moodles';
 import { settleCold } from './entities/utilities';
 import { difficultyOf } from './settings';
 import { attachStats, trackDistance } from './stats';
@@ -125,6 +126,7 @@ export class Simulation implements SimContext {
       sleeping: h === this.state.player && this.state.player.sleeping,
     }, skillLevel(s, 'Fitness'), { hunger: diff.hungerMult, infection: diff.infectionMult });
     updateBodyTemperature(this.state, h, dt, GAME_SECONDS_PER_TICK);
+    updateMentalState(this, h, dt, GAME_SECONDS_PER_TICK);
     if (h.vitals.zombieInfection >= 100) h.body.health = 0;
     killHumanIfDead(this, h, h.vitals.zombieInfection >= 100 ? 'Succumbed to the infection' : causeOfDeath(h));
     if (!h.actor.dead) regenerateHealth(h.body, dt, isWellFed(h.vitals));

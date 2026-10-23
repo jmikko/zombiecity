@@ -3,6 +3,7 @@
 import type { ItemDef, WeaponStats } from './item_types';
 import { GEAR_ITEMS } from './items_gear';
 import { COUNTY_ITEMS } from './items_county';
+import { BOOK_ITEMS } from './books_registry';
 
 export type { ItemCategory, WeaponKind, MedicalKind, WeaponStats, ItemDef, WearSlot, WearStats, ThrowKind } from './item_types';
 
@@ -46,15 +47,17 @@ const items: ItemDef[] = [
   { id: 'SutureNeedle', name: 'Suture Needle', category: 'MEDICAL', weight: 0.05, value: 12, stackable: true, medical: 'SUTURE', description: 'Stitches deep wounds.' },
   { id: 'Splint', name: 'Splint', category: 'MEDICAL', weight: 0.4, value: 10, stackable: true, medical: 'SPLINT', description: 'Stabilises fractures.' },
   { id: 'Painkillers', name: 'Painkillers', category: 'MEDICAL', weight: 0.05, value: 9, stackable: true, medical: 'PAINKILLERS', description: 'Dulls pain for a while.' },
-  // ---- Materials ----
+  // ---- Materials & tools ----
   { id: 'Nails', name: 'Nails', category: 'MATERIAL', weight: 0.01, value: 0.5, stackable: true, description: 'Two per plank.' },
   { id: 'WoodenPlank', name: 'Wooden Plank', category: 'MATERIAL', weight: 1.0, value: 4, stackable: true, description: 'Barricade material.' },
   { id: 'Flashlight', name: 'Flashlight', category: 'TOOL', weight: 0.4, value: 14, stackable: false, description: 'F toggles. Lights the night but draws eyes.' },
   { id: 'Battery', name: 'Battery', category: 'MATERIAL', weight: 0.1, value: 5, stackable: true, description: 'Use to recharge the flashlight.' },
   { id: 'Screwdriver', name: 'Screwdriver', category: 'TOOL', weight: 0.3, value: 5, stackable: false, description: 'Picks locks quietly; opens cans in a pinch.' },
+  // ---- Misc ----
+  { id: 'Cigarettes', name: 'Cigarettes', category: 'MISC', weight: 0.1, value: 5, stackable: true, stressRelief: 20, description: 'Relieves stress (-20), but terrible for your lungs.' },
 ];
 
-export const ITEMS: ReadonlyMap<string, ItemDef> = new Map([...items, ...GEAR_ITEMS, ...COUNTY_ITEMS].map((i) => [i.id, i]));
+export const ITEMS: ReadonlyMap<string, ItemDef> = new Map([...items, ...GEAR_ITEMS, ...COUNTY_ITEMS, ...BOOK_ITEMS].map((i) => [i.id, i]));
 
 export const FISTS: WeaponStats = {
   kind: 'UNARMED', damage: 0.35, range: 0.85, arcDeg: 70, swingTime: 0.55, maxHits: 1, knockdown: 0.1, soundRadius: 6,

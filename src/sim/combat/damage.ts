@@ -2,7 +2,7 @@ import { BodyRegionId, type WoundType } from '../../core/types';
 import type { SimContext } from '../context';
 import { emitSound, message } from '../context';
 import type { Human, ZombieState } from '../game_state';
-import { allocId, livingHumans } from '../game_state';
+import { allocId, livingHumans, findHuman } from '../game_state';
 import { addItem } from '../entities/inventory';
 import { inflictWound, REGION_NAMES, REGION_ORDER } from '../entities/body_health';
 import { ZOMBIES, KNOCKDOWN_TIME, BLOAT_RADIUS, BLOAT_INFECTION } from '../../data/zombies_registry';
@@ -32,6 +32,8 @@ export function damageZombie(
     z.actor.vel = { x: 0, y: 0 };
     z.ai.path = [];
     ctx.bus.emit('ZOMBIE_KILLED', { zombieId: z.actor.id, killerId: attackerId });
+    const killer = findHuman(ctx.state, attackerId);
+    if (killer) killer.vitals.stress = Math.min(100, killer.vitals.stress + 4);
     if (def.burst) burstBloater(ctx, z);
     return true;
   }

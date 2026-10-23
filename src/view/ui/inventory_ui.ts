@@ -63,6 +63,7 @@ export class InventoryUi {
       case 'put': if (cid !== null) this.send({ type: 'PUT', containerId: cid, itemId: item, count }); return;
       case 'equip': this.send({ type: 'EQUIP', itemId: item || null }); return;
       case 'use': this.send({ type: 'USE', itemId: item }); return;
+      case 'read': this.send({ type: 'READ', itemId: item }); return;
       case 'drop': this.send({ type: 'DROP', itemId: item, count }); return;
       case 'offer': addItem(this.give, item, 1); return;
       case 'want': addItem(this.take, item, 1); return;

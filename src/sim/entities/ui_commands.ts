@@ -17,6 +17,7 @@ import { eatItem, startCook, fillBottles } from './food';
 import { craft } from './crafting';
 import { recruit, orderCompanion } from '../ai/npc_companion';
 import { placeGenerator, useRadio, buildCampfire, settleCold } from './utilities';
+import { startReading } from './reading';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -78,6 +79,12 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
         eatItem(ctx, p, cmd.itemId);
       } else if (def.repair) {
         repairWeapon(ctx, p, cmd.itemId);
+      } else if (def.reading) {
+        startReading(ctx, p, cmd.itemId);
+      } else if (def.stressRelief) {
+        removeItem(p.inventory.items, cmd.itemId, 1);
+        p.vitals.stress = Math.max(0, p.vitals.stress - def.stressRelief);
+        message(ctx, 'You smoked a cigarette. Calm washed over you.', 'good');
       } else if (cmd.itemId === 'Battery') {
         insertBattery(ctx, p);
       } else if (cmd.itemId === 'Generator') {
@@ -89,6 +96,10 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
         p.body.painkillerTimer = 4 * 3600;
         message(ctx, 'You take painkillers.', 'good');
       }
+      return;
+    }
+    case 'READ': {
+      startReading(ctx, p, cmd.itemId);
       return;
     }
     case 'DROP': {
@@ -116,7 +127,7 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       repairWeapon(ctx, p, cmd.itemId);
       return;
     case 'COOK':
-      if (!p.action) startCook(ctx, p, cmd.itemId);
+      startCook(ctx, p, cmd.itemId);
       return;
     case 'FILL_BOTTLES':
       fillBottles(ctx, p);

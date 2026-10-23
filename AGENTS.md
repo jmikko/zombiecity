@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–12 implemented; `npm run check` = 3 strict typechecks + 211 Vitest tests.
+> **Status:** Phases 1–13 implemented; `npm run check` = 3 strict typechecks + 220 Vitest tests.
 
 ---
 
@@ -60,7 +60,7 @@ project-root/
     ├── data/                       # Static registries (pure data)
     │   ├── item_types.ts           # ItemDef / WeaponStats / WearStats contracts
     │   ├── items_registry.ts       # Weapons, ammo, food, medical, materials (+ merges items_gear)
-    │   ├── items_gear.ts           # Clothing, armour, bags, repair, perishables, throwables
+    │   ├── items_gear.ts  books_registry.ts   # Clothing, armour, bags, repair; literature (+ merges books)
     │   ├── items_county.ts         # Hunting/military gear, cold-weather clothes, generator, lighter, radio
     │   ├── zombies_registry.ts     # Shambler, Sprinter, Brute, Screamer, Crawler, Riot, Bloater, Stalker, Soldier
     │   ├── skills_registry.ts      # Skills, XP thresholds/awards, occupations, traits
@@ -104,6 +104,7 @@ project-root/
     │   │   ├── throwables.ts                          # Alarm clocks, firecrackers, Molotovs, fire
     │   │   ├── item_info.ts                           # Read-only UI facts: spoil clocks, condition, gear compare, notes
     │   │   ├── body_temperature.ts  utilities.ts      # Wetness / cold; generators, campfires, barrels, fridges, radio
+    │   │   ├── moodles.ts  reading.ts                 # Mental vitals (panic/stress/boredom), literature timed action
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -501,6 +502,12 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   IndexedDB (autosave at dawn and on campaign steps, quick save, 3 manual), journal (J), objective
   tracker with arrow and distance, map marker, first-day tips, settings (volumes, hints, rebinding),
   end-of-run statistics. Save version 6. **Tests:** `campaign`.
+
+### PHASE 13 — Mental State, Reading & New Skills
+- **Vitals:** `panic` (0–100, +12/sim-s per visible pursuing zombie within 8 tiles, capped at 4 counted, −6/sim-s decay; increases aim scatter ×(1 + panic/100), narrow melee arc −20% above 60), `stress` (0–100, +4 per kill, +1/game-h per untreated wound, +2/game-h infected, +2/game-h while boredom > 60, −10/game-h asleep, −20 per Cigarette; > 50 slows sleep fatigue recovery by 25%), `boredom` (0–100, +6/game-h while indoors and idle). Shown as status moodles in HUD.
+- **Reading:** Timed action `READ` (interrupted if any living zombie is in line of sight). Magazines (5 types, 30 game-min, −40 boredom, consumed). Skill books (Vol 1–3 for each skill, 2 game-h, ×3 XP for that skill while level is within range, not consumed).
+- **Skills:** `Mechanics`, `Farming`, `Foraging`, `Trapping` added to skills registry, with base awards defined. Mechanic and Farmer occupations added. Save version 7 with lossless v6→v7 migration.
+**Tests:** `moodles`, `reading`.
 
 ---
 
