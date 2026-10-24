@@ -4,8 +4,6 @@ import { shade } from '../color';
 import { artRng } from './variants';
 import { diamond, uv, uvPoly, type Paint } from './iso_draw';
 
-/** Floor materials with per-variant detail (grass tufts, cracks, planks, grout...). */
-
 type Rnd = () => number;
 
 function speckle(g: Graphics, r: Rnd, n: number, color: number, p: Paint, alpha: number, size = 1.2): void {
@@ -34,16 +32,29 @@ function crack(g: Graphics, r: Rnd, color: number, p: Paint, alpha: number): voi
   g.stroke({ width: 1, color: p(color), alpha });
 }
 
+function blade(g: Graphics, x: number, y: number, h: number, lean: number, color: number, p: Paint): void {
+  g.moveTo(x, y).quadraticCurveTo(x + lean * 0.5, y - h * 0.6, x + lean, y - h)
+    .stroke({ width: 1.1, color: p(color), alpha: 0.9 });
+}
+
 function tufts(g: Graphics, r: Rnd, n: number, color: number, p: Paint): void {
   for (let i = 0; i < n; i++) {
     const [x, y] = uv(0.08 + r() * 0.84, 0.08 + r() * 0.84);
     const c = shade(color, 0.8 + r() * 0.5);
-    g.moveTo(x - 2, y).lineTo(x - 1, y - 3).moveTo(x, y).lineTo(x + 0.5, y - 4).moveTo(x + 2, y).lineTo(x + 2.5, y - 2.5)
-      .stroke({ width: 1, color: p(c), alpha: 0.85 });
+    blade(g, x - 2, y, 4 + r() * 2, -2, c, p);
+    blade(g, x, y, 5 + r() * 2, 0.5, shade(c, 1.15), p);
+    blade(g, x + 2, y, 3.5 + r() * 2, 2.5, c, p);
   }
 }
 
-/** Lines across the tile at constant u (dir 'u') or constant v. */
+function flower(g: Graphics, x: number, y: number, petColor: number, dotColor: number, p: Paint): void {
+  for (let a = 0; a < 4; a++) {
+    const ang = (a * Math.PI) / 2;
+    g.circle(x + Math.cos(ang) * 1.5, y + Math.sin(ang) * 0.9, 1).fill(p(petColor));
+  }
+  g.circle(x, y, 0.8).fill(p(dotColor));
+}
+
 function strips(g: Graphics, n: number, along: 'u' | 'v', color: number, p: Paint, alpha: number, width = 1): void {
   for (let i = 1; i < n; i++) {
     const k = i / n;
@@ -57,130 +68,186 @@ export function drawFloor(g: Graphics, id: number, variant: number, p: Paint): v
   const { color, accent } = style;
   const r = artRng(id * 977 + variant * 131 + 7);
   g.poly(diamond()).fill(p(color));
+
   switch (id) {
     case FloorMat.GRASS: {
-      for (let i = 0; i < 3; i++) blob(g, r, shade(color, r() < 0.5 ? 0.88 : 1.1), p, 0.45, 9 + r() * 6);
-      if (variant === 3) blob(g, r, 0x6b5638, p, 0.4, 7);
-      tufts(g, r, 7 + variant * 2, accent, p);
-      if (variant === 1) for (let i = 0; i < 3; i++) { const [x, y] = uv(0.2 + r() * 0.6, 0.2 + r() * 0.6); g.circle(x, y, 1).fill(p(r() < 0.5 ? 0xd8d070 : 0xe8e8e0)); }
+      for (let i = 0; i < 3; i++) blob(g, r, shade(color, r() < 0.5 ? 0.86 : 1.14), p, 0.45, 9 + r() * 6);
+      tufts(g, r, 5 + variant * 2, accent, p);
+      if (variant === 1) {
+        for (let i = 0; i < 4; i++) {
+          const [x, y] = uv(0.2 + r() * 0.6, 0.2 + r() * 0.6);
+          flower(g, x, y, 0xf0eedc, 0xf0c830, p);
+        }
+      } else if (variant === 2) {
+        for (let i = 0; i < 3; i++) {
+          const [x, y] = uv(0.2 + r() * 0.6, 0.2 + r() * 0.6);
+          flower(g, x, y, 0xf0d038, 0x907020, p);
+        }
+      } else if (variant === 3) {
+        blob(g, r, 0x6b5638, p, 0.55, 9);
+        speckle(g, r, 8, 0x4a3a20, p, 0.6, 1.4);
+      } else if (variant === 4) {
+        for (let i = 0; i < 3; i++) {
+          const [x, y] = uv(0.2 + r() * 0.6, 0.2 + r() * 0.6);
+          for (let k = 0; k < 3; k++) {
+            const ang = (k * 2 * Math.PI) / 3;
+            g.ellipse(x + Math.cos(ang) * 1.8, y + Math.sin(ang) * 1.2, 1.4, 0.9).fill(p(0x386028));
+          }
+        }
+      }
       return;
     }
     case FloorMat.DIRT:
-      speckle(g, r, 16, shade(color, 1.25), p, 0.6, 1.5);
-      speckle(g, r, 10, shade(color, 0.7), p, 0.6, 1.5);
-      if (variant > 0) blob(g, r, shade(color, 0.8), p, 0.4, 10);
-      if (variant === 2) tufts(g, r, 3, 0x5d7a3e, p);
+      speckle(g, r, 20, shade(color, 1.25), p, 0.65, 1.5);
+      speckle(g, r, 14, shade(color, 0.7), p, 0.6, 1.5);
+      if (variant > 0) blob(g, r, shade(color, 0.8), p, 0.45, 11);
+      if (variant === 1) crack(g, r, shade(color, 0.6), p, 0.6);
+      if (variant === 2) tufts(g, r, 4, 0x5d7a3e, p);
       return;
     case FloorMat.ASPHALT:
     case FloorMat.ROAD_LINE: {
-      speckle(g, r, 22, shade(color, 1.3), p, 0.35);
-      speckle(g, r, 12, shade(color, 0.7), p, 0.5);
+      speckle(g, r, 24, shade(color, 1.3), p, 0.35, 1.2);
+      speckle(g, r, 14, shade(color, 0.7), p, 0.5, 1.4);
       if (id === FloorMat.ROAD_LINE) {
         g.poly(uvPoly([0.38, 0.38, 0.62, 0.38, 0.62, 0.62, 0.38, 0.62])).fill({ color: p(accent), alpha: 0.9 });
-        if (variant === 1) speckle(g, r, 6, color, p, 0.8, 2);
+        g.poly(uvPoly([0.38, 0.38, 0.62, 0.38, 0.62, 0.42, 0.38, 0.42])).fill({ color: p(shade(accent, 1.2)), alpha: 0.5 });
+        if (variant === 1) speckle(g, r, 8, color, p, 0.85, 2);
         return;
       }
-      if (variant === 1) crack(g, r, 0x26272b, p, 0.6);
-      if (variant === 2) blob(g, r, 0x16171a, p, 0.22, 7);
-      if (variant === 3) { g.poly(uvPoly([0.3, 0.3, 0.7, 0.3, 0.7, 0.62, 0.3, 0.62])).fill({ color: p(shade(color, 0.9)), alpha: 0.5 }); }
+      if (variant === 1) crack(g, r, 0x1f2024, p, 0.75);
+      if (variant === 2) {
+        blob(g, r, 0x121316, p, 0.4, 8);
+        g.poly(uvPoly([0.2, 0.35, 0.8, 0.4, 0.75, 0.55, 0.15, 0.5])).fill({ color: p(0x18191c), alpha: 0.3 });
+      }
+      if (variant === 3) g.poly(uvPoly([0.3, 0.3, 0.7, 0.3, 0.7, 0.62, 0.3, 0.62])).fill({ color: p(shade(color, 0.85)), alpha: 0.55 });
+      if (variant === 4) {
+        const [x, y] = uv(0.5, 0.5);
+        g.ellipse(x, y, 7, 3.8).fill(p(0x28292d)).stroke({ width: 1.2, color: p(0x1a1b1e) });
+        g.ellipse(x, y, 4, 2.2).stroke({ width: 0.8, color: p(0x45474d) });
+      }
       return;
     }
     case FloorMat.SIDEWALK: {
-      g.poly(diamond(0.04)).stroke({ width: 1, color: p(shade(color, 1.12)), alpha: 0.6 });
-      strips(g, 2, 'u', shade(color, 0.78), p, 0.5);
-      speckle(g, r, 10, shade(color, 0.85), p, 0.4);
-      if (variant === 1) crack(g, r, shade(color, 0.6), p, 0.7);
-      if (variant === 2) blob(g, r, shade(color, 0.8), p, 0.3, 7);
+      g.poly(diamond(0.02)).stroke({ width: 1, color: p(shade(color, 1.15)), alpha: 0.7 });
+      strips(g, 2, 'u', shade(color, 0.72), p, 0.65, 1.2);
+      strips(g, 2, 'u', shade(color, 1.18), p, 0.45, 0.8);
+      speckle(g, r, 12, shade(color, 0.85), p, 0.4);
+      if (variant === 1) {
+        crack(g, r, shade(color, 0.55), p, 0.75);
+        tufts(g, r, 1, 0x5d7a3e, p);
+      }
+      if (variant === 2) blob(g, r, shade(color, 0.75), p, 0.35, 8);
       break;
     }
     case FloorMat.WOOD:
     case FloorMat.STAIRS: {
       for (let i = 0; i < 4; i++) {
         const v0 = i / 4;
-        g.poly(uvPoly([0, v0, 1, v0, 1, v0 + 0.25, 0, v0 + 0.25])).fill({ color: p(shade(color, 0.9 + r() * 0.2)), alpha: 1 });
+        const tone = shade(color, 0.88 + (i % 2 === 0 ? 0.18 : 0) + r() * 0.1);
+        g.poly(uvPoly([0, v0, 1, v0, 1, v0 + 0.25, 0, v0 + 0.25])).fill(p(tone));
         for (let k = 0; k < 2; k++) {
           const vv = v0 + 0.06 + r() * 0.13;
           const [a0, a1] = uv(0.02, vv);
-          const [b0, b1] = uv(0.98, vv + (r() - 0.5) * 0.04);
-          g.moveTo(a0, a1).lineTo(b0, b1).stroke({ width: 0.6, color: p(shade(color, 0.78)), alpha: 0.5 });
+          const [b0, b1] = uv(0.98, vv + (r() - 0.5) * 0.03);
+          g.moveTo(a0, a1).lineTo(b0, b1).stroke({ width: 0.7, color: p(shade(color, 0.75)), alpha: 0.55 });
+        }
+        if (i === 1 || i === 3) {
+          const [kx, ky] = uv(0.3 + r() * 0.4, v0 + 0.12);
+          g.ellipse(kx, ky, 2.2, 1.1).fill(p(shade(color, 0.65)));
         }
         const joint = 0.2 + r() * 0.6;
         const [j0, j1] = uv(joint, v0);
         const [k0, k1] = uv(joint, v0 + 0.25);
-        g.moveTo(j0, j1).lineTo(k0, k1).stroke({ width: 1, color: p(accent), alpha: 0.7 });
+        g.moveTo(j0, j1).lineTo(k0, k1).stroke({ width: 1.1, color: p(accent), alpha: 0.8 });
+        g.circle(j0 + 1, j1 + 1, 0.5).fill(p(0x3a2818));
       }
-      strips(g, 4, 'u', shade(accent, 0.8), p, 0.8);
-      if (variant === 2) blob(g, r, shade(color, 0.7), p, 0.25, 7);
+      strips(g, 4, 'u', shade(accent, 0.75), p, 0.85, 1.2);
+      if (variant === 2) blob(g, r, shade(color, 0.7), p, 0.3, 8);
       break;
     }
     case FloorMat.TILE:
     case FloorMat.LINOLEUM: {
       const check = id === FloorMat.LINOLEUM;
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-        const f = check ? ((i + j) % 2 === 0 ? 1.06 : 0.9) : 0.95 + r() * 0.1;
-        g.poly(uvPoly([i / 2, j / 2, (i + 1) / 2, j / 2, (i + 1) / 2, (j + 1) / 2, i / 2, (j + 1) / 2])).fill(p(shade(color, f)));
+        const f = check ? ((i + j) % 2 === 0 ? 1.08 : 0.88) : 0.95 + r() * 0.1;
+        const poly = uvPoly([i / 2, j / 2, (i + 1) / 2, j / 2, (i + 1) / 2, (j + 1) / 2, i / 2, (j + 1) / 2]);
+        g.poly(poly).fill(p(shade(color, f)));
+        if (!check && (i + j) % 2 === 0) {
+          const [sx, sy] = uv(i / 2 + 0.1, j / 2 + 0.1);
+          g.circle(sx, sy, 1.2).fill({ color: 0xffffff, alpha: 0.25 });
+        }
       }
-      strips(g, 2, 'u', accent, p, 0.9, check ? 0.6 : 1.2);
-      strips(g, 2, 'v', accent, p, 0.9, check ? 0.6 : 1.2);
-      if (!check) speckle(g, r, 6, 0xffffff, p, 0.25);
-      if (variant === 1) (check ? blob(g, r, shade(color, 0.8), p, 0.3, 6) : crack(g, r, shade(color, 0.55), p, 0.7));
+      strips(g, 2, 'u', accent, p, 0.9, check ? 0.7 : 1.3);
+      strips(g, 2, 'v', accent, p, 0.9, check ? 0.7 : 1.3);
+      if (variant === 1) (check ? blob(g, r, shade(color, 0.75), p, 0.35, 7) : crack(g, r, shade(color, 0.5), p, 0.75));
       break;
     }
     case FloorMat.CARPET: {
-      for (let i = 1; i < 12; i++) {
-        const k = i / 12;
+      for (let i = 1; i < 14; i++) {
+        const k = i / 14;
         const [a, b] = [uv(0, k), uv(1, k)];
-        g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({ width: 0.7, color: p(shade(color, i % 2 ? 0.88 : 1.1)), alpha: 0.5 });
+        g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({ width: 0.8, color: p(shade(color, i % 2 ? 0.85 : 1.15)), alpha: 0.55 });
       }
-      speckle(g, r, 14, shade(color, 1.25), p, 0.3, 1);
-      if (variant === 1) blob(g, r, shade(color, 0.7), p, 0.35, 8);
+      speckle(g, r, 16, shade(color, 1.3), p, 0.35, 1.1);
+      if (variant === 1) blob(g, r, shade(color, 0.7), p, 0.4, 9);
       return;
     }
     case FloorMat.CONCRETE: {
-      speckle(g, r, 18, shade(color, 1.2), p, 0.35);
-      speckle(g, r, 10, shade(color, 0.75), p, 0.4);
-      if (variant === 0) strips(g, 2, 'v', shade(color, 0.7), p, 0.6);
-      if (variant === 1) crack(g, r, shade(color, 0.55), p, 0.7);
-      if (variant === 2) blob(g, r, shade(color, 0.7), p, 0.35, 9);
+      speckle(g, r, 20, shade(color, 1.25), p, 0.4);
+      speckle(g, r, 12, shade(color, 0.7), p, 0.45);
+      if (variant === 0) strips(g, 2, 'v', shade(color, 0.68), p, 0.65, 1.2);
+      if (variant === 1) crack(g, r, shade(color, 0.5), p, 0.75);
+      if (variant === 2) blob(g, r, shade(color, 0.7), p, 0.4, 10);
       break;
     }
     case FloorMat.WATER:
-      for (let i = 0; i < 3; i++) {
-        const [x, y] = uv(0.15 + r() * 0.7, 0.15 + r() * 0.7);
-        g.moveTo(x - 6, y).quadraticCurveTo(x - 3, y - 1.5, x, y).quadraticCurveTo(x + 3, y + 1.5, x + 6, y).stroke({ width: 1, color: p(shade(color, 1.4)), alpha: 0.5 });
+      g.poly(diamond()).fill(p(color));
+      for (let i = 0; i < 4; i++) {
+        const [x, y] = uv(0.12 + r() * 0.76, 0.12 + r() * 0.76);
+        g.moveTo(x - 8, y).quadraticCurveTo(x - 4, y - 2, x, y)
+          .quadraticCurveTo(x + 4, y + 2, x + 8, y)
+          .stroke({ width: 1.2, color: p(shade(color, 1.45)), alpha: 0.65 });
+        g.circle(x + (r() - 0.5) * 6, y, 0.9).fill({ color: 0xffffff, alpha: 0.75 });
       }
-      if (variant === 1) speckle(g, r, 4, 0xffffff, p, 0.35, 1.5);
+      if (variant === 1) speckle(g, r, 6, 0xffffff, p, 0.45, 1.5);
       return;
     case FloorMat.SAND:
     case FloorMat.GRAVEL:
-      speckle(g, r, id === FloorMat.GRAVEL ? 30 : 18, shade(color, 1.2), p, 0.6, id === FloorMat.GRAVEL ? 1.8 : 1);
-      speckle(g, r, 14, shade(color, 0.75), p, 0.55, id === FloorMat.GRAVEL ? 1.8 : 1);
+      speckle(g, r, id === FloorMat.GRAVEL ? 32 : 20, shade(color, 1.3), p, 0.65, id === FloorMat.GRAVEL ? 2 : 1.1);
+      speckle(g, r, 16, shade(color, 0.7), p, 0.6, id === FloorMat.GRAVEL ? 2 : 1.1);
       return;
     case FloorMat.FOREST:
-      speckle(g, r, 14, accent, p, 0.7, 2);
-      for (let i = 0; i < 4; i++) { const [x, y] = uv(0.15 + r() * 0.7, 0.15 + r() * 0.7); g.ellipse(x, y, 2.5, 1.2).fill({ color: p(r() < 0.5 ? 0x8a5a2a : 0x6a7a2a), alpha: 0.8 }); }
-      tufts(g, r, 3 + variant, 0x4f6b35, p);
-      if (variant === 3) g.moveTo(...uv(0.2, 0.6)).lineTo(...uv(0.6, 0.45)).stroke({ width: 2, color: p(0x4a3420) });
+      speckle(g, r, 18, accent, p, 0.75, 2.2);
+      for (let i = 0; i < 5; i++) {
+        const [x, y] = uv(0.12 + r() * 0.76, 0.12 + r() * 0.76);
+        g.ellipse(x, y, 3, 1.4).fill({ color: p(r() < 0.5 ? 0xa86028 : 0x7a8a2a), alpha: 0.85 });
+      }
+      tufts(g, r, 4 + variant, 0x4f6b35, p);
+      if (variant === 3) g.moveTo(...uv(0.18, 0.65)).lineTo(...uv(0.65, 0.42)).stroke({ width: 2.2, color: p(0x4a3420) });
       return;
     case FloorMat.FIELD:
     case FloorMat.PLOWED:
       for (let i = 1; i < 6; i++) {
         const [a, b] = [uv(i / 6, 0.02), uv(i / 6, 0.98)];
-        g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({ width: id === FloorMat.FIELD ? 2.4 : 1.6, color: p(id === FloorMat.FIELD ? shade(accent, 0.9 + variant * 0.15) : shade(color, 0.7)), alpha: 0.85 });
+        g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({
+          width: id === FloorMat.FIELD ? 2.6 : 1.8,
+          color: p(id === FloorMat.FIELD ? shade(accent, 0.9 + variant * 0.15) : shade(color, 0.68)),
+          alpha: 0.88,
+        });
       }
-      if (id === FloorMat.FIELD) speckle(g, r, 10, 0xc8b84a, p, 0.7, 1.4);
+      if (id === FloorMat.FIELD) speckle(g, r, 12, 0xd0c04a, p, 0.75, 1.5);
       return;
     case FloorMat.BRIDGE:
-      strips(g, 4, 'u', shade(color, 0.75), p, 0.7);
-      speckle(g, r, 10, shade(color, 1.2), p, 0.4);
+      strips(g, 4, 'u', shade(color, 0.72), p, 0.75, 1.4);
+      speckle(g, r, 12, shade(color, 1.25), p, 0.45);
       break;
     case FloorMat.HELIPAD:
-      g.poly(diamond(0.08)).stroke({ width: 1.5, color: p(accent), alpha: 0.8 });
+      g.poly(diamond(0.08)).stroke({ width: 2, color: p(accent), alpha: 0.85 });
       break;
     default:
       break;
   }
-  g.poly(diamond()).stroke({ width: 1, color: p(shade(color, 0.78)), alpha: 0.45 });
+  g.poly(diamond()).stroke({ width: 1, color: p(shade(color, 0.75)), alpha: 0.45 });
 }
 
 /**
@@ -196,6 +263,6 @@ export function drawAo(g: Graphics, side: 'N' | 'W' | 'S' | 'E'): void {
       : side === 'S' ? [0, 1 - d0, 1, 1 - d0, 1, 1 - d1, 0, 1 - d1]
         : side === 'W' ? [d0, 0, d1, 0, d1, 1, d0, 1]
           : [1 - d0, 0, 1 - d1, 0, 1 - d1, 1, 1 - d0, 1];
-    g.poly(uvPoly(pts)).fill({ color: 0x000000, alpha: 0.13 * (1 - i / steps) });
+    g.poly(uvPoly(pts)).fill({ color: 0x000000, alpha: 0.14 * (1 - i / steps) });
   }
 }

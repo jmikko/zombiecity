@@ -55,10 +55,12 @@ export function facePattern(
     return;
   }
   if (mat === WallMat.SIDING) {
-    for (let h = 8; h < H - 2; h += 7) hLine(g, at, regions, h, n);
-    g.stroke({ width: 1, color: p(shade(base, 0.72)), alpha: 0.75 });
-    for (let h = 9; h < H - 2; h += 7) hLine(g, at, regions, h, n);
-    g.stroke({ width: 1, color: p(shade(base, 1.12)), alpha: 0.45 });
+    for (let h = 8; h < H - 2; h += 7) {
+      hLine(g, at, regions, h, n);
+      g.stroke({ width: 1.2, color: p(shade(base, 0.68)), alpha: 0.85 });
+      hLine(g, at, regions, h + 1, n);
+      g.stroke({ width: 0.8, color: p(shade(base, 1.16)), alpha: 0.5 });
+    }
   } else if (mat === WallMat.BRICK) {
     const r = artRng(mat * 31 + 5);
     for (let row = 0, h = 6; h < H - 1; row++, h += 5) {
@@ -109,8 +111,11 @@ export function facePattern(
       g.poly(wallQuad(at, t0 + 0.1, t0 + 0.25, h0 + 8, h0 + 24, n)).fill({ color: p(shade(base, 0.8)), alpha: 0.18 });
     }
   }
-  // Foundation band outside.
-  for (const [t0, t1, h0] of regions) if (h0 === 0) g.poly(wallQuad(at, t0, t1, 0, 5, n)).fill(p(0x6c6a64));
+  // Foundation band outside with bevel edge.
+  for (const [t0, t1, h0] of regions) if (h0 === 0) {
+    g.poly(wallQuad(at, t0, t1, 0, 5, n)).fill(p(0x64625c));
+    wallLine(g, at, t0, 5, t1, 5, n).stroke({ width: 1, color: p(0x828078), alpha: 0.6 });
+  }
 }
 
 const WIN: Rect4 = [0.2, 0.8, 34, 76];
@@ -144,7 +149,9 @@ export function drawWindow(g: Graphics, at: EdgeAt, st: 'window' | 'window_open'
     wallLine(g, at, t0, mid, t1, mid, n).stroke({ width: 2.5, color: p(trim) });
   } else {
     g.poly(wallQuad(at, t0, t1, h0, h1, n)).fill({ color: p(glass), alpha: 0.92 });
-    g.poly([...at(t0 + 0.08, h0, n), ...at(t0 + 0.22, h0, n), ...at(t0 + 0.42, h1, n), ...at(t0 + 0.28, h1, n)]).fill({ color: 0xffffff, alpha: 0.16 });
+    g.poly([...at(t0 + 0.08, h0, n), ...at(t0 + 0.22, h0, n), ...at(t0 + 0.44, h1, n), ...at(t0 + 0.30, h1, n)]).fill({ color: 0xffffff, alpha: 0.22 });
+    g.poly([...at(t0 + 0.28, h0, n), ...at(t0 + 0.34, h0, n), ...at(t0 + 0.54, h1, n), ...at(t0 + 0.48, h1, n)]).fill({ color: 0xffffff, alpha: 0.14 });
+    g.poly(wallQuad(at, t0, t1, h1 - 3, h1, n)).fill({ color: 0x000000, alpha: 0.16 });
     wallLine(g, at, 0.5, h0, 0.5, h1, n).stroke({ width: 1.5, color: p(trim) });
     wallLine(g, at, t0, mid, t1, mid, n).stroke({ width: 1.5, color: p(trim) });
   }
@@ -191,8 +198,10 @@ export function drawDoor(g: Graphics, at: EdgeAt, st: 'door' | 'door_open' | 'do
     g.poly(wallQuad(at, t0, t1, 0, h1, n)).fill(p(wood)).stroke({ width: 1, color: p(0x3a2818) });
     doorPanels(g, at, t0, t1, n, wood, p);
     const [kx, ky] = at(t1 - 0.08, 32, n + 0.02);
-    g.circle(kx, ky, 2).fill(p(0xb89a50));
-    g.circle(kx - 0.5, ky - 0.6, 0.8).fill(p(0xf0e0a0));
+    g.poly(wallQuad(at, t1 - 0.10, t1 - 0.06, 26, 38, n + 0.01)).fill(p(0x78602a));
+    g.circle(kx, ky, 2.2).fill(p(0xc4a858));
+    g.circle(kx - 0.5, ky - 0.6, 0.8).fill(p(0xfff0b0));
+    g.circle(kx, ky - 3.5, 0.6).fill(p(0x20180a));
     return;
   }
   g.poly(wallQuad(at, t0, t1, 0, h1, n)).fill({ color: 0x0b0b0d, alpha: 0.72 });

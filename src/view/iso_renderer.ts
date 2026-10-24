@@ -23,6 +23,7 @@ import { flickerFactor, gradeColor, sunShadow, visibleTint, type LightRig } from
 import { FrameStats } from './frame_stats';
 import { FxLayer, type FxLevel } from './fx/fx_layer';
 import { WeatherLayer } from './fx/weather_layer';
+import { AtmosphereLayer } from './atmosphere_layer';
 import { isIndoors } from '../sim/entities/body_temperature';
 import { cameraToWorld, nextAngle, VIEW_ANGLE_NAMES, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
@@ -47,6 +48,7 @@ export class IsoRenderer {
   private actors!: ActorLayer;
   fx!: FxLayer;
   weather!: WeatherLayer;
+  atmosphere!: AtmosphereLayer;
   private tileVersion = 0;
   private combat: CombatOverlay | null = null;
   private hazards: HazardLayer | null = null;
@@ -98,9 +100,10 @@ export class IsoRenderer {
     }
     this.fx = new FxLayer(this.app.renderer, fxLevels);
     this.weather = new WeatherLayer(this.app.renderer);
+    this.atmosphere = new AtmosphereLayer(this.app.renderer);
     this.overlay.addChild(this.combatLayer, this.debugLayer);
     this.camera.addChild(this.scene, this.overlay);
-    this.app.stage.addChild(this.camera, this.weather.root);
+    this.app.stage.addChild(this.camera, this.weather.root, this.atmosphere.root);
     this.tiles = new TileLayer(this.levels, this.bank, this.shadows);
     this.actors = new ActorLayer((lvl) => (this.levels[Math.max(0, Math.min(LEVELS - 1, lvl))] as LevelNodes).objects);
     this.app.ticker.add(() => this.stats.endFrame(), undefined, UPDATE_PRIORITY.UTILITY);
@@ -215,6 +218,7 @@ export class IsoRenderer {
     this.fx.update(sim, dt, this.cut, this.tileVersion, lightAt, this.viewAngle);
     const env = s.env;
     this.weather.update(dt, w, h, isIndoors(s, s.player), ambient, env.living ? env.weather : null);
+    this.atmosphere.update(dt, w, h, s, ambient, hour);
     this.combat?.update(sim, dt, this.viewAngle);
     this.hazards?.update(sim, dt, this.viewAngle);
     this.debug.update(sim, this.viewAngle);
@@ -227,6 +231,7 @@ export class IsoRenderer {
     this.debug.destroy();
     this.fx.destroy();
     this.weather.destroy();
+    this.atmosphere.destroy();
     for (const l of this.levels) l.light.destroy();
     this.shadows.destroy();
     this.bank.destroy();

@@ -39,7 +39,10 @@ export class CharacterArt {
   readonly shadow = new GraphicsContext();
 
   constructor() {
-    for (let i = 0; i < 4; i++) this.shadow.ellipse(0, 0, 13 - i * 2.5, 6 - i * 1.1).fill({ color: 0x000000, alpha: 0.12 });
+    for (let i = 0; i < 6; i++) {
+      const k = (6 - i) / 6;
+      this.shadow.ellipse(0, 0, 14 * k, 7 * k).fill({ color: 0x000000, alpha: 0.08 });
+    }
   }
 
   get size(): number {
@@ -150,13 +153,21 @@ export class CharacterArt {
         break;
       }
       case 'detail': {
-        for (const sd of sides) c.ellipse(P[`ft${sd}`][0], P[`ft${sd}`][1], 3.2, 1.8).fill(0x1e1c1a);
+        for (const sd of sides) {
+          c.ellipse(P[`ft${sd}`][0], P[`ft${sd}`][1] + 0.6, 3.4, 1.3).fill(0x11100e);
+          c.ellipse(P[`ft${sd}`][0], P[`ft${sd}`][1] - 0.4, 3.0, 1.4).fill(near(sd) ? 0x3a3632 : 0x22201c);
+        }
         const facing = Math.cos(a) + Math.sin(a);
         if (facing > -0.1 && s.head[2] > 20) {
-          const eye = look.zombie ? 0xd03020 : 0x1a1a1a;
           for (const r of [-0.025, 0.025]) {
             const e = project([s.head[0] + 0.05, r, s.head[2] + 1], a);
-            c.circle(e[0], e[1], 1).fill(eye);
+            if (look.zombie) {
+              c.circle(e[0], e[1], 1.2).fill({ color: 0xcc2211, alpha: 0.9 });
+              c.circle(e[0], e[1], 0.6).fill(0xffd0b0);
+            } else {
+              c.circle(e[0], e[1], 1.1).fill(0x1a1a1a);
+              c.circle(e[0] - 0.3, e[1] - 0.3, 0.4).fill(0xffffff);
+            }
           }
           if (look.build === 'SCREAMER' || look.zombie) {
             const m = project([s.head[0] + 0.05, 0, s.head[2] - 3], a);
@@ -172,7 +183,10 @@ export class CharacterArt {
             c.ellipse(x, y, 1.5 + r() * 2, 1.2 + r() * 1.5).fill({ color: 0x4a0c08, alpha: 0.7 });
           }
         } else {
-          c.moveTo(P.hipL[0], P.hipL[1] - 3).lineTo(P.hipR[0], P.hipR[1] - 3).stroke({ width: 1.4, color: 0x2a2018 });
+          c.moveTo(P.hipL[0], P.hipL[1] - 3).lineTo(P.hipR[0], P.hipR[1] - 3).stroke({ width: 1.5, color: 0x241a12 });
+          const bx = (P.hipL[0] + P.hipR[0]) / 2;
+          const by = (P.hipL[1] + P.hipR[1]) / 2 - 3;
+          c.rect(bx - 1.2, by - 0.9, 2.4, 1.8).fill(0xd0c090);
         }
         break;
       }

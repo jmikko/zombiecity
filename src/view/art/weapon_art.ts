@@ -51,42 +51,51 @@ export function drawWeapon(c: GraphicsContext, s: Skeleton, pose: PoseId, kind: 
   };
   switch (kind) {
     case 'bat':
-      seg(-0.03, 0.12, 2.2, 0x6a4a28);
-      seg(0.1, len, 3.6, 0xb08850);
+      seg(-0.03, 0.08, 2.4, 0xd0c8b8); // white grip tape
+      seg(0.08, len, 3.8, 0xb88e52); // wood barrel
+      seg(0.12, len - 0.04, 1.4, 0xdfb478); // wood highlight
       break;
     case 'knife':
-      seg(-0.02, 0.04, 2.2, 0x1e1e1e);
-      seg(0.04, len, 1.8, 0xd8dde2);
+      seg(-0.02, 0.04, 2.4, 0x1a1a1a);
+      seg(0.04, len, 2.0, 0xd8dde2);
+      seg(0.06, len, 0.8, 0xffffff); // blade edge highlight
       break;
     case 'hammer': {
-      seg(-0.03, len, 1.8, 0x8a6238);
+      seg(-0.03, len, 2.0, 0x8a6238);
       const [x, y] = at(len);
-      c.rect(x - 3, y - 1.5, 6, 3).fill(0x4a4d52);
+      c.rect(x - 3.5, y - 2, 7, 4).fill(0x3e4248);
+      c.rect(x - 3, y - 2, 6, 1.2).fill(0x6e7480);
       break;
     }
     case 'crowbar':
-      seg(-0.02, len, 2, 0x8a2a24);
-      seg(len - 0.05, len + 0.02, 2, 0x8a2a24);
+      seg(-0.02, len, 2.2, 0x9e2a22);
+      seg(len - 0.05, len + 0.03, 2.2, 0x9e2a22);
+      seg(len + 0.01, len + 0.04, 2.2, 0xc8cdd4); // silver prying edge
+      seg(-0.03, -0.01, 2.2, 0xc8cdd4); // silver heel chisel
       break;
     case 'axe': {
-      seg(-0.04, len, 2.2, 0x9a7040);
+      seg(-0.04, len, 2.4, 0x9a7040);
       const [x0, y0] = at(len - 0.1);
       const [x1, y1] = at(len);
       c.poly([x0, y0, x1, y1, x1 + 5, y1 + 3, x0 + 5, y0 - 2]).fill(0xb02a22).stroke({ width: 0.8, color: 0x2a1010 });
+      c.moveTo(x0 + 5, y0 - 2).lineTo(x1 + 5, y1 + 3).stroke({ width: 1.2, color: 0xe0e6ec }); // steel cutting edge
       break;
     }
     case 'pistol': {
-      seg(0, len, 3, 0x222428);
+      seg(0, len, 3.2, 0x222428);
+      seg(0.02, len, 1.0, 0x5a5e68); // top slide glint
       const [x, y] = at(0.01);
-      c.rect(x - 1.2, y, 2.4, 4).fill(0x2e3034);
+      c.rect(x - 1.2, y, 2.4, 4).fill(0x181a1c);
       break;
     }
     case 'baton':
-      seg(-0.02, len, 2.6, 0x1c1c1e);
+      seg(-0.02, len, 2.8, 0x1c1c1e);
+      seg(-0.02, 0.06, 3.2, 0x323236); // textured grip
       break;
     case 'machete':
-      seg(-0.03, 0.05, 2.2, 0x2a2018);
-      seg(0.05, len, 2.8, 0xc8ccd0);
+      seg(-0.03, 0.05, 2.4, 0x2a2018);
+      seg(0.05, len, 3.0, 0xb8bcc2);
+      seg(0.07, len, 1.0, 0xf0f4f8); // cutting edge
       break;
     case 'throwable': {
       const [x, y] = at(0.03);
@@ -94,8 +103,9 @@ export function drawWeapon(c: GraphicsContext, s: Skeleton, pose: PoseId, kind: 
       break;
     }
     case 'shotgun':
-      seg(-0.16, 0.02, 3.4, 0x7a5232);
-      seg(0.02, len, 2.4, 0x26282c);
+      seg(-0.16, 0.02, 3.6, 0x6e4828); // stock
+      seg(0.02, len, 2.6, 0x222428); // barrel
+      seg(0.04, len, 0.8, 0x545864); // barrel highlight
       break;
   }
 }

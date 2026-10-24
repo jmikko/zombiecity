@@ -72,15 +72,17 @@ export function drawPlanks(g: Graphics, edge: 'N' | 'W', n: number): void {
     const h = 24 + i * 15;
     const tilt = i % 2 === 0 ? 6 : -6;
     const wood = tones[i % tones.length] as number;
+    const shadowQuad = [...at(0.04, h + tilt - 2.5, nn - 0.02), ...at(0.96, h - tilt - 2.5, nn - 0.02), ...at(0.96, h - tilt + 5.5, nn - 0.02), ...at(0.04, h + tilt + 5.5, nn - 0.02)];
+    g.poly(shadowQuad).fill({ color: 0x000000, alpha: 0.35 });
     const quad = [...at(0.04, h + tilt, nn), ...at(0.96, h - tilt, nn), ...at(0.96, h - tilt + 8, nn), ...at(0.04, h + tilt + 8, nn)];
     g.poly(quad).fill(wood);
     wallLine(g, at, 0.08, h + tilt + 3, 0.92, h - tilt + 3.5, nn).stroke({ width: 0.7, color: 0x5d4426, alpha: 0.6 });
     wallLine(g, at, 0.1, h + tilt + 5.5, 0.6, h + tilt * 0.1 + 5, nn).stroke({ width: 0.7, color: 0x5d4426, alpha: 0.45 });
     g.poly(quad).stroke({ width: 1, color: 0x4d3820 });
-    for (const t of [0.1, 0.9]) {
+    for (const t of [0.09, 0.91]) {
       const [x, y] = at(t, h + (t < 0.5 ? tilt : -tilt) + 4, nn);
-      g.circle(x, y, 1.3).fill(0x2a2a2a);
-      g.circle(x - 0.4, y - 0.4, 0.5).fill(0x9a9a9a);
+      g.circle(x, y, 1.4).fill(0x1a1a1a);
+      g.circle(x - 0.4, y - 0.4, 0.6).fill(0xb0b0b0);
     }
   }
 }

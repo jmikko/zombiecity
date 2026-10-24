@@ -28,7 +28,12 @@ export class ShadowBank {
 
   constructor(private renderer: Renderer) {
     const g = new Graphics();
-    for (let i = 0; i < 6; i++) g.ellipse(0, 0, 32 - i * 5, 16 - i * 2.5).fill({ color: 0x000000, alpha: 0.18 });
+    const rings = 10;
+    for (let i = 0; i < rings; i++) {
+      const k = (rings - i) / rings;
+      const alpha = 0.10 * (1 - i / rings);
+      g.ellipse(0, 0, 32 * k, 16 * k).fill({ color: 0x000000, alpha });
+    }
     const frame = new Rectangle(-32, -16, 64, 32);
     this.blob = { texture: renderer.generateTexture({ target: g, frame, resolution: 1 }), ox: -32, oy: -16 };
     g.destroy();

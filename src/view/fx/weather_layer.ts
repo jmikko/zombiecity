@@ -39,10 +39,14 @@ export class WeatherLayer {
     this.fog = new TilingSprite({ texture: fogTex, width: 64, height: 64 });
     this.fog2 = new TilingSprite({ texture: fogTex, width: 64, height: 64 });
     this.fog2.tileScale.set(1.8);
-    const sg = new Graphics().moveTo(0, 0).lineTo(0, 14).stroke({ width: 1.2, color: 0xffffff, alpha: 0.9 });
+    const sg = new Graphics();
+    sg.moveTo(0, 0).lineTo(0, 10).stroke({ width: 0.8, color: 0xa8c4e0, alpha: 0.4 });
+    sg.moveTo(0, 10).lineTo(0, 16).stroke({ width: 1.3, color: 0xe8f0ff, alpha: 0.85 });
     this.streak = renderer.generateTexture({ target: sg, resolution: 2 });
     sg.destroy();
-    const rg = new Graphics().ellipse(0, 0, 5, 2).stroke({ width: 1, color: 0xffffff, alpha: 0.8 });
+    const rg = new Graphics();
+    rg.ellipse(0, 0, 5.5, 2.4).stroke({ width: 1, color: 0xd8e8ff, alpha: 0.75 });
+    rg.ellipse(0, 0, 2.5, 1.1).stroke({ width: 0.8, color: 0xffffff, alpha: 0.9 });
     this.ring = renderer.generateTexture({ target: rg, resolution: 2 });
     rg.destroy();
     this.wash.tint = 0x0a1420;
