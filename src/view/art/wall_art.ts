@@ -2,8 +2,9 @@ import { Rectangle, type Graphics } from 'pixi.js';
 import { WALL_STYLES } from '../../data/materials';
 import { FLOOR_HEIGHT_PX } from '../../core/iso_math';
 import { shade } from '../color';
-import { box, edgeAt, uvPoly, wallLine, wallQuad, type Paint } from './iso_draw';
+import { edgeAt, uv, wallLine, wallQuad, type Paint } from './iso_draw';
 import { drawDoor, drawWindow, facePattern, faceColor, solidRegions, type Side } from './wall_detail';
+import type { StairDir } from '../view_rotation';
 
 /** Thin walls with thickness, material faces, openings, stubs, railings, planks and stairs. */
 
@@ -84,15 +85,97 @@ export function drawPlanks(g: Graphics, edge: 'N' | 'W', n: number): void {
   }
 }
 
-/** One step block of a stair run (k = 0..2, rising H/3 each). */
-export function drawStairBlock(g: Graphics, k: number, p: Paint): void {
-  const h = (k + 1) * (H / 3);
-  const wood = 0x8b6a45;
-  box(g, 0, h, wood, p);
-  for (let i = 1; i < 4; i++) {
-    const [a, b] = [uvPoly([0, i / 4], h), uvPoly([1, i / 4], h)];
-    g.moveTo(a[0]!, a[1]!).lineTo(b[0]!, b[1]!).stroke({ width: 1, color: p(shade(wood, 0.7)), alpha: 0.6 });
+const TREAD = 0x937048;
+const NOSING = 0xb48f5e;
+const SHADOW = 0x3d2816;
+const RISER_S = 0x765636;
+const RISER_E = 0x684b2f;
+const STRINGER = 0x6c4e30;
+const APRON_E = 0x5e4328;
+const APRON_S = 0x6e4f32;
+const GROOVE = 0x3d2b1a;
+const RAIL = 0x48321c;
+const RAIL_HI = 0x7a5634;
+const BALUSTER = 0x583e24;
+const NEWEL = 0x422d18;
+const RAIL_H = 26;
+const STEPS = 4;
+
+/**
+ * Detailed 4-step architectural staircase tile ascending in camera direction `dir`.
+ * k = 0..2 (run tile index, rising H/3 each).
+ * Features individual wooden steps with risers and nosing, enclosed tongue-and-groove
+ * carriage apron, diagonal stringers, balusters, handrail, and newel post at the bottom.
+ */
+export function drawStairBlock(g: Graphics, dir: StairDir, k: number, p: Paint): void {
+  const hBase = k * (H / 3);
+  const stepH = (H / 3) / STEPS;
+  const stepD = 1 / STEPS;
+  const isNS = dir === 'N' || dir === 'S';
+  const fwd = dir === 'S' || dir === 'E';
+  const coord = (s: number): number => (fwd ? s * stepD : 1 - s * stepD);
+  const pt = (a: number, h: number, lat = 1): [number, number] => (isNS ? uv(lat, a, h) : uv(a, lat, h));
+
+  const a0 = coord(0);
+  const a1 = coord(STEPS);
+  const apronPts: number[] = [...pt(a0, 0, 1), ...pt(a1, 0, 1), ...pt(a1, hBase + 32, 1)];
+  for (let s = STEPS - 1; s >= 0; s--) {
+    const aBack = coord(s + 1);
+    const aFront = coord(s);
+    apronPts.push(...pt(aBack, hBase + (s + 1) * stepH, 1), ...pt(aFront, hBase + (s + 1) * stepH, 1), ...pt(aFront, hBase + s * stepH, 1));
   }
-  const front = uvPoly([0, 1, 1, 1], h);
-  g.moveTo(front[0]!, front[1]! + 1).lineTo(front[2]!, front[3]! + 1).stroke({ width: 1.5, color: p(shade(wood, 1.3)), alpha: 0.7 });
+  g.poly(apronPts).fill(p(isNS ? shade(APRON_E, 0.76) : shade(APRON_S, 0.88)));
+
+  for (let s = 1; s < STEPS; s++) {
+    const aG = coord(s);
+    const [gx0, gy0] = pt(aG, 0, 1);
+    const [gx1, gy1] = pt(aG, hBase + s * stepH, 1);
+    g.moveTo(gx0, gy0).lineTo(gx1, gy1).stroke({ width: 0.8, color: p(GROOVE), alpha: 0.5 });
+  }
+  g.moveTo(...pt(a0, hBase, 1)).lineTo(...pt(a1, hBase + 32, 1)).stroke({ width: 2.5, color: p(STRINGER) });
+  g.moveTo(...pt(a0, hBase, 0)).lineTo(...pt(a1, hBase + 32, 0)).stroke({ width: 1.5, color: p(shade(STRINGER, 0.65)) });
+
+  const riserCol = isNS ? p(shade(RISER_S, 0.95)) : p(shade(RISER_E, 0.85));
+  const treadCol = isNS ? p(shade(TREAD, 1.05)) : p(shade(TREAD, 1.02));
+  const stepIndices = fwd ? [0, 1, 2, 3] : [3, 2, 1, 0];
+
+  for (const s of stepIndices) {
+    const aLow = coord(s);
+    const aHigh = coord(s + 1);
+    const h0 = hBase + s * stepH;
+    const h1 = hBase + (s + 1) * stepH;
+    if (!fwd) {
+      g.poly([...pt(aLow, h0, 0), ...pt(aLow, h0, 1), ...pt(aLow, h1, 1), ...pt(aLow, h1, 0)]).fill(riserCol);
+    }
+    g.poly([...pt(aHigh, h1, 0), ...pt(aHigh, h1, 1), ...pt(aLow, h1, 1), ...pt(aLow, h1, 0)]).fill(treadCol);
+    const noseA = fwd ? aHigh : aLow;
+    const [nx0, ny0] = pt(noseA, h1, 0);
+    const [nx1, ny1] = pt(noseA, h1, 1);
+    g.moveTo(nx0, ny0).lineTo(nx1, ny1).stroke({ width: 1.2, color: p(NOSING) });
+    if (!fwd) {
+      g.moveTo(nx0, ny0 + 1).lineTo(nx1, ny1 + 1).stroke({ width: 0.8, color: p(SHADOW), alpha: 0.6 });
+    } else {
+      g.poly([...pt(noseA, h1, 0), ...pt(noseA, h1, 1), ...pt(noseA, h0, 1), ...pt(noseA, h0, 0)]).fill(p(shade(isNS ? RISER_S : RISER_E, 0.75)));
+    }
+  }
+
+  for (let s = 0; s < STEPS; s++) {
+    const aMid = (coord(s) + coord(s + 1)) / 2;
+    const hT = hBase + (s + 1) * stepH;
+    const hR = hBase + (s + 0.5) * stepH + RAIL_H;
+    const [bx0, by0] = pt(aMid, hT, 1);
+    const [bx1, by1] = pt(aMid, hR, 1);
+    g.moveTo(bx0, by0).lineTo(bx1, by1).stroke({ width: 1.8, color: p(BALUSTER) });
+  }
+  const [rx0, ry0] = pt(a0, hBase + RAIL_H, 1);
+  const [rx1, ry1] = pt(a1, hBase + 32 + RAIL_H, 1);
+  g.moveTo(rx0, ry0).lineTo(rx1, ry1).stroke({ width: 2.8, color: p(RAIL) });
+  g.moveTo(rx0, ry0 - 1).lineTo(rx1, ry1 - 1).stroke({ width: 1.0, color: p(RAIL_HI) });
+
+  if (k === 0) {
+    const [px, py0] = pt(a0, 0, 1);
+    const [, py1] = pt(a0, RAIL_H + 4, 1);
+    g.rect(px - 1.8, py1, 3.6, py0 - py1).fill(p(NEWEL));
+    g.ellipse(px, py1, 2.5, 1.8).fill(p(RAIL_HI));
+  }
 }

@@ -41,6 +41,7 @@ export class MenuUi {
         case 'load-screen': void this.showLoad(); return;
         case 'settings': this.showSettings(); return;
         case 'records': this.showRecords(); return;
+        case 'tutorial': this.hooks.start({ seed: 42, map: 'tutorial', mode: 'SANDBOX', spawnZombies: false, spawnNpcs: false, hordes: 0 }); this.hide(); return;
         case 'start': this.start(); return;
         case 'load': void this.hooks.load(data.slot as SlotId).then((ok) => { if (ok) this.hide(); }); return;
         case 'delete': void deleteSave(data.slot as SlotId).then(() => this.showLoad()); return;
@@ -63,6 +64,7 @@ export class MenuUi {
       <div class="menu-buttons">
         ${latest ? `<button class="primary" data-action="continue">Continue <span class="dim small">${esc(SLOT_NAMES[latest.slot])} · ${esc(latest.when)}</span></button>` : ''}
         <button class="${latest ? '' : 'primary'}" data-action="new">New game</button>
+        <button data-action="tutorial">Tutorial & Audio Training</button>
         <button data-action="load-screen" ${saves.length ? '' : 'disabled'}>Load game</button>
         <button data-action="settings">Settings</button>
         <button data-action="records">Records</button>

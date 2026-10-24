@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
   nextAngle, worldToCamera, cameraToWorld, rotateVector, unrotateVector,
-  worldToRotatedScreen, rotateEdge, rotatedDepthKey, tileToCamera, vehicleAngle, type ViewAngle,
+  worldToRotatedScreen, rotateEdge, rotatedDepthKey, tileToCamera, vehicleAngle,
+  stairCameraDir, STAIR_DIRS, type ViewAngle,
 } from '../src/view/view_rotation';
 import { worldToScreen, DepthLayer } from '../src/core/iso_math';
 import { actionFor, defaultPrefs, loadPrefs, DEFAULT_BINDINGS } from '../src/view/prefs';
 import { WorldGrid } from '../src/sim/world/chunk_manager';
 import { TileFlags } from '../src/core/types';
 import { RoofCache } from '../src/view/tile_scan';
-import { furnCode } from '../src/view/tex_codes';
+import { furnCode, stairCode } from '../src/view/tex_codes';
 
 describe('view rotation math', () => {
   it('cycles angles with nextAngle', () => {
@@ -209,5 +210,41 @@ describe('view rotation math', () => {
     const yardGrid = (): number => GRASS;
     expect(vehicleAngle(isRoad, yardGrid, 10, 5, 0)).toBe(0);
     expect(vehicleAngle(isRoad, yardGrid, 10, 5, 1)).toBe(1);
+  });
+
+  it('maps stair ascension directions across all 4 camera angles', () => {
+    expect(stairCameraDir('N', 0)).toBe('N');
+    expect(stairCameraDir('N', 1)).toBe('W');
+    expect(stairCameraDir('N', 2)).toBe('S');
+    expect(stairCameraDir('N', 3)).toBe('E');
+
+    expect(stairCameraDir('S', 0)).toBe('S');
+    expect(stairCameraDir('S', 1)).toBe('E');
+    expect(stairCameraDir('S', 2)).toBe('N');
+    expect(stairCameraDir('S', 3)).toBe('W');
+
+    expect(stairCameraDir('E', 0)).toBe('E');
+    expect(stairCameraDir('E', 1)).toBe('N');
+    expect(stairCameraDir('E', 2)).toBe('W');
+    expect(stairCameraDir('E', 3)).toBe('S');
+
+    expect(stairCameraDir('W', 0)).toBe('W');
+    expect(stairCameraDir('W', 1)).toBe('S');
+    expect(stairCameraDir('W', 2)).toBe('E');
+    expect(stairCameraDir('W', 3)).toBe('N');
+  });
+
+  it('encodes unique numeric texture codes for all stair directions, tiles, and tones', () => {
+    const codes = new Set<number>();
+    for (let di = 0; di < STAIR_DIRS.length; di++) {
+      for (let k = 0; k < 3; k++) {
+        for (let t = 0; t < 2; t++) {
+          const c = stairCode(di, k, t);
+          expect(codes.has(c)).toBe(false);
+          codes.add(c);
+        }
+      }
+    }
+    expect(codes.size).toBe(4 * 3 * 2);
   });
 });

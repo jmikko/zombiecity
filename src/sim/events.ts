@@ -25,6 +25,7 @@ export const SOUND_RADII = {
   BELL: 120,
   BLOAT: 12,
   GENERATOR: 20,
+  CAR_ENGINE: 24,
   SIREN: 120,
   META_EVENT: 160,
 } as const;

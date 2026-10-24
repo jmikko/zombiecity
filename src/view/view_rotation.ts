@@ -123,3 +123,19 @@ export function vehicleAngle(
   }
   return angle;
 }
+
+export type StairDir = 'N' | 'S' | 'W' | 'E';
+export const STAIR_DIRS: readonly StairDir[] = ['N', 'S', 'W', 'E'];
+export const STAIR_DIR_INDEX: Record<StairDir, number> = { N: 0, S: 1, W: 2, E: 3 };
+
+const STAIR_ROT_MAP: Record<'N' | 'S' | 'E' | 'W', readonly [StairDir, StairDir, StairDir, StairDir]> = {
+  N: ['N', 'W', 'S', 'E'],
+  S: ['S', 'E', 'N', 'W'],
+  E: ['E', 'N', 'W', 'S'],
+  W: ['W', 'S', 'E', 'N'],
+};
+
+/** Convert a world-space stair ascension direction to camera space under view rotation. */
+export function stairCameraDir(worldDir: 'N' | 'S' | 'E' | 'W', angle: ViewAngle): StairDir {
+  return STAIR_ROT_MAP[worldDir][angle];
+}

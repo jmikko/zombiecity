@@ -20,6 +20,12 @@ export class SettingsForm {
     return `<div class="settings">
       <h3>Audio</h3>${slider('master', 'Master volume')}${slider('sfx', 'Effects')}${slider('ambience', 'Ambience (wind, rain)')}
       <label class="set-row"><span>Mute</span><input type="checkbox" data-pref="muted" ${this.prefs.muted ? 'checked' : ''}></label>
+      <label class="set-row"><span>3D Audio (Headphones)</span>
+        <select data-pref="spatialOrientation">
+          <option value="screen" ${this.prefs.spatialOrientation !== 'character' ? 'selected' : ''}>Screen (Recommended)</option>
+          <option value="character" ${this.prefs.spatialOrientation === 'character' ? 'selected' : ''}>Character-facing</option>
+        </select>
+      </label>
       <h3>Help</h3><label class="set-row"><span>Show first-day hints</span><input type="checkbox" data-pref="hints" ${this.prefs.hints ? 'checked' : ''}></label>
       <button data-action="reset-hints">Show all hints again</button>
       <h3>Controls</h3><div class="dim small">Mouse: right button aims, left button attacks / fires / throws, wheel zooms.</div>
@@ -35,6 +41,13 @@ export class SettingsForm {
         const key = input.dataset.pref as keyof Prefs;
         if (input.type === 'checkbox') (this.prefs as unknown as Record<string, unknown>)[key] = input.checked;
         else (this.prefs as unknown as Record<string, unknown>)[key] = Number(input.value) / 100;
+        this.commit();
+      });
+    });
+    container.querySelectorAll<HTMLSelectElement>('select[data-pref]').forEach((select) => {
+      select.addEventListener('change', () => {
+        const key = select.dataset.pref as keyof Prefs;
+        (this.prefs as unknown as Record<string, unknown>)[key] = select.value;
         this.commit();
       });
     });

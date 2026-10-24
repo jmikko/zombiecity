@@ -92,6 +92,7 @@ button.primary { background: #6a2a22; border-color: #a04030; }
 .records { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; } .records td, .records th { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05); text-align: left; }
 .settings .set-row { display: flex; flex-direction: row; justify-content: space-between; align-items: center; color: var(--text); margin: 3px 0; }
 .settings input[type=range] { width: 50%; }
+.settings select { background: #222328; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font-size: 12px; }
 .binds { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin: 6px 0; }
 .bind { display: flex; justify-content: space-between; align-items: center; font-size: 12px; } .bind button { min-width: 80px; }
 .menu.pause { background: rgba(0,0,0,0.55); }
@@ -101,3 +102,19 @@ button.primary { background: #6a2a22; border-color: #a04030; }
 .hud-objective { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 3px #000; }
 .obj-title { font-weight: 600; color: #e8c050; font-size: 14px; } .obj-detail { color: var(--dim); font-size: 11px; }
 .journal-panel { top: 70px; right: 12px; width: 420px; } .journal-panel .entry { font-size: 12px; margin: 4px 0; } .objective { margin-bottom: 6px; }
+.tutorial-panel { position: absolute; top: 16px; left: 16px; width: 330px; z-index: 100; display: none; }
+.tutorial-panel.visible { display: block; }
+.tut-card { background: rgba(22, 24, 30, 0.94); border: 1px solid #444; border-radius: 8px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.6); color: #eee; }
+.tut-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px; margin-bottom: 8px; }
+.tut-header h3 { margin: 0; font-size: 12px; color: #e8c050; }
+.tut-close { background: transparent; border: none; color: #888; font-size: 14px; cursor: pointer; padding: 0 4px; }
+.tut-row { display: flex; justify-content: space-between; align-items: center; margin: 5px 0; font-size: 11px; }
+.tut-row select { background: #1c1d22; color: #eee; border: 1px solid #444; border-radius: 4px; padding: 2px 6px; font-size: 11px; max-width: 170px; }
+.tut-tip { font-size: 11px; color: #a0c490; background: rgba(160, 196, 144, 0.08); padding: 4px 6px; border-radius: 4px; margin-bottom: 6px; line-height: 1.3; }
+.tut-section-title { font-size: 11px; font-weight: 600; color: #bbb; margin: 4px 0 2px; }
+.tut-dirs { display: grid; grid-template-columns: 1fr; gap: 2px; margin-bottom: 6px; }
+.tut-choice { display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+.tut-choice:hover { background: rgba(255,255,255,0.05); }
+.tut-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 6px 0; }
+.tut-actions button { font-size: 11px; padding: 5px 4px; text-align: center; border-radius: 4px; cursor: pointer; }
+.tut-hint-box { font-size: 10px; color: #888; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 5px; margin-top: 5px; line-height: 1.35; }

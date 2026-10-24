@@ -9,7 +9,7 @@ import { drawLowWall, drawPlanks, drawRailing, drawStairBlock, drawWall, wallFra
 import { drawRoof, roofFrame } from './art/roof_art';
 import { drawFurniture, furnitureFrame } from './art/furniture_art';
 import type { Side } from './art/wall_detail';
-import type { ViewAngle } from './view_rotation';
+import { STAIR_DIRS, type ViewAngle } from './view_rotation';
 import { aoCode, floorCode, furnCode, lowCode, plankCode, railCode, stairCode, wallCode } from './tex_codes';
 
 export type { WallState } from './art/wall_art';
@@ -88,7 +88,13 @@ export class TextureBank {
         }
       }
       for (const def of FURNITURE.values()) for (let ang = 0; ang < 4; ang++) this.bake(`furn:${def.id}:${ang}:${tone}`, furnitureFrame(def), (g) => drawFurniture(g, def, p, ang as ViewAngle), furnCode(def.id, t, ang));
-      for (let k = 0; k < 3; k++) this.bake(`stair:${k}:${tone}`, new Rectangle(-34, -(k + 1) * (H / 3) - 4, 68, (k + 1) * (H / 3) + 40), (g) => drawStairBlock(g, k, p), stairCode(k, t));
+      for (let di = 0; di < STAIR_DIRS.length; di++) {
+        const dir = STAIR_DIRS[di]!;
+        for (let k = 0; k < 3; k++) {
+          const maxH = (k + 1) * (H / 3) + 36;
+          this.bake(`stair:${dir}:${k}:${tone}`, new Rectangle(-36, -maxH, 72, maxH + 40), (g) => drawStairBlock(g, dir, k, p), stairCode(di, k, t));
+        }
+      }
     }
     for (const edge of ['N', 'W'] as const) {
       for (let n = 1; n <= 4; n++) this.bake(`planks:${edge}:${n}`, wallFrame(edge), (g) => drawPlanks(g, edge, n), plankCode(edge, n));

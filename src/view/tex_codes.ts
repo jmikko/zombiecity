@@ -11,7 +11,7 @@ export const wallCode = (edge: Edge, mat: number, st: number, side: number, t: n
 export const lowCode = (edge: Edge, mat: number, kind: number, side: number, t: number): number =>
   3_000_000 + e(edge) * 100_000 + mat * 1_000 + kind * 10 + side * 2 + t;
 export const furnCode = (id: number, t: number, angle = 0): number => 4_000_000 + id * 8 + angle * 2 + t;
-export const stairCode = (k: number, t: number): number => 5_000_000 + k * 2 + t;
+export const stairCode = (dir: number, k: number, t: number): number => 5_000_000 + dir * 10 + k * 2 + t;
 export const railCode = (edge: Edge, mat: number, t: number): number => 6_000_000 + mat * 10 + e(edge) * 2 + t;
 export const plankCode = (edge: Edge, n: number): number => 7_000_000 + e(edge) * 10 + n;
 export const aoCode = (side: number): number => 8_000_000 + side;

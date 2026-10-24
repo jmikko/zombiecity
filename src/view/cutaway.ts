@@ -76,6 +76,11 @@ export function isLowWall(
   const b = c.buildingId || c.nearBuildingId;
   if (b === 0) return false;
   if (world.get('buildingId', faceX, faceY, z) !== b) return false;
+  if (c.active) {
+    const nx = edge === 'W' ? u - 1 : u;
+    const ny = edge === 'N' ? v - 1 : v;
+    if (world.has(u, v, z, TileFlags.STAIRS_UP) || world.has(nx, ny, z, TileFlags.STAIRS_UP)) return true;
+  }
   const mx = edge === 'N' ? u + 0.5 : u;
   const my = edge === 'N' ? v : v + 0.5;
   const d = mx + my - (c.pu + c.pv);

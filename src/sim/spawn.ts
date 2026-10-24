@@ -1,6 +1,7 @@
 import type { GameState, MapKind, NpcArchetype } from './game_state';
 import { emptyStateShell, allocId } from './game_state';
 import { buildTestMap } from './world/test_map';
+import { buildTutorialMap } from './world/tutorial_map';
 import { generateNeighborhood } from './world/proc_gen';
 import type { MapResult } from './world/map_types';
 import { furnitureDef } from '../data/furniture_registry';
@@ -33,7 +34,9 @@ export interface NewGameOptions {
 }
 
 export function buildMap(kind: MapKind, seed: number): MapResult {
-  return kind === 'test' ? buildTestMap() : generateNeighborhood(seed);
+  if (kind === 'test') return buildTestMap();
+  if (kind === 'tutorial') return buildTutorialMap();
+  return generateNeighborhood(seed);
 }
 
 export function createGameState(opts: NewGameOptions): GameState {
@@ -68,7 +71,7 @@ export function createGameState(opts: NewGameOptions): GameState {
   if (opts.spawnNpcs !== false) {
     for (const n of map.npcSpawns) createNpc(state, { x: n.x, y: n.y, z: n.z }, n.archetype as NpcArchetype).groupId = n.groupId ?? 0;
   }
-  const hordes = opts.hordes ?? (opts.map === 'neighborhood' ? 3 : 2);
+  const hordes = opts.hordes ?? (opts.map === 'tutorial' ? 0 : opts.map === 'neighborhood' ? 3 : 2);
   const ctx = { state, bus: new EventBus<SimEvents>() };
   for (let i = 0; i < hordes; i++) state.director.hordes.push(createHorde(ctx, state.rng.int(6, 10)));
   return state;

@@ -175,7 +175,7 @@ export function toggleEngine(ctx: SimContext, v: VehicleState): boolean {
   }
 
   v.engineOn = true;
-  emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'GENERATOR', v.driverId ?? -1, 18);
+  emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'CAR_ENGINE', v.driverId ?? -1, 18);
   message(ctx, 'Engine started.', 'good');
   return true;
 }

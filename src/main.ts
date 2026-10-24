@@ -20,7 +20,9 @@ import { PauseUi } from './view/ui/pause_ui';
 import { JournalUi } from './view/ui/journal_ui';
 import { HintsUi } from './view/ui/hints_ui';
 import { SettingsForm } from './view/ui/settings_ui';
+import { TutorialRangeUi } from './view/ui/tutorial_ui';
 import { SoundDirector } from './view/audio/sound_director';
+import type { ZombieType } from './data/zombies_registry';
 import { loadPrefs, actionFor, keyName, type Prefs, type ActionId } from './view/prefs';
 import { writeSave, readSave, addRecord, type SlotId } from './view/storage';
 
@@ -38,23 +40,11 @@ class Game {
   prefs: Prefs = loadPrefs();
   settings = new SettingsForm(this.prefs, (p) => this.applyPrefs(p));
   sim: Simulation | null = null;
-  input!: InputController;
-  hud!: HudOverlay;
-  body!: BodyDiagramUi;
-  inv!: InventoryUi;
-  char!: CharacterUi;
-  menu!: MenuUi;
-  map!: WorldMapUi;
-  pause!: PauseUi;
-  journal!: JournalUi;
-  hints!: HintsUi;
-  paused = false;
-  private acc = 0;
-  private uiTimer = 0;
-  private mapRefresh = 0;
-  private fps = 60;
-  private endShown = false;
-  private autosavedDay = 0;
+  input!: InputController; hud!: HudOverlay; body!: BodyDiagramUi; inv!: InventoryUi;
+  char!: CharacterUi; menu!: MenuUi; map!: WorldMapUi; pause!: PauseUi;
+  journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi;
+  paused = false; private acc = 0; private uiTimer = 0; private mapRefresh = 0;
+  private fps = 60; private endShown = false; private autosavedDay = 0;
 
   async boot(): Promise<void> {
     const host = document.getElementById('game') as HTMLElement;
@@ -71,6 +61,7 @@ class Game {
     this.hints = new HintsUi(ui, () => this.prefs);
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
     this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
+    this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle());
     this.input.onHotkey = (code) => this.hotkey(code);
     const unlock = (): void => this.audio.unlock();
     window.addEventListener('keydown', unlock);
@@ -81,7 +72,7 @@ class Game {
     const params = new URLSearchParams(location.search);
     const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6);
     const mp = params.get('map');
-    const map: MapKind = mp === 'test' || mp === 'neighborhood' ? mp : 'county';
+    const map: MapKind = mp === 'test' || mp === 'neighborhood' || mp === 'tutorial' ? mp : 'county';
     const mode = params.get('mode') === 'campaign' ? 'CAMPAIGN' : 'SANDBOX';
     if (params.has('autostart')) this.start({ seed, map, mode, occupation: params.get('occupation') ?? 'unemployed', traits: params.get('traits')?.split(',').filter(Boolean) ?? [], livingWorld: params.get('living') !== '0' });
     else void this.menu.showTitle({ seed, map });
@@ -90,6 +81,8 @@ class Game {
   private applyPrefs(p: Prefs): void {
     this.input.bindings = p.bindings;
     this.input.viewAngle = this.renderer.viewAngle;
+    this.audio.viewAngle = this.renderer.viewAngle;
+    this.audio.spatialOrientation = p.spatialOrientation ?? 'screen';
     this.hud.key = (a) => keyName(p.bindings[a as ActionId] ?? a);
     this.audio.engine.setVolume(p.master);
     this.audio.engine.setMuted(p.muted);
@@ -105,6 +98,7 @@ class Game {
     this.sim = sim;
     this.renderer.bind(sim);
     this.input.viewAngle = this.renderer.viewAngle;
+    this.audio.viewAngle = this.renderer.viewAngle;
     this.audio.bind(sim);
     this.inv.close();
     this.endShown = false;
@@ -112,15 +106,23 @@ class Game {
     this.autosavedDay = getTimeOfDay(sim.state.clock).day;
     sim.bus.on('CONTAINER_SEARCHED', (e) => { if (e.actorId === sim.state.player.actor.id) this.inv.show(e.containerId); });
     sim.bus.on('CAMPAIGN', (e) => { if (e.step !== 'WON' && e.step !== 'FAILED') void this.saveTo('auto', true); });
+    if (sim.state.mapKind === 'tutorial') this.tutorialRange.show();
+    else this.tutorialRange.hide();
     this.acc = 0;
   }
 
   private quitToTitle(): void {
     if (this.sim && !this.sim.state.gameOver) void this.saveTo('auto', true);
     this.sim = null;
+    this.tutorialRange.hide();
     for (const p of [this.body, this.char, this.map, this.journal]) p.toggle(false);
     this.inv.close();
     void this.menu.showTitle();
+  }
+
+  private playTutorialVoice(type: ZombieType, offset: { x: number; y: number }): void {
+    const a = this.sim?.state.player.actor;
+    if (a) this.audio.playDirectVoice(type, { x: a.pos.x + offset.x, y: a.pos.y + offset.y, z: a.pos.z });
   }
 
   async saveTo(slot: SlotId, quiet = false): Promise<boolean> {
@@ -154,6 +156,7 @@ class Game {
   private rotateView(d: 1 | -1): void {
     this.renderer.rotate(d);
     this.input.viewAngle = this.renderer.viewAngle;
+    this.audio.viewAngle = this.renderer.viewAngle;
     this.sim?.bus.emit('MESSAGE', { text: `View: ${this.renderer.viewAngleName}`, tone: 'info' });
   }
 

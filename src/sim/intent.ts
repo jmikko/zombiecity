@@ -5,6 +5,7 @@ import type { WearSlot } from '../data/item_types';
 import type { CompanionOrder } from './game_state';
 import type { StructureId } from '../data/structures_registry';
 import type { CropSeed } from './entities/farming';
+import type { ZombieType } from '../data/zombies_registry';
 
 /**
  * Device-independent player input for one sim tick. The view layer translates
@@ -69,7 +70,9 @@ export type UiCommand =
   | { type: 'REPAIR_VEHICLE'; vehicleId: number; part: 'engine' | 'tires' | 'body' | 'battery' }
   | { type: 'FORAGE' }
   | { type: 'FISH' }
-  | { type: 'BUTCHER'; animalId: number };
+  | { type: 'BUTCHER'; animalId: number }
+  | { type: 'SPAWN_TUTORIAL_ZOMBIE'; zombieType: ZombieType; offset: Vec2; mode: 'DORMANT' | 'PURSUE' }
+  | { type: 'CLEAR_TUTORIAL_ZOMBIES' };
 
 export function emptyIntent(): PlayerIntent {
   return {

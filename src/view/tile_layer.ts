@@ -19,7 +19,7 @@ import { BuildingScan, RoofCache, forEachInView, type ViewRect } from './tile_sc
 import { aboveLight, toTint, visibleTint, FOG_BRIGHTNESS, type LightRig } from './light/light_math';
 import { shadowScreen, type ShadowBank, type Sun } from './light/shadows';
 import type { LightMap } from './light/light_map';
-import { rotateEdge, tileToCamera, rotateVector, vehicleAngle, type ViewAngle } from './view_rotation';
+import { rotateEdge, tileToCamera, rotateVector, vehicleAngle, stairCameraDir, STAIR_DIR_INDEX, type ViewAngle } from './view_rotation';
 
 export interface LevelNodes { ground: Container; objects: Container; light: LightMap; }
 
@@ -128,7 +128,9 @@ export class TileLayer {
       if (f & TileFlags.STAIRS_UP) {
         const run = world.stairs[findRunAt(world, x, y, z)] as StairRun | undefined;
         const k = run ? Math.min(2, Math.max(0, Math.floor(stairProgress(run, x + 0.5, y + 0.5) * 3))) : 0;
-        this.put(O, this.bank.at(stairCode(k, t)), cam.u, cam.v, z, tint, fade(false), depthStairs(cam.u, cam.v, z));
+        const camDir = run ? stairCameraDir(run.dir, v.angle) : 'N';
+        const di = STAIR_DIR_INDEX[camDir];
+        this.put(O, this.bank.at(stairCode(di, k, t)), cam.u, cam.v, z, tint, fade(false), depthStairs(cam.u, cam.v, z));
       } else if (f & TileFlags.ROOF) {
         this.put(O, this.roofAt(world, x, y, z, t, v.angle), cam.u, cam.v, z, tint, above ? fade(false) : 1, depthFloor(cam.u, cam.v, z));
       } else if (f & TileFlags.SOLID_FLOOR) {
@@ -211,6 +213,7 @@ export class TileLayer {
     const t = vis === 'FOG' ? 1 : 0;
     const re = rotateEdge(x, y, edge, v.angle);
     if (isLowMaterial(mat)) {
+      if (world.has(x, y, z, TileFlags.STAIRS_UP) || world.has(nx, ny, z, TileFlags.STAIRS_UP)) return;
       this.put(O, this.bank.at(railCode(re.edge, mat, t)), re.u, re.v, z, tint, alpha, depthWall(re.u, re.v, z, re.edge));
       return;
     }

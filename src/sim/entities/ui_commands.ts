@@ -25,6 +25,7 @@ import { enterVehicle, exitVehicle, toggleEngine, toggleSiren, startHotwire, ref
 import { startForage } from './foraging';
 import { startFishing } from './fishing';
 import { startButcher } from './animals';
+import { spawnZombie } from '../spawn_entities';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -249,5 +250,19 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       if (a) startButcher(ctx, p, a);
       return;
     }
+    case 'SPAWN_TUTORIAL_ZOMBIE': {
+      const pos = { x: p.actor.pos.x + cmd.offset.x, y: p.actor.pos.y + cmd.offset.y, z: viewLevel(p.actor) };
+      const z = spawnZombie(ctx.state, cmd.zombieType, pos, cmd.mode === 'DORMANT');
+      if (cmd.mode === 'PURSUE') {
+        z.ai.mode = 'PURSUE';
+        z.ai.target = { x: p.actor.pos.x, y: p.actor.pos.y, z: viewLevel(p.actor) };
+      }
+      message(ctx, `Spawned ${cmd.zombieType} (${cmd.mode}).`, 'info');
+      return;
+    }
+    case 'CLEAR_TUTORIAL_ZOMBIES':
+      ctx.state.zombies = [];
+      message(ctx, 'Cleared all training zombies.', 'info');
+      return;
   }
 }

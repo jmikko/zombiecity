@@ -146,7 +146,7 @@ export function updateVehiclePhysics(
     }
   } else if (v.engineOn && ctx.state.tick % 30 === 0) {
     const radius = Math.abs(v.speed) > 1.0 ? 20 + Math.abs(v.speed) * 2 : 12;
-    emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'GENERATOR', v.driverId ?? -1, radius);
+    emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'CAR_ENGINE', v.driverId ?? -1, radius);
   }
 }
 

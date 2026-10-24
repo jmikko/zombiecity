@@ -182,7 +182,7 @@ export interface DirectorState {
   nextRespawnAt: number;
 }
 
-export type MapKind = 'test' | 'neighborhood' | 'county';
+export type MapKind = 'test' | 'neighborhood' | 'county' | 'tutorial';
 
 export interface GameState {
   version: number;

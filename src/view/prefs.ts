@@ -36,6 +36,7 @@ export interface Prefs {
   hints: boolean;
   bindings: Record<ActionId, string>;
   seenHints: string[];
+  spatialOrientation?: 'screen' | 'character';
 }
 
 const KEY = 'zombiecity.prefs.v4';
@@ -45,7 +46,7 @@ const KEY_V1 = 'zombiecity.prefs.v1';
 const LEGACY_MUTE = 'zombiecity.muted';
 
 export function defaultPrefs(): Prefs {
-  return { master: 0.7, sfx: 1, ambience: 1, muted: false, hints: true, bindings: { ...DEFAULT_BINDINGS }, seenHints: [] };
+  return { master: 0.7, sfx: 1, ambience: 1, muted: false, hints: true, bindings: { ...DEFAULT_BINDINGS }, seenHints: [], spatialOrientation: 'screen' };
 }
 
 export function loadPrefs(): Prefs {
