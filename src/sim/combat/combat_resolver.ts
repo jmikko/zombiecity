@@ -165,6 +165,20 @@ export function resolveMelee(ctx: SimContext, h: Human, includeHumans: boolean):
   }
 }
 
+/** Returns true if there is a prone zombie to stomp or a standing target in shove reach. */
+export function hasShoveTarget(ctx: SimContext, h: Human): boolean {
+  if (h.actor.dead || isProne(h.actor)) return false;
+  const a = h.actor;
+  const lvl = viewLevel(a);
+  const prone = ctx.state.zombies.some(
+    (z) => !z.actor.dead && isProne(z.actor) && viewLevel(z.actor) === lvl
+      && dist(a.pos.x, a.pos.y, z.actor.pos.x, z.actor.pos.y) <= 1.0
+      && angleTo(a.facing, z.actor.pos.x - a.pos.x, z.actor.pos.y - a.pos.y) <= degToRad(65),
+  );
+  if (prone) return true;
+  return meleeTargets(ctx, h, SHOVE_RANGE, 120, false).length > 0;
+}
+
 /** Spacebar: stomp a prone zombie's head, otherwise shove standing ones back. */
 export function shoveOrStomp(ctx: SimContext, h: Human): 'STOMP' | 'SHOVE' | 'NONE' {
   if (h.combat.shoveCooldown > 0 || h.actor.dead || isProne(h.actor)) return 'NONE';

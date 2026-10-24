@@ -1,12 +1,10 @@
 import { Graphics, type Container } from 'pixi.js';
-import { worldToScreen } from '../core/iso_math';
 import type { Simulation } from '../sim/sim_loop';
 import { weaponOf } from '../data/items_registry';
 import { scatterHalfAngle } from '../sim/combat/firearms';
 import { facingAngle, viewLevel } from '../sim/entities/actor';
 import { degToRad } from '../core/vec';
-
-/** Aim-stance accuracy arc, bullet tracers and muzzle flashes (screen overlay). */
+import { worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
 interface Tracer { x0: number; y0: number; x1: number; y1: number; z: number; age: number; }
 
@@ -30,7 +28,7 @@ export class CombatOverlay {
     });
   }
 
-  update(sim: Simulation, dt: number): void {
+  update(sim: Simulation, dt: number, angle: ViewAngle = 0): void {
     const g = this.g;
     g.clear();
     const p = sim.state.player;
@@ -43,23 +41,23 @@ export class CombatOverlay {
       const base = facingAngle(a);
       const z = a.pos.z;
       const pts: number[] = [];
-      const c = worldToScreen(a.pos.x, a.pos.y, z);
+      const c = worldToRotatedScreen(a.pos.x, a.pos.y, z, angle);
       pts.push(c.x, c.y);
       const steps = 16;
       for (let i = 0; i <= steps; i++) {
         const ang = base - half + (2 * half * i) / steps;
-        const s = worldToScreen(a.pos.x + Math.cos(ang) * range, a.pos.y + Math.sin(ang) * range, z);
+        const s = worldToRotatedScreen(a.pos.x + Math.cos(ang) * range, a.pos.y + Math.sin(ang) * range, z, angle);
         pts.push(s.x, s.y);
       }
       const color = firearm ? 0xffd24a : 0xffffff;
       g.poly(pts).fill({ color, alpha: 0.1 }).stroke({ width: 1, color, alpha: 0.45 });
-      const tip = worldToScreen(a.pos.x + Math.cos(base) * range, a.pos.y + Math.sin(base) * range, z);
+      const tip = worldToRotatedScreen(a.pos.x + Math.cos(base) * range, a.pos.y + Math.sin(base) * range, z, angle);
       g.moveTo(c.x, c.y).lineTo(tip.x, tip.y).stroke({ width: 1, color, alpha: 0.3 });
     }
     for (const t of this.tracers) {
       t.age += dt;
-      const s0 = worldToScreen(t.x0, t.y0, t.z);
-      const s1 = worldToScreen(t.x1, t.y1, t.z);
+      const s0 = worldToRotatedScreen(t.x0, t.y0, t.z, angle);
+      const s1 = worldToRotatedScreen(t.x1, t.y1, t.z, angle);
       const alpha = Math.max(0, 1 - t.age / 0.15);
       g.moveTo(s0.x, s0.y - 22).lineTo(s1.x, s1.y - 22).stroke({ width: 2, color: 0xfff2b0, alpha });
       if (t.age < 0.06) g.circle(s0.x, s0.y - 22, 7).fill({ color: 0xffe080, alpha: 0.9 });

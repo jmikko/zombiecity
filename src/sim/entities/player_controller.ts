@@ -1,5 +1,5 @@
 import type { SimContext } from '../context';
-import { emitSound } from '../context';
+import { emitSound, message } from '../context';
 import type { Human, PlayerState } from '../game_state';
 import type { PlayerIntent } from '../intent';
 import type { Stance } from '../../core/types';
@@ -14,7 +14,8 @@ import { cancelOnMove, startReload, updateAction } from './actions';
 import { interact, tryBarricade } from './interactions';
 import { wake, toggleFlashlight } from './rest_and_light';
 import { grabOrPlace, CARRY_SPEED_MULT } from './carpentry';
-import { updateCombat, startMeleeSwing, shoveOrStomp, skillsOf } from '../combat/combat_resolver';
+import { updateCombat, startMeleeSwing, shoveOrStomp, hasShoveTarget, skillsOf } from '../combat/combat_resolver';
+import { tryVaultFence } from './vault';
 import { fireWeapon } from '../combat/firearms';
 import { weaponOf, ITEMS } from '../../data/items_registry';
 import { throwEquipped } from './throwables';
@@ -23,7 +24,8 @@ import { SOUND_RADII, type SoundType } from '../events';
 import { isSnowing } from '../world/seasons';
 import { outdoorTemperature } from '../world/environment';
 import { isIndoors } from './body_temperature';
-import { vehicleNear, canEnterVehicle, enterVehicle, exitVehicle, toggleEngine } from './vehicle';
+import { vehicleNear, canEnterVehicle, enterVehicle, exitVehicle, toggleEngine, isVehicleUnlocked, toggleSiren } from './vehicle';
+import { VEHICLES } from '../../data/vehicles_registry';
 import { updateVehiclePhysics } from './vehicle_physics';
 
 /** Translate PlayerIntent into movement, stance, combat and actions. */
@@ -88,19 +90,36 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
   const p: PlayerState = ctx.state.player;
   const a = p.actor;
   if (a.dead) return;
+  if (p.action?.kind === 'VAULT') {
+    updateAction(ctx, p, dt);
+    return;
+  }
   if (p.inVehicleId !== null) {
     const v = ctx.state.vehicles?.find((veh) => veh.id === p.inVehicleId);
     if (v && v.driverId === p.actor.id) {
       for (const cmd of intent.commands) applyUiCommand(ctx, cmd);
-      if (intent.interact) {
+      if (intent.vehicle || intent.interact) {
         exitVehicle(ctx, p, v);
         return;
       }
       if (intent.toggleLight) {
         toggleEngine(ctx, v);
       }
-      const throttle = intent.moveY < -0.1 ? 1 : intent.moveY > 0.1 ? -1 : 0;
-      const steer = intent.moveX > 0.1 ? 1 : intent.moveX < -0.1 ? -1 : 0;
+      if (intent.siren || intent.shove) {
+        toggleSiren(ctx, v);
+      }
+      const throttle = intent.driveThrottle !== 0
+        ? intent.driveThrottle
+        : (intent.moveY < -0.1 ? 1 : intent.moveY > 0.1 ? -1 : 0);
+      const steer = intent.driveSteer !== 0
+        ? intent.driveSteer
+        : intent.driveThrottle === 0
+          ? (intent.moveX > 0.1 ? 1 : intent.moveX < -0.1 ? -1 : 0)
+          : 0;
+
+      if (throttle !== 0 && !v.engineOn && isVehicleUnlocked(p, v)) {
+        toggleEngine(ctx, v);
+      }
       updateVehiclePhysics(ctx, v, throttle, steer, dt);
       return;
     } else {
@@ -146,11 +165,40 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
     else startMeleeSwing(ctx, p);
   }
   if (intent.lock && !p.action) toggleLock(ctx, p);
-  if (intent.shove && !p.action) shoveOrStomp(ctx, p);
-  if (intent.interact && !p.action) {
-    const v = vehicleNear(ctx.state, a.pos.x, a.pos.y, viewLevel(a), 2.0);
+  if (intent.shove && !p.action) {
+    if (!intent.aim && !hasShoveTarget(ctx, p) && tryVaultFence(ctx, p)) {
+      // Vaulted over fence
+    } else {
+      shoveOrStomp(ctx, p);
+    }
+  }
+  if (intent.siren && !p.action) {
+    const v = vehicleNear(ctx.state, a.pos.x, a.pos.y, viewLevel(a), 2.5);
+    if (v) toggleSiren(ctx, v);
+  }
+  if (intent.vehicle && !p.action) {
+    const v = vehicleNear(ctx.state, a.pos.x, a.pos.y, viewLevel(a), 2.5);
     if (v && canEnterVehicle(p, v)) {
-      enterVehicle(ctx, p, v);
+      if (isVehicleUnlocked(p, v)) {
+        enterVehicle(ctx, p, v);
+      } else {
+        message(ctx, 'Vehicle locked. You need the car key or to hotwire it.', 'warn');
+      }
+    }
+  }
+  if (intent.interact && !p.action) {
+    const v = vehicleNear(ctx.state, a.pos.x, a.pos.y, viewLevel(a), 2.5);
+    if (v) {
+      if (isVehicleUnlocked(p, v)) {
+        const c = ctx.state.containers.find((it) => it.id === v.trunkContainerId);
+        if (c) {
+          c.searched = true;
+          ctx.bus.emit('CONTAINER_SEARCHED', { actorId: p.actor.id, containerId: c.id });
+          message(ctx, `Opened ${VEHICLES[v.type].name} trunk.`, 'info');
+        }
+      } else {
+        message(ctx, 'Trunk locked. You need the car key.', 'warn');
+      }
     } else {
       interact(ctx, p);
     }

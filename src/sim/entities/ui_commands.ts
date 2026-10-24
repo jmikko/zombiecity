@@ -21,7 +21,7 @@ import { recruit, orderCompanion } from '../ai/npc_companion';
 import { placeGenerator, useRadio, buildCampfire, settleCold } from './utilities';
 import { startReading } from './reading';
 import { startPlaceTrap } from './traps';
-import { enterVehicle, exitVehicle, toggleEngine, startHotwire, refuelVehicle, repairVehiclePart } from './vehicle';
+import { enterVehicle, exitVehicle, toggleEngine, toggleSiren, startHotwire, refuelVehicle, repairVehiclePart } from './vehicle';
 import { startForage } from './foraging';
 import { startFishing } from './fishing';
 import { startButcher } from './animals';
@@ -212,6 +212,15 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'TOGGLE_ENGINE': {
       const v = ctx.state.vehicles?.find((veh) => veh.id === p.inVehicleId);
       if (v) toggleEngine(ctx, v);
+      return;
+    }
+    case 'TOGGLE_SIREN': {
+      const v = p.inVehicleId !== null
+        ? ctx.state.vehicles?.find((veh) => veh.id === p.inVehicleId)
+        : cmd.vehicleId !== undefined
+          ? ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId)
+          : null;
+      if (v) toggleSiren(ctx, v);
       return;
     }
     case 'HOTWIRE': {

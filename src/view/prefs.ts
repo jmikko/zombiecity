@@ -6,19 +6,26 @@
 export type ActionId =
   | 'up' | 'down' | 'left' | 'right' | 'sprint' | 'sneak' | 'interact' | 'barricade' | 'reload' | 'flashlight'
   | 'grab' | 'lock' | 'shove' | 'health' | 'inventory' | 'character' | 'trade' | 'map' | 'journal'
-  | 'mute' | 'pause' | 'help' | 'quicksave' | 'quickload' | 'debug';
+  | 'mute' | 'pause' | 'help' | 'quicksave' | 'quickload' | 'debug' | 'rotateLeft' | 'rotateRight'
+  | 'vehicle' | 'siren';
 
 export const ACTION_LABELS: Record<ActionId, string> = {
   up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', sprint: 'Sprint (hold)', sneak: 'Sneak (toggle)',
-  interact: 'Interact / search / sleep', barricade: 'Barricade', reload: 'Reload', flashlight: 'Flashlight', grab: 'Lift / place furniture',
-  lock: 'Lock / unlock door', shove: 'Shove / stomp', health: 'Health', inventory: 'Inventory', character: 'Skills', trade: 'Talk / trade',
+  interact: 'Interact / sleep / vault', barricade: 'Barricade', reload: 'Reload', flashlight: 'Flashlight', grab: 'Lift / place furniture',
+  lock: 'Lock / unlock door', shove: 'Shove / stomp / jump fence', health: 'Health', inventory: 'Inventory', character: 'Skills', trade: 'Talk / trade',
   map: 'Map', journal: 'Journal', mute: 'Mute', pause: 'Pause menu', help: 'Toggle help', quicksave: 'Quick save', quickload: 'Quick load', debug: 'Debug overlay',
+  rotateLeft: 'Rotate view left (CCW)', rotateRight: 'Rotate view right (CW)',
+  vehicle: 'Board / exit vehicle',
+  siren: 'Vehicle siren / horn',
 };
 
 export const DEFAULT_BINDINGS: Record<ActionId, string> = {
-  up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', sneak: 'KeyQ', interact: 'KeyE', barricade: 'KeyB',
-  reload: 'KeyR', flashlight: 'KeyF', grab: 'KeyG', lock: 'KeyL', shove: 'Space', health: 'KeyH', inventory: 'KeyI', character: 'KeyC',
+  up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', sneak: 'KeyC', interact: 'KeyF', barricade: 'KeyB',
+  reload: 'KeyR', flashlight: 'KeyV', grab: 'KeyG', lock: 'KeyL', shove: 'Space', health: 'KeyH', inventory: 'KeyI', character: 'KeyK',
   trade: 'KeyT', map: 'KeyM', journal: 'KeyJ', mute: 'KeyN', pause: 'KeyP', help: 'Slash', quicksave: 'F5', quickload: 'F9', debug: 'F2',
+  rotateLeft: 'KeyQ', rotateRight: 'KeyE',
+  vehicle: 'KeyZ',
+  siren: 'KeyX',
 };
 
 export interface Prefs {
@@ -31,7 +38,10 @@ export interface Prefs {
   seenHints: string[];
 }
 
-const KEY = 'zombiecity.prefs.v1';
+const KEY = 'zombiecity.prefs.v4';
+const KEY_V3 = 'zombiecity.prefs.v3';
+const KEY_V2 = 'zombiecity.prefs.v2';
+const KEY_V1 = 'zombiecity.prefs.v1';
 const LEGACY_MUTE = 'zombiecity.muted';
 
 export function defaultPrefs(): Prefs {
@@ -41,10 +51,37 @@ export function defaultPrefs(): Prefs {
 export function loadPrefs(): Prefs {
   const p = defaultPrefs();
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(KEY_V3) ?? localStorage.getItem(KEY_V2) ?? localStorage.getItem(KEY_V1);
     if (raw) {
       const saved = JSON.parse(raw) as Partial<Prefs>;
       Object.assign(p, saved, { bindings: { ...DEFAULT_BINDINGS, ...(saved.bindings ?? {}) } });
+      // Migrate legacy bindings: Q and E are strictly reserved for rotation
+      if (p.bindings.sprint === 'KeyQ' || p.bindings.sprint === 'KeyE') p.bindings.sprint = 'ShiftLeft';
+      if (p.bindings.interact === 'KeyE') p.bindings.interact = 'KeyF';
+      if (p.bindings.flashlight === 'KeyF') p.bindings.flashlight = 'KeyV';
+      // Sneak is KeyC; ensure it never inherits Shift (sprint) or legacy Q
+      if (p.bindings.sneak === 'KeyQ' || p.bindings.sneak === 'ShiftLeft' || p.bindings.sneak === 'ShiftRight' || p.bindings.sneak === p.bindings.sprint) {
+        p.bindings.sneak = 'KeyC';
+      }
+      if (p.bindings.character === 'KeyC') p.bindings.character = 'KeyK';
+      for (const [action, key] of Object.entries(p.bindings) as [ActionId, string][]) {
+        if (action !== 'rotateLeft' && key === 'KeyQ') {
+          p.bindings[action] = action === 'sprint' ? 'ShiftLeft' : DEFAULT_BINDINGS[action];
+        }
+        if (action !== 'rotateRight' && key === 'KeyE') {
+          p.bindings[action] = action === 'interact' ? 'KeyF' : DEFAULT_BINDINGS[action];
+        }
+      }
+      p.bindings.rotateLeft = DEFAULT_BINDINGS.rotateLeft;
+      p.bindings.rotateRight = DEFAULT_BINDINGS.rotateRight;
+      // Guard against duplicate / colliding sprint & sneak bindings
+      if (p.bindings.sneak === 'ShiftLeft' || p.bindings.sneak === 'ShiftRight' || p.bindings.sneak === p.bindings.sprint) {
+        p.bindings.sneak = 'KeyC';
+      }
+      if (p.bindings.character === p.bindings.sneak) {
+        p.bindings.character = 'KeyK';
+      }
+      savePrefs(p);
     } else if (localStorage.getItem(LEGACY_MUTE) === '1') {
       p.muted = true;
     }
@@ -53,7 +90,12 @@ export function loadPrefs(): Prefs {
 }
 
 export function savePrefs(p: Prefs): void {
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* storage blocked */ }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(p));
+    localStorage.removeItem(KEY_V3);
+    localStorage.removeItem(KEY_V2);
+    localStorage.removeItem(KEY_V1);
+  } catch { /* storage blocked */ }
 }
 
 /** "KeyW" -> "W", "ShiftLeft" -> "Shift", "Slash" -> "/". */
@@ -65,8 +107,10 @@ export function keyName(code: string): string {
   return names[code] ?? code.replace('Arrow', '↑ ').replace('Numpad', 'Num ');
 }
 
-/** Action bound to a key code, if any. */
+/** Action bound to a key code, if any. Rotate keys strictly take priority. */
 export function actionFor(p: Prefs, code: string): ActionId | null {
+  if (p.bindings.rotateLeft === code) return 'rotateLeft';
+  if (p.bindings.rotateRight === code) return 'rotateRight';
   for (const [a, c] of Object.entries(p.bindings) as [ActionId, string][]) if (c === code) return a;
   return null;
 }

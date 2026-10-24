@@ -1,9 +1,8 @@
 import { Graphics, Text, type Container } from 'pixi.js';
-import { worldToScreen, isoEllipseRadii } from '../core/iso_math';
+import { isoEllipseRadii } from '../core/iso_math';
 import type { Simulation } from '../sim/sim_loop';
 import type { ZombieMode } from '../sim/game_state';
-
-/** F2 debug view: sound wave rings, zombie paths/targets/modes, off-screen hordes. */
+import { worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
 const MODE_COLORS: Record<ZombieMode, number> = {
   DORMANT: 0x777777, WANDER: 0x9ad08a, INVESTIGATE_SOUND: 0xffc04a, PURSUE: 0xff5a3a,
@@ -36,19 +35,19 @@ export class DebugOverlay {
     t.visible = true;
   }
 
-  update(sim: Simulation): void {
+  update(sim: Simulation, angle: ViewAngle = 0): void {
     const g = this.g;
     g.clear();
     this.usedLabels = 0;
-    if (this.enabled) this.draw(sim);
+    if (this.enabled) this.draw(sim, angle);
     for (let i = this.usedLabels; i < this.labels.length; i++) (this.labels[i] as Text).visible = false;
   }
 
-  private draw(sim: Simulation): void {
+  private draw(sim: Simulation, angle: ViewAngle): void {
     const g = this.g;
     const s = sim.state;
     for (const snd of sim.sounds) {
-      const c = worldToScreen(snd.origin.x, snd.origin.y, snd.origin.z);
+      const c = worldToRotatedScreen(snd.origin.x, snd.origin.y, snd.origin.z, angle);
       const grow = Math.min(1, snd.age / 0.6);
       const r = isoEllipseRadii(snd.radius * grow);
       const full = isoEllipseRadii(snd.radius);
@@ -61,18 +60,18 @@ export class DebugOverlay {
       if (z.actor.dead) continue;
       const a = z.actor;
       const color = MODE_COLORS[z.ai.mode];
-      const c = worldToScreen(a.pos.x, a.pos.y, a.pos.z);
+      const c = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, angle);
       const path = z.ai.path;
       if (path.length >= 3) {
         g.moveTo(c.x, c.y);
         for (let i = z.ai.pathIdx * 3; i + 2 < path.length; i += 3) {
-          const p = worldToScreen((path[i] as number) + 0.5, (path[i + 1] as number) + 0.5, path[i + 2] as number);
+          const p = worldToRotatedScreen((path[i] as number) + 0.5, (path[i + 1] as number) + 0.5, path[i + 2] as number, angle);
           g.lineTo(p.x, p.y);
         }
         g.stroke({ width: 1.5, color, alpha: 0.7 });
       }
       if (z.ai.target && (z.ai.mode === 'INVESTIGATE_SOUND' || z.ai.mode === 'PURSUE')) {
-        const t = worldToScreen(z.ai.target.x, z.ai.target.y, z.ai.target.z);
+        const t = worldToRotatedScreen(z.ai.target.x, z.ai.target.y, z.ai.target.z, angle);
         g.moveTo(c.x, c.y - 20).lineTo(t.x, t.y).stroke({ width: 1, color, alpha: 0.5 });
         g.circle(t.x, t.y, 3).fill({ color, alpha: 0.8 });
       }
@@ -81,20 +80,25 @@ export class DebugOverlay {
     }
     for (const n of s.npcs) {
       if (n.actor.dead) continue;
-      const c = worldToScreen(n.actor.pos.x, n.actor.pos.y, n.actor.pos.z);
+      const c = worldToRotatedScreen(n.actor.pos.x, n.actor.pos.y, n.actor.pos.z, angle);
       this.label(`${n.brain.mode}${n.hostile ? ' (hostile)' : ''}`, c.x, c.y - 52, 0x9cf0ff);
     }
     for (const h of s.director.hordes) {
-      const c = worldToScreen(h.x, h.y, 0);
+      const c = worldToRotatedScreen(h.x, h.y, 0, angle);
       g.circle(c.x, c.y, 10 + h.count).fill({ color: 0xff2020, alpha: 0.25 }).stroke({ width: 2, color: 0xff4040 });
       this.label(`HORDE x${h.count}`, c.x, c.y - 14, 0xff8080);
       if (h.target) {
-        const t = worldToScreen(h.target.x, h.target.y, h.target.z);
+        const t = worldToRotatedScreen(h.target.x, h.target.y, h.target.z, angle);
         g.moveTo(c.x, c.y).lineTo(t.x, t.y).stroke({ width: 1, color: 0xff4040, alpha: 0.4 });
       }
     }
     const w = s.world;
-    const corners = [worldToScreen(0, 0, 0), worldToScreen(w.width, 0, 0), worldToScreen(w.width, w.height, 0), worldToScreen(0, w.height, 0)];
+    const corners = [
+      worldToRotatedScreen(0, 0, 0, angle),
+      worldToRotatedScreen(w.width, 0, 0, angle),
+      worldToRotatedScreen(w.width, w.height, 0, angle),
+      worldToRotatedScreen(0, w.height, 0, angle),
+    ];
     g.poly(corners.flatMap((p) => [p.x, p.y])).stroke({ width: 1, color: 0xff4040, alpha: 0.35 });
   }
 

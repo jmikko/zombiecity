@@ -25,6 +25,10 @@ export interface PlayerIntent {
   toggleLight: boolean;   // F
   grab: boolean;          // G: lift / put down furniture
   lock: boolean;          // L: lock / unlock a door from inside
+  vehicle: boolean;       // board / exit vehicle
+  siren: boolean;         // toggle vehicle siren / horn
+  driveThrottle: number;  // +1 forward (W), -1 reverse (S)
+  driveSteer: number;     // -1 left (A), +1 right (D)
   aimAt: Vec2 | null;     // cursor projected onto the player's floor plane
   commands: UiCommand[];  // discrete UI actions, applied at the start of the tick
 }
@@ -59,6 +63,7 @@ export type UiCommand =
   | { type: 'ENTER_VEHICLE'; vehicleId: number }
   | { type: 'EXIT_VEHICLE' }
   | { type: 'TOGGLE_ENGINE' }
+  | { type: 'TOGGLE_SIREN'; vehicleId?: number }
   | { type: 'HOTWIRE'; vehicleId: number }
   | { type: 'REFUEL_VEHICLE'; vehicleId: number }
   | { type: 'REPAIR_VEHICLE'; vehicleId: number; part: 'engine' | 'tires' | 'body' | 'battery' }
@@ -69,6 +74,7 @@ export type UiCommand =
 export function emptyIntent(): PlayerIntent {
   return {
     moveX: 0, moveY: 0, sprint: false, sneak: false, aim: false, attack: false, shove: false,
-    interact: false, barricade: false, reload: false, toggleLight: false, grab: false, lock: false, aimAt: null, commands: [],
+    interact: false, barricade: false, reload: false, toggleLight: false, grab: false, lock: false,
+    vehicle: false, siren: false, driveThrottle: 0, driveSteer: 0, aimAt: null, commands: [],
   };
 }

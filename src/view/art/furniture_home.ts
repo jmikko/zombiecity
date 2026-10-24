@@ -7,7 +7,7 @@ import { boxE, ext, faceE, faceS, legs, panel, topAt, topQuad } from './furnitur
 
 /** Household furniture: kitchen, living room, bedroom, bathroom, office. */
 
-type Draw = (g: Graphics, d: FurnitureDef, p: Paint) => void;
+type Draw = (g: Graphics, d: FurnitureDef, p: Paint, angle?: number) => void;
 const S = 0.88; // south-face shade
 const E = 0.72; // east-face shade
 

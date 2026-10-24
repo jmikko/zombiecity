@@ -4,9 +4,9 @@ import { shade } from '../color';
 import { uv, wallLine, wallQuad, type Paint } from './iso_draw';
 import { boxE, ext, faceE, faceS, legs, panel, topAt, topQuad } from './furniture_kit';
 
-/** Countryside, camp and vehicle furniture for the streamed county world. */
+/** Countryside, camp and utility furniture for the streamed county world. */
 
-type Draw = (g: Graphics, d: FurnitureDef, p: Paint) => void;
+type Draw = (g: Graphics, d: FurnitureDef, p: Paint, angle?: number) => void;
 const S = 0.88;
 
 function wheel(g: Graphics, u: number, v: number, h: number, r: number, p: Paint): void {
@@ -102,17 +102,6 @@ const picnicTable: Draw = (g, d, p) => {
   for (const s of [0.33, 0.66]) { const a = topQuad(top, s, s, 0, 1, d.height); g.moveTo(a[0]!, a[1]!).lineTo(a[4]!, a[5]!).stroke({ width: 0.8, color: p(shade(d.color, 0.6)) }); }
 };
 
-const tractor: Draw = (g, d, p) => {
-  wheel(g, 0.25, 0.85, 6, 8, p);
-  wheel(g, 0.75, 0.85, 4, 5, p);
-  wheel(g, 0.95, 0.3, 6, 8, p);
-  boxE(g, ext(0.35, 0.95, 0.3, 0.7), 12, d.color, p, 4);
-  const cab = ext(0.05, 0.4, 0.25, 0.75);
-  boxE(g, cab, 20, d.color, p, 4);
-  g.poly(wallQuad(faceS(cab), 0.1, 0.9, 12, 22)).fill(p(0x3a4e5e));
-  boxE(g, ext(0.6, 0.66, 0.4, 0.46), 10, 0x2a2a2a, p, 16);
-};
-
 const dumpster: Draw = (g, d, p) => {
   const e = ext(0.06, 0.94, 0.2, 0.8);
   boxE(g, e, d.height - 3, d.color, p);
@@ -120,17 +109,6 @@ const dumpster: Draw = (g, d, p) => {
   for (const t of [0.25, 0.5, 0.75]) wallLine(g, faceS(e), t, 3, t, d.height - 6).stroke({ width: 1, color: p(shade(d.color, 0.6)) });
   const [x, y] = topAt(e, 0.3, 0.4, d.height);
   g.ellipse(x, y, 4, 2).fill(p(0x2a2a2a));
-};
-
-const truck: Draw = (g, d, p) => {
-  for (const [u, v] of [[0.2, 0.85], [0.75, 0.85], [0.98, 0.3], [0.98, 0.7]] as const) wheel(g, u, v, 5, 5, p);
-  const bed = ext(0.02, 0.6, 0.15, 0.85);
-  boxE(g, bed, 18, shade(d.color, 0.9), p, 4);
-  g.poly(topQuad(bed, 0.05, 0.95, 0.08, 0.92, 22)).fill(p(0x3a3a3c));
-  const cab = ext(0.6, 0.98, 0.15, 0.85);
-  boxE(g, cab, 26, d.color, p, 4);
-  g.poly(wallQuad(faceE(cab), 0.1, 0.9, 18, 28)).fill(p(0x2e3e4c));
-  g.poly(wallQuad(faceS(cab), 0.15, 0.85, 18, 28)).fill(p(0x2e3e4c));
 };
 
 const gunRack: Draw = (g, d, p) => {
@@ -156,6 +134,6 @@ const bunkBed: Draw = (g, d, p) => {
 
 export const RURAL_DRAWS: Record<string, Draw> = {
   HAY_BALE: hayBale, RADIO_CONSOLE: radioConsole, RADIO_MAST: radioMast, TENT: tent, SANDBAGS: sandbags,
-  GENERATOR: generator, RAIN_BARREL: rainBarrel, CAMPFIRE: campfire, PICNIC_TABLE: picnicTable, TRACTOR: tractor,
-  DUMPSTER: dumpster, TRUCK: truck, GUN_RACK: gunRack, BUNK_BED: bunkBed,
+  GENERATOR: generator, RAIN_BARREL: rainBarrel, CAMPFIRE: campfire, PICNIC_TABLE: picnicTable,
+  DUMPSTER: dumpster, GUN_RACK: gunRack, BUNK_BED: bunkBed,
 };

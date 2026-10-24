@@ -1,13 +1,14 @@
 import { Container, Graphics } from 'pixi.js';
-import { worldToScreen } from '../core/iso_math';
+import { DepthLayer } from '../core/iso_math';
 import type { Simulation } from '../sim/sim_loop';
 import type { Actor } from '../sim/entities/actor';
 import { viewLevel, isProne } from '../sim/entities/actor';
 import type { Human } from '../sim/game_state';
 import { ZOMBIES } from '../data/zombies_registry';
 import { weaponOf } from '../data/items_registry';
-import { furnitureDef } from '../data/furniture_registry';
-import { depthActor, depthCorpse } from './depth_sorter';
+import { furnitureDef, furnitureByKey } from '../data/furniture_registry';
+import { VEHICLE_DRAWS, drawSedan } from './art/furniture_vehicles';
+import type { VehicleState } from '../sim/entities/vehicle';
 import { shade } from './color';
 import { TileFlags } from '../core/types';
 import type { WorldGrid } from '../sim/world/chunk_manager';
@@ -17,11 +18,15 @@ import { weaponArtFor, type WeaponArt } from './art/weapon_art';
 import { advancePhase, canonicalDir, dir8, selectPose, swingProgress, type PoseFrame } from './anim/pose';
 import { humanLook, zombieLook, NPC_SHIRTS, PLAYER_SHIRT, type Appearance } from './anim/looks';
 import { ATTACK_WINDUP } from '../sim/ai/zombie_modes';
+import { rotateVector, rotatedDepthKey, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
-/**
- * Dynamic actors (player, NPCs, zombies, corpses) as layered procedural
- * characters. Non-player actors render only while their tile is VISIBLE.
- */
+const CARDINAL_SCREEN_ANGLES = [
+  Math.atan2(16, 32),
+  Math.atan2(16, -32),
+  Math.atan2(-16, -32),
+  Math.atan2(-16, 32),
+];
+
 interface View {
   root: Container;
   body: Container;
@@ -37,18 +42,18 @@ interface View {
   swingDur: number;
 }
 
-/** Lighting hook: tint multiplier (0xRRGGBB) for an actor standing at (x, y, z). */
 export type ActorLight = (x: number, y: number, z: number) => number;
 
 export class ActorLayer {
   private views = new Map<number, View>();
+  private vehicleViews = new Map<number, { root: Container; gfx: Graphics }>();
   private seenThisFrame = new Set<number>();
+  private seenVehiclesThisFrame = new Set<number>();
   readonly art = new CharacterArt();
 
   private world: WorldGrid | null = null;
   private sun: Sun = { dx: 0, dy: 0, len: 0, alpha: 0 };
 
-  /** `containerFor(level)` is the depth-sorted object layer of that storey. */
   constructor(private containerFor: (level: number) => Container) {}
 
   private viewFor(a: Actor, look: () => Appearance): View {
@@ -72,17 +77,20 @@ export class ActorLayer {
     return v;
   }
 
-  update(sim: Simulation, viewLvl: number, sun: Sun, lightAt: ActorLight): void {
+  update(sim: Simulation, viewLvl: number, sun: Sun, lightAt: ActorLight, angle: ViewAngle = 0): void {
     this.seenThisFrame.clear();
+    this.seenVehiclesThisFrame.clear();
     const s = sim.state;
     this.world = s.world;
     this.sun = sun;
     const p = s.player;
-    this.drawHuman(p, humanLook(p.actor.id, PLAYER_SHIRT, null), lightAt, true);
+    if (p.inVehicleId === null) {
+      this.drawHuman(p, humanLook(p.actor.id, PLAYER_SHIRT, null), lightAt, true, angle);
+    }
     for (const n of s.npcs) {
-      if (!this.shown(sim, n.actor, viewLvl)) continue;
+      if (n.inVehicleId !== null || !this.shown(sim, n.actor, viewLvl)) continue;
       const style = NPC_SHIRTS[n.hostile ? 'HOSTILE_RAIDER' : n.archetype];
-      this.drawHuman(n, humanLook(n.actor.id, style?.shirt ?? null, style?.marker ?? null), lightAt, false);
+      this.drawHuman(n, humanLook(n.actor.id, style?.shirt ?? null, style?.marker ?? null), lightAt, false, angle);
     }
     for (const z of s.zombies) {
       if (!this.shown(sim, z.actor, viewLvl)) continue;
@@ -93,8 +101,14 @@ export class ActorLayer {
         zombie: true, crawler: def.permanentlyProne && !z.actor.dead, swing: -1, lunge,
         firearm: 'none', carrying: false, screaming: z.ai.mode === 'SCREAM',
       });
-      this.paint(v, z.actor, pose, 'none', lightAt);
+      this.paint(v, z.actor, pose, 'none', lightAt, angle);
       if (z.ai.mode === 'SCREAM') v.extra.circle(0, -48, 14).stroke({ width: 2, color: 0xffe066, alpha: 0.6 });
+    }
+    if (s.vehicles) {
+      for (const v of s.vehicles) {
+        if (Math.round(v.z) > viewLvl || !sim.isVisible(v.x, v.y, Math.round(v.z))) continue;
+        this.drawVehicle(v, lightAt, angle);
+      }
     }
     for (const [id, v] of this.views) {
       if (this.seenThisFrame.has(id)) continue;
@@ -104,6 +118,68 @@ export class ActorLayer {
         this.views.delete(id);
       }
     }
+    for (const [id, vv] of this.vehicleViews) {
+      if (this.seenVehiclesThisFrame.has(id)) continue;
+      vv.root.visible = false;
+      if (!s.vehicles?.some((v) => v.id === id)) {
+        vv.root.destroy({ children: true });
+        this.vehicleViews.delete(id);
+      }
+    }
+  }
+
+  private drawVehicle(v: VehicleState, lightAt: ActorLight, angle: ViewAngle): void {
+    let vv = this.vehicleViews.get(v.id);
+    if (!vv) {
+      const root = new Container();
+      const gfx = new Graphics();
+      root.addChild(gfx);
+      const container = this.containerFor(Math.max(0, Math.min(3, Math.round(v.z))));
+      container.addChild(root);
+      vv = { root, gfx };
+      this.vehicleViews.set(v.id, vv);
+    }
+    this.seenVehiclesThisFrame.add(v.id);
+    vv.root.visible = true;
+
+    const p = worldToRotatedScreen(v.x, v.y, v.z, angle);
+    vv.root.x = p.x;
+    vv.root.y = p.y;
+    const frac = ((v.x - Math.floor(v.x)) + (v.y - Math.floor(v.y))) / 2;
+    vv.root.zIndex = rotatedDepthKey(v.x, v.y, v.z, DepthLayer.FURNITURE, angle, frac);
+    const container = this.containerFor(Math.max(0, Math.min(3, Math.round(v.z))));
+    if (vv.root.parent !== container) container.addChild(vv.root);
+
+    vv.gfx.clear();
+    const fKey = v.type === 'POLICE_CRUISER' ? 'CAR_POLICE' : v.type === 'VAN' ? 'VAN' : v.type === 'PICKUP' ? 'TRUCK' : 'CAR';
+    const def = furnitureByKey(fKey);
+    const draw = VEHICLE_DRAWS[fKey] ?? drawSedan;
+    const tint = lightAt(v.x, v.y, v.z);
+
+    // Continuous 2.5D visual orientation matching car's exact heading
+    const camDir = rotateVector(Math.cos(v.angle), Math.sin(v.angle), angle);
+    const screenHeading = Math.atan2((camDir.u + camDir.v) * 16, (camDir.u - camDir.v) * 32);
+
+    let bestK: ViewAngle = 0;
+    let minDiff = Infinity;
+    let bestDelta = 0;
+    for (let k = 0; k < 4; k++) {
+      const diff = Math.atan2(Math.sin(screenHeading - CARDINAL_SCREEN_ANGLES[k]!), Math.cos(screenHeading - CARDINAL_SCREEN_ANGLES[k]!));
+      if (Math.abs(diff) < minDiff) { minDiff = Math.abs(diff); bestK = k as ViewAngle; bestDelta = diff; }
+    }
+
+    // Pivot around the vehicle's ground center (0, 16)
+    vv.gfx.pivot.set(0, 16);
+    vv.gfx.position.set(0, 0);
+    vv.gfx.rotation = bestDelta;
+
+    draw(vv.gfx, def, (col) => shade(col, ((tint >> 16) & 0xff) / 255), bestK);
+    if (v.sirenOn) {
+      const flash = Math.floor(Date.now() / 180) % 2 === 0;
+      vv.gfx.circle(flash ? -4 : 4, -14, 5).fill({ color: flash ? 0xff2222 : 0x2266ff, alpha: 0.9 });
+      vv.gfx.circle(flash ? -4 : 4, -14, 12).fill({ color: flash ? 0xff3333 : 0x4488ff, alpha: 0.35 });
+      vv.gfx.ellipse(0, 16, 26, 13).fill({ color: flash ? 0xff1111 : 0x1144ff, alpha: 0.18 });
+    }
   }
 
   private shown(sim: Simulation, a: Actor, viewLvl: number): boolean {
@@ -112,7 +188,6 @@ export class ActorLayer {
     return sim.isVisible(a.pos.x, a.pos.y, lvl);
   }
 
-  /** Advance gait phase from distance moved and pick the pose frame. */
   private pose(v: View, a: Actor, extra: { zombie: boolean; crawler: boolean; swing: number; lunge: number; firearm: 'none' | 'pistol' | 'long'; carrying: boolean; screaming: boolean }): PoseFrame {
     const moved = Math.hypot(a.pos.x - v.lx, a.pos.y - v.ly);
     v.lx = a.pos.x;
@@ -123,7 +198,7 @@ export class ActorLayer {
     });
   }
 
-  private drawHuman(h: Human, look: Appearance, lightAt: ActorLight, isPlayer: boolean): void {
+  private drawHuman(h: Human, look: Appearance, lightAt: ActorLight, isPlayer: boolean, angle: ViewAngle): void {
     const a = h.actor;
     const v = this.viewFor(a, () => look);
     v.look = look;
@@ -134,12 +209,13 @@ export class ActorLayer {
     const firearm = w.kind !== 'FIREARM' ? 'none' : kind === 'shotgun' ? 'long' : 'pistol';
     const carrying = isPlayer && !!(h as { carrying?: unknown }).carrying;
     const pose = this.pose(v, a, { zombie: false, crawler: false, swing: sw.progress, lunge: -1, firearm, carrying, screaming: false });
-    this.paint(v, a, pose, a.dead ? 'none' : kind, lightAt);
+    this.paint(v, a, pose, a.dead ? 'none' : kind, lightAt, angle);
     const g = v.extra;
     if (look.marker !== null && !a.dead) g.ellipse(0, 0, 10, 5).stroke({ width: 1.5, color: look.marker, alpha: 0.7 });
     if (isPlayer && !a.dead && a.stance !== 'PRONE') {
-      const fx = (a.facing.x - a.facing.y) * 16 * 1.3;
-      const fy = (a.facing.x + a.facing.y) * 8 * 1.3;
+      const fCam = rotateVector(a.facing.x, a.facing.y, angle);
+      const fx = (fCam.u - fCam.v) * 16 * 1.3;
+      const fy = (fCam.u + fCam.v) * 8 * 1.3;
       g.moveTo(fx * 0.55, fy * 0.55).lineTo(fx, fy).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
     }
     const carried = (h as { carrying?: { furnitureId: number } | null }).carrying;
@@ -149,15 +225,18 @@ export class ActorLayer {
     }
   }
 
-  /** Swap shared frame contexts into the actor's layers and tint them. */
-  private paint(v: View, a: Actor, pf: PoseFrame, weapon: WeaponArt, lightAt: ActorLight): void {
-    const sp = worldToScreen(a.pos.x, a.pos.y, a.pos.z);
+  private paint(v: View, a: Actor, pf: PoseFrame, weapon: WeaponArt, lightAt: ActorLight, angle: ViewAngle): void {
+    const sp = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, angle);
     v.root.x = sp.x;
     v.root.y = sp.y;
-    v.root.zIndex = a.dead ? depthCorpse(a.pos.x, a.pos.y, a.level) : depthActor(a.pos.x, a.pos.y, a.level);
+    const frac = ((a.pos.x - Math.floor(a.pos.x)) + (a.pos.y - Math.floor(a.pos.y))) / 2;
+    v.root.zIndex = a.dead
+      ? rotatedDepthKey(a.pos.x, a.pos.y, a.level, DepthLayer.CORPSE, angle)
+      : rotatedDepthKey(a.pos.x, a.pos.y, a.level, DepthLayer.ACTOR, angle, frac);
     const layer = this.containerFor(a.level);
     if (v.root.parent !== layer) layer.addChild(v.root);
-    const cd = canonicalDir(dir8(a.facing.x, a.facing.y));
+    const fCam = rotateVector(a.facing.x, a.facing.y, angle);
+    const cd = canonicalDir(dir8(fCam.u, fCam.v));
     v.body.scale.x = cd.mirror ? -1 : 1;
     const look = v.look;
     const light = lightAt(a.pos.x, a.pos.y, a.pos.z);
@@ -180,12 +259,11 @@ export class ActorLayer {
     v.wFront.visible = front;
     v.wBack.visible = !front;
     v.wFront.tint = v.wBack.tint = light;
-    this.orientShadow(v, a, pf.pose === 'lie' || pf.pose === 'dead' || pf.pose === 'crawl');
+    this.orientShadow(v, a, pf.pose === 'lie' || pf.pose === 'dead' || pf.pose === 'crawl', angle);
     v.extra.clear();
   }
 
-  /** Round contact blob indoors / at night; stretched away from the sun outdoors by day. */
-  private orientShadow(v: View, a: Actor, lying: boolean): void {
+  private orientShadow(v: View, a: Actor, lying: boolean, angle: ViewAngle): void {
     const size = lying ? 1.5 : v.look.build === 'BRUTE' ? 1.25 : 1;
     const sh = v.shadow;
     const outdoors = this.world ? !this.world.has(Math.floor(a.pos.x), Math.floor(a.pos.y), a.level, TileFlags.INTERIOR_TILE) : false;
@@ -196,7 +274,9 @@ export class ActorLayer {
       sh.alpha = 1;
       return;
     }
-    const d = shadowScreen(this.sun, this.sun.len * 1.4);
+    const sCam = rotateVector(this.sun.dx, this.sun.dy, angle);
+    const sunCam: Sun = { dx: sCam.u, dy: sCam.v, len: this.sun.len, alpha: this.sun.alpha };
+    const d = shadowScreen(sunCam, sunCam.len * 1.4);
     const len = Math.hypot(d.x, d.y);
     sh.rotation = Math.atan2(d.y, d.x);
     sh.position.set(d.x * 0.45, d.y * 0.45);
@@ -207,6 +287,8 @@ export class ActorLayer {
   destroy(): void {
     for (const v of this.views.values()) v.root.destroy({ children: true, context: false });
     this.views.clear();
+    for (const v of this.vehicleViews.values()) v.root.destroy({ children: true });
+    this.vehicleViews.clear();
     this.art.destroy();
   }
 }

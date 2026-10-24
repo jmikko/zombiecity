@@ -139,7 +139,7 @@ export function genTownSector(ctx: SectorCtx): void {
       const x = ctx.rng.int(ctx.ox, ctx.ox + SECTOR_SIZE - 1);
       const y = ctx.rng.int(ctx.oy, ctx.oy + SECTOR_SIZE - 1);
       if (ctx.world.get('floorId', x, y, 0) !== FloorMat.ASPHALT) continue;
-      if (prop(ctx, 'CAR', x, y, CAR_LOOT)) break;
+      if (prop(ctx, ctx.rng.pick(['CAR', 'CAR_RED', 'CAR_WHITE', 'CAR_TAXI', 'CAR_POLICE', 'VAN', 'TRUCK']), x, y, CAR_LOOT)) break;
     }
   }
   scatterTrees(ctx, (x, y) => (village ? 0.05 + (ctx.world.get('floorId', x, y, 0) === FloorMat.FOREST ? 0.08 : 0) : 0.012));

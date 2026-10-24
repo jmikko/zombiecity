@@ -10,6 +10,7 @@ import { startForceLock } from './locks';
 import { furnitureDef } from '../../data/furniture_registry';
 import { startBarricade, startLoot } from './actions';
 import { isBed, tryStartSleep } from './rest_and_light';
+import { findVaultTarget, tryVaultFence } from './vault';
 import { angleTo, clamp, dist } from '../../core/vec';
 import { furnitureUse, useFurniture, type FurnitureUse } from './utilities';
 
@@ -19,7 +20,7 @@ export const INTERACT_REACH = 1.5;
 export const TALK_REACH = 2.5;
 
 export interface Interactable {
-  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL' | 'FURNITURE';
+  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL' | 'FURNITURE' | 'LOW_FENCE';
   label: string;
   score: number;
   containerId?: number;
@@ -82,6 +83,13 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
     best = { kind: o.kind as 'DOOR' | 'WINDOW', label, score, edge: o.ref };
     break;
   }
+  const vault = findVaultTarget(state.world, a.pos.x, a.pos.y, lvl, a.facing.x, a.facing.y);
+  if (vault) {
+    const score = vault.score + 0.15;
+    if (!best || score < best.score) {
+      best = { kind: 'LOW_FENCE', label: 'Vault fence', score, edge: vault.edge };
+    }
+  }
   return best;
 }
 
@@ -90,6 +98,10 @@ export function interact(ctx: SimContext, h: Human): void {
   if (!t) return;
   if (t.kind === 'BED') {
     if (h === ctx.state.player) tryStartSleep(ctx, ctx.state.player);
+    return;
+  }
+  if (t.kind === 'LOW_FENCE') {
+    tryVaultFence(ctx, h);
     return;
   }
   if (t.kind === 'FURNITURE' && t.use) {

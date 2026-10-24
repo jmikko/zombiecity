@@ -27,7 +27,6 @@ import { writeSave, readSave, addRecord, type SlotId } from './view/storage';
 /** App entry point: fixed-step Sim -> View loop, input, UI, save slots and the menus. */
 
 const MAX_STEPS_PER_FRAME = 8;
-/** While asleep, time runs 40x faster (a night passes in ~12 real seconds), capped per frame. */
 const SLEEP_TIME_SCALE = 40;
 const SLEEP_STEPS_PER_FRAME = 120;
 const UI_INTERVAL = 1 / 8;
@@ -73,7 +72,6 @@ class Game {
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
     this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
     this.input.onHotkey = (code) => this.hotkey(code);
-    // Browsers only allow audio after a user gesture.
     const unlock = (): void => this.audio.unlock();
     window.addEventListener('keydown', unlock);
     window.addEventListener('mousedown', unlock);
@@ -85,12 +83,13 @@ class Game {
     const mp = params.get('map');
     const map: MapKind = mp === 'test' || mp === 'neighborhood' ? mp : 'county';
     const mode = params.get('mode') === 'campaign' ? 'CAMPAIGN' : 'SANDBOX';
-    if (params.has('autostart')) this.start({ seed, map, mode, occupation: params.get('occupation') ?? 'unemployed', traits: [], livingWorld: params.get('living') !== '0' });
+    if (params.has('autostart')) this.start({ seed, map, mode, occupation: params.get('occupation') ?? 'unemployed', traits: params.get('traits')?.split(',').filter(Boolean) ?? [], livingWorld: params.get('living') !== '0' });
     else void this.menu.showTitle({ seed, map });
   }
 
   private applyPrefs(p: Prefs): void {
     this.input.bindings = p.bindings;
+    this.input.viewAngle = this.renderer.viewAngle;
     this.hud.key = (a) => keyName(p.bindings[a as ActionId] ?? a);
     this.audio.engine.setVolume(p.master);
     this.audio.engine.setMuted(p.muted);
@@ -105,6 +104,7 @@ class Game {
   private attach(sim: Simulation): void {
     this.sim = sim;
     this.renderer.bind(sim);
+    this.input.viewAngle = this.renderer.viewAngle;
     this.audio.bind(sim);
     this.inv.close();
     this.endShown = false;
@@ -116,7 +116,6 @@ class Game {
   }
 
   private quitToTitle(): void {
-    // Leaving mid-run keeps the run: it goes to the autosave slot.
     if (this.sim && !this.sim.state.gameOver) void this.saveTo('auto', true);
     this.sim = null;
     for (const p of [this.body, this.char, this.map, this.journal]) p.toggle(false);
@@ -152,6 +151,12 @@ class Game {
     return true;
   }
 
+  private rotateView(d: 1 | -1): void {
+    this.renderer.rotate(d);
+    this.input.viewAngle = this.renderer.viewAngle;
+    this.sim?.bus.emit('MESSAGE', { text: `View: ${this.renderer.viewAngleName}`, tone: 'info' });
+  }
+
   private hotkey(code: string): boolean {
     if (this.settings.capturing) return this.settings.captureKey(code);
     if (this.menu.open) return false;
@@ -167,6 +172,8 @@ class Game {
       this.sim?.bus.emit('MESSAGE', { text: mode === 'clear' ? 'Weather preview off (F4).' : `Weather preview: ${mode} (F4).`, tone: 'info' });
       return true;
     }
+    if (code === this.prefs.bindings.rotateLeft || code === 'KeyQ') { this.rotateView(-1); return true; }
+    if (code === this.prefs.bindings.rotateRight || code === 'KeyE') { this.rotateView(1); return true; }
     switch (actionFor(this.prefs, code)) {
       case 'health': this.body.toggle(); return true;
       case 'inventory': if (this.inv.open) this.inv.close(); else this.inv.show(null); return true;
@@ -222,7 +229,7 @@ class Game {
     if (this.uiTimer <= 0) {
       this.uiTimer = UI_INTERVAL;
       const debug = this.renderer.debug.enabled;
-      this.hud.update(sim, { debug, renderer: this.renderer.rendererName, fps: this.fps, paused: this.paused, perf: debug ? this.renderer.perfLine() : undefined });
+      this.hud.update(sim, { debug, renderer: this.renderer.rendererName, fps: this.fps, paused: this.paused, viewAngleName: this.renderer.viewAngleName, perf: debug ? this.renderer.perfLine() : undefined });
       this.body.update(sim);
       this.inv.update(sim);
       this.char.update(sim);
@@ -237,7 +244,6 @@ class Game {
     }
   }
 
-  /** Autosave once a game day at dawn. */
   private maybeAutosave(sim: Simulation): void {
     const t = getTimeOfDay(sim.state.clock);
     if (t.day > this.autosavedDay && t.hour >= AUTOSAVE_HOUR && !sim.state.player.sleeping) {

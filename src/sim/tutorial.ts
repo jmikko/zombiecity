@@ -14,12 +14,12 @@ export interface TutorialState {
 const STEP_INFO: Record<TutorialStep, { title: string; instruction: string; target: number }> = {
   SNEAK: {
     title: 'Silent Movement',
-    instruction: 'Press Q to enter sneak stance and move silently for 2 seconds.',
+    instruction: 'Press C to enter sneak stance and move silently for 2 seconds.',
     target: 2.0,
   },
   LOOT: {
     title: 'Scavenge Supplies',
-    instruction: 'Approach a kitchen counter or container and search it (hold E).',
+    instruction: 'Approach a kitchen counter or container and search it (hold F).',
     target: 1,
   },
   BANDAGE: {

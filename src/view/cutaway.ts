@@ -1,5 +1,6 @@
 import { TileFlags } from '../core/types';
 import type { WorldGrid } from '../sim/world/chunk_manager';
+import { worldToCamera, type ViewAngle } from './view_rotation';
 
 /**
  * Multi-floor cutaway: while the viewer stands on an INTERIOR_TILE at floor L,
@@ -9,6 +10,7 @@ import type { WorldGrid } from '../sim/world/chunk_manager';
  */
 export const CUT_RADIUS = 6;
 export const FADE_ALPHA = 0.28;
+export const CUTAWAY_DOOR_ALPHA = 0.36;
 
 export interface Cutaway {
   active: boolean;
@@ -16,13 +18,27 @@ export interface Cutaway {
   buildingId: number;
   px: number;
   py: number;
+  pu: number;
+  pv: number;
+  nearBuildingId: number;
 }
 
-export function computeCutaway(world: WorldGrid, px: number, py: number, level: number): Cutaway {
+export function computeCutaway(world: WorldGrid, px: number, py: number, level: number, angle: ViewAngle = 0): Cutaway {
   const tx = Math.floor(px);
   const ty = Math.floor(py);
   const interior = world.has(tx, ty, level, TileFlags.INTERIOR_TILE);
-  return { active: interior, level, buildingId: interior ? world.get('buildingId', tx, ty, level) : 0, px, py };
+  const buildingId = interior ? world.get('buildingId', tx, ty, level) : 0;
+  let nearBuildingId = buildingId;
+  if (!interior) {
+    for (let dy = -2; dy <= 2 && nearBuildingId === 0; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const b = world.get('buildingId', tx + dx, ty + dy, level);
+        if (b !== 0) { nearBuildingId = b; break; }
+      }
+    }
+  }
+  const cam = worldToCamera(px, py, angle);
+  return { active: interior, level, buildingId, px, py, pu: cam.u, pv: cam.v, nearBuildingId };
 }
 
 /** Is tile (x, y, z) culled? `nx, ny` optionally names the other tile sharing an edge. */
@@ -36,14 +52,13 @@ export function isCut(world: WorldGrid, c: Cutaway, x: number, y: number, z: num
 }
 
 /**
- * Should geometry at (x, y, z) be faded because it covers the viewer on screen?
- * A tile's geometry spans ~96 px above its floor base; the viewer sprite spans
- * ~45 px above its feet. Each unit of (x + y) is 16 px, each floor 96 px.
+ * Should geometry at camera tile (u, v, z) be faded because it covers the viewer on screen?
+ * (u, v) is in camera-aligned tile units; pu, pv is the player's camera position.
  */
-export function occludesViewer(c: Cutaway, x: number, y: number, z: number, isWall: boolean): boolean {
+export function occludesViewer(c: Cutaway, u: number, v: number, z: number, isWall: boolean): boolean {
   if (z < c.level) return false;
-  const d = x + 0.5 + y + 0.5 - (c.px + c.py);
-  const s = Math.abs(x + 0.5 - (y + 0.5) - (c.px - c.py));
+  const d = u + 0.5 + v + 0.5 - (c.pu + c.pv);
+  const s = Math.abs(u + 0.5 - (v + 0.5) - (c.pu - c.pv));
   if (s > 2.5) return false;
   const rise = (z - c.level) * 6;
   if (z === c.level) return isWall && d > 0.6 && d < 6;
@@ -51,17 +66,18 @@ export function occludesViewer(c: Cutaway, x: number, y: number, z: number, isWa
 }
 
 /**
- * Wall cutaway: while inside, walls of the viewer's building on the viewer's
- * storey that lie between the viewer and the camera are drawn as low stubs.
+ * Wall cutaway: while inside (or approaching near a building), camera-facing
+ * walls of the building on the viewer's storey are drawn as low stubs.
  */
-export function isLowWall(world: WorldGrid, c: Cutaway, x: number, y: number, z: number, edge: 'N' | 'W'): boolean {
-  if (!c.active || z !== c.level) return false;
-  const nx = edge === 'W' ? x - 1 : x;
-  const ny = edge === 'N' ? y - 1 : y;
-  const b = c.buildingId;
-  if (world.get('buildingId', x, y, z) !== b && world.get('buildingId', nx, ny, z) !== b) return false;
-  const mx = edge === 'N' ? x + 0.5 : x;
-  const my = edge === 'N' ? y : y + 0.5;
-  const d = mx + my - (c.px + c.py);
-  return d > 0.2 && Math.abs(mx - c.px) + Math.abs(my - c.py) < 14;
+export function isLowWall(
+  world: WorldGrid, c: Cutaway, u: number, v: number, z: number, edge: 'N' | 'W', faceX: number, faceY: number,
+): boolean {
+  if (z !== c.level) return false;
+  const b = c.buildingId || c.nearBuildingId;
+  if (b === 0) return false;
+  if (world.get('buildingId', faceX, faceY, z) !== b) return false;
+  const mx = edge === 'N' ? u + 0.5 : u;
+  const my = edge === 'N' ? v : v + 0.5;
+  const d = mx + my - (c.pu + c.pv);
+  return d > 0.2 && Math.abs(mx - c.pu) + Math.abs(my - c.pv) < 14;
 }

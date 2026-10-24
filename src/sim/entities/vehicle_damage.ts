@@ -29,6 +29,17 @@ export function checkVehicleZombieCollisions(ctx: SimContext, v: VehicleState): 
 
       // Body takes proportional wear
       v.parts.body.condition = Math.max(0, v.parts.body.condition - damage * 0.15);
+      if (speed >= 5.0) {
+        v.parts.engine.condition = Math.max(0, v.parts.engine.condition - damage * 0.08);
+      }
+      if (v.parts.engine.condition <= 0 || v.parts.body.condition <= 0) {
+        v.engineOn = false;
+        v.sirenOn = false;
+        v.speed = 0;
+        if (v.driverId === ctx.state.player.actor.id) {
+          message(ctx, 'The vehicle suffered critical damage and stopped working!', 'danger');
+        }
+      }
       emitSound(ctx, z.actor.pos, 'BASH', v.driverId ?? -1, 15);
 
       if (v.driverId === ctx.state.player.actor.id) {
@@ -58,12 +69,19 @@ export function applyZombieVehicleSwarm(ctx: SimContext, v: VehicleState, dtSim:
 
 export function onVehicleObstacleCrash(ctx: SimContext, v: VehicleState, speed: number): void {
   v.speed = 0;
-  const impact = Math.min(40, speed * 2.5);
+  const impact = Math.min(50, Math.max(8, speed * 3.2));
   v.parts.body.condition = Math.max(0, v.parts.body.condition - impact);
-  v.parts.engine.condition = Math.max(0, v.parts.engine.condition - impact * 0.5);
-  emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'BASH', v.driverId ?? -1, 25);
+  v.parts.engine.condition = Math.max(0, v.parts.engine.condition - impact * 0.75);
+  emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'BASH', v.driverId ?? -1, 28);
 
-  if (v.driverId === ctx.state.player.actor.id) {
-    message(ctx, 'CRASH! Vehicle collided with an obstacle!', 'danger');
+  const isWrecked = v.parts.engine.condition <= 0 || v.parts.body.condition <= 0;
+  if (isWrecked) {
+    v.engineOn = false;
+    v.sirenOn = false;
+    if (v.driverId === ctx.state.player.actor.id) {
+      message(ctx, 'CRASH! The vehicle is completely wrecked and stopped working!', 'danger');
+    }
+  } else if (v.driverId === ctx.state.player.actor.id) {
+    message(ctx, `CRASH! Collided with obstacle! Engine: ${Math.round(v.parts.engine.condition)}%, Body: ${Math.round(v.parts.body.condition)}%`, 'danger');
   }
 }

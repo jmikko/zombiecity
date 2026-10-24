@@ -25,6 +25,7 @@ export const SOUND_RADII = {
   BELL: 120,
   BLOAT: 12,
   GENERATOR: 20,
+  SIREN: 120,
   META_EVENT: 160,
 } as const;
 export type SoundType = keyof typeof SOUND_RADII;
@@ -56,7 +57,7 @@ export interface SimEvents {
   MEDICAL_APPLIED: { actorId: number; action: string; region: BodyRegionId };
   PLANK_NAILED: { actorId: number; edge: EdgeRef; hp: number };
   CONTAINER_SEARCHED: { actorId: number; containerId: number };
-  EDGE_BROKEN: { edge: EdgeRef; kind: 'WINDOW' | 'DOOR' | 'BARRICADE' };
+  EDGE_BROKEN: { edge: EdgeRef; kind: 'WINDOW' | 'DOOR' | 'BARRICADE' | 'FENCE' };
   FURNITURE_CHANGED: { x: number; y: number; z: number; kind: 'BUILT' | 'MOVED' | 'PLACED' | 'BROKEN' };
   CRATE_BUILT: { actorId: number; x: number; y: number; z: number };
   SLEEP: { actorId: number; asleep: boolean; reason: string };

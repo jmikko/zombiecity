@@ -97,9 +97,13 @@ export function vehicleNear(state: GameState, x: number, y: number, z: number, r
   return null;
 }
 
+export function isVehicleUnlocked(p: PlayerState, v: VehicleState): boolean {
+  return !v.keyRequired || v.hotwired || countOf(p.inventory.items, 'CarKey') > 0;
+}
+
 export function canEnterVehicle(h: Human, v: VehicleState): boolean {
   if (v.driverId !== null) return false;
-  return dist(h.actor.pos.x, h.actor.pos.y, v.x, v.y) <= 2.2;
+  return dist(h.actor.pos.x, h.actor.pos.y, v.x, v.y) <= 2.5;
 }
 
 export function enterVehicle(ctx: SimContext, h: Human, v: VehicleState): boolean {
@@ -111,6 +115,9 @@ export function enterVehicle(ctx: SimContext, h: Human, v: VehicleState): boolea
   h.actor.vel = { x: 0, y: 0 };
   if (h === ctx.state.player) {
     message(ctx, `Entered ${VEHICLES[v.type].name}.`, 'info');
+    if (!v.engineOn && v.parts.engine.condition > 0 && v.parts.body.condition > 0 && (countOf(ctx.state.player.inventory.items, 'CarKey') > 0 || !v.keyRequired || v.hotwired)) {
+      toggleEngine(ctx, v);
+    }
   }
   return true;
 }
@@ -141,6 +148,15 @@ export function toggleEngine(ctx: SimContext, v: VehicleState): boolean {
     return true;
   }
 
+  if (v.parts.engine.condition <= 0) {
+    message(ctx, 'The engine is destroyed and will not start.', 'warn');
+    return false;
+  }
+  if (v.parts.body.condition <= 0) {
+    message(ctx, 'The vehicle chassis is completely wrecked.', 'warn');
+    return false;
+  }
+
   const p = ctx.state.player;
   const hasKey = countOf(p.inventory.items, 'CarKey') > 0 || !v.keyRequired || v.hotwired;
   if (!hasKey) {
@@ -161,6 +177,29 @@ export function toggleEngine(ctx: SimContext, v: VehicleState): boolean {
   v.engineOn = true;
   emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'GENERATOR', v.driverId ?? -1, 18);
   message(ctx, 'Engine started.', 'good');
+  return true;
+}
+
+export function toggleSiren(ctx: SimContext, v: VehicleState): boolean {
+  const def = VEHICLES[v.type];
+  if (!def.hasSiren) {
+    if (v.parts.battery.condition > 5) {
+      emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'ALARM', v.driverId ?? -1, 40);
+      message(ctx, '*HONK!*', 'info');
+    }
+    return false;
+  }
+  if (!v.engineOn && v.parts.battery.condition <= 0) {
+    message(ctx, 'The battery is dead.', 'warn');
+    return false;
+  }
+  v.sirenOn = !v.sirenOn;
+  if (v.sirenOn) {
+    emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'SIREN', v.driverId ?? -1, 120);
+    message(ctx, 'Police siren activated!', 'warn');
+  } else {
+    message(ctx, 'Police siren deactivated.', 'info');
+  }
   return true;
 }
 

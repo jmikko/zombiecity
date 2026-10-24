@@ -118,7 +118,7 @@ export class Simulation implements SimContext {
     updateHazards(this, dt);
     if (s.vehicles) {
       for (const v of s.vehicles) {
-        if (v.driverId === null && Math.abs(v.speed) > 0.01) {
+        if (v.driverId === null && (Math.abs(v.speed) > 0.01 || v.sirenOn)) {
           updateVehiclePhysics(this, v, 0, 0, dt);
         }
       }
@@ -170,7 +170,8 @@ export class Simulation implements SimContext {
     const p = this.state.player;
     const a = p.actor;
     const ambient = ambientLight(this.state.clock);
-    let light = flashlightActive(p) ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
+    const inVeh = p.inVehicleId !== null ? this.state.vehicles?.find((v) => v.id === p.inVehicleId) : null;
+    let light = flashlightActive(p) || (inVeh && inVeh.engineOn) ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
     const indoors = isIndoors(this.state, p);
     if (indoors && isPowered(this.state, a.pos.x, a.pos.y)) light = Math.max(light, INDOOR_LIGHT);
     const weather = weatherSightMult(this.state.env);

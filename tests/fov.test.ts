@@ -13,18 +13,18 @@ const N = { x: 0, y: -1 };
 const S = { x: 0, y: 1 };
 
 describe('vision cone & shadowcasting', () => {
-  it('has a 95-degree cone, 18-tile range and 1.8-tile awareness', () => {
-    expect(VISION_CONE_DEG).toBe(95);
+  it('has a 200-degree cone, 18-tile range and 5.0-tile awareness', () => {
+    expect(VISION_CONE_DEG).toBe(200);
     expect(VISION_RANGE).toBe(18);
-    expect(AWARENESS_RADIUS).toBe(1.8);
+    expect(AWARENESS_RADIUS).toBe(5.0);
   });
 
   it('sees ahead but not behind (outside the awareness radius)', () => {
     const { world } = buildTestMap();
     const v = computeFov(world, 5.5, 20.5, 0, N, 18);
     expect(has(world, v, 5, 12, 0)).toBe(true);    // 8 tiles ahead
-    expect(has(world, v, 5, 25, 0)).toBe(false);   // 4.5 tiles behind
-    expect(has(world, v, 5, 21, 0)).toBe(true);    // directly behind, within 1.8 tiles
+    expect(has(world, v, 5, 28, 0)).toBe(false);   // 7.5 tiles behind (outside 5.0 awareness)
+    expect(has(world, v, 5, 24, 0)).toBe(true);    // 3.5 tiles behind, within awareness radius
   });
 
   it('thin walls block sight; windows let it through', () => {

@@ -13,6 +13,7 @@ export interface FurnitureDef {
   container: string | null;
   outdoor?: boolean;
   fixed?: boolean;         // bolted down: cannot be lifted or smashed
+  vehicle?: boolean;
 }
 
 const defs: FurnitureDef[] = [
@@ -39,7 +40,7 @@ const defs: FurnitureDef[] = [
   { id: 21, key: 'PHARMACY_SHELF', name: 'Pharmacy Shelf', color: 0xe2e8e4, height: 44, blocksVision: false, container: 'Pharmacy Shelf' },
   { id: 22, key: 'FREEZER', name: 'Freezer', color: 0xc8d4dc, height: 26, blocksVision: false, container: 'Freezer' },
   { id: 23, key: 'TREE', name: 'Tree', color: 0x2f5a2a, height: 70, blocksVision: false, container: null, outdoor: true },
-  { id: 24, key: 'CAR', name: 'Wrecked Car', color: 0x7a3b33, height: 24, blocksVision: false, container: 'Car Trunk', outdoor: true },
+  { id: 24, key: 'CAR', name: 'Wrecked Sedan', color: 0x3b5a82, height: 34, blocksVision: false, container: 'Car Trunk', outdoor: true, vehicle: true },
   { id: 25, key: 'BUSH', name: 'Bush', color: 0x3d6b33, height: 18, blocksVision: false, container: null, outdoor: true },
   { id: 27, key: 'PEW', name: 'Pew', color: 0x6e4b2a, height: 20, blocksVision: false, container: null },
   { id: 28, key: 'GUN_LOCKER', name: 'Gun Locker', color: 0x3d4652, height: 50, blocksVision: false, container: 'Gun Locker', fixed: true },
@@ -54,13 +55,21 @@ const defs: FurnitureDef[] = [
   { id: 37, key: 'RAIN_BARREL', name: 'Rain Barrel', color: 0x3a5a7a, height: 24, blocksVision: false, container: null, outdoor: true },
   { id: 38, key: 'CAMPFIRE', name: 'Campfire', color: 0xd06a2a, height: 10, blocksVision: false, container: null, outdoor: true },
   { id: 39, key: 'PICNIC_TABLE', name: 'Picnic Table', color: 0x8a6a44, height: 16, blocksVision: false, container: null, outdoor: true },
-  { id: 40, key: 'TRACTOR', name: 'Tractor', color: 0x3a7a3a, height: 30, blocksVision: false, container: 'Tractor Toolbox', outdoor: true },
+  { id: 40, key: 'TRACTOR', name: 'Tractor', color: 0x3a7a3a, height: 36, blocksVision: false, container: 'Tractor Toolbox', outdoor: true, vehicle: true },
   { id: 41, key: 'DUMPSTER', name: 'Dumpster', color: 0x3a5a48, height: 26, blocksVision: false, container: 'Dumpster', outdoor: true },
-  { id: 42, key: 'TRUCK', name: 'Abandoned Truck', color: 0x8a8a8e, height: 32, blocksVision: false, container: 'Truck Cab', outdoor: true },
+  { id: 42, key: 'TRUCK', name: 'Pickup Truck', color: 0x4a6a5a, height: 34, blocksVision: false, container: 'Truck Bed', outdoor: true, vehicle: true },
   { id: 43, key: 'GUN_RACK', name: 'Gun Rack', color: 0x5a3e26, height: 40, blocksVision: false, container: 'Gun Rack', fixed: true },
   { id: 44, key: 'BUNK_BED', name: 'Bunk Bed', color: 0x6a7262, height: 30, blocksVision: false, container: null },
+  { id: 45, key: 'CAR_RED', name: 'Wrecked Sedan (Red)', color: 0x8a2d24, height: 34, blocksVision: false, container: 'Car Trunk', outdoor: true, vehicle: true },
+  { id: 46, key: 'CAR_WHITE', name: 'Wrecked Sedan (White)', color: 0xc4c8cc, height: 34, blocksVision: false, container: 'Car Trunk', outdoor: true, vehicle: true },
+  { id: 47, key: 'CAR_POLICE', name: 'Police Cruiser', color: 0x1e2024, height: 36, blocksVision: false, container: 'Police Trunk', outdoor: true, vehicle: true },
+  { id: 48, key: 'CAR_TAXI', name: 'Taxi Cab', color: 0xd4a024, height: 36, blocksVision: false, container: 'Taxi Trunk', outdoor: true, vehicle: true },
+  { id: 49, key: 'VAN', name: 'Cargo Van', color: 0x485a6a, height: 38, blocksVision: false, container: 'Van Cargo', outdoor: true, vehicle: true },
   { id: 26, key: 'LOCKER', name: 'Locker', color: 0x5c6e80, height: 48, blocksVision: false, container: 'Locker' },
 ];
+
+export const VEHICLE_KEYS = ['CAR', 'CAR_RED', 'CAR_WHITE', 'CAR_POLICE', 'CAR_TAXI', 'VAN', 'TRUCK'] as const;
+export type VehicleKey = (typeof VEHICLE_KEYS)[number];
 
 export const FURNITURE: ReadonlyMap<number, FurnitureDef> = new Map(defs.map((d) => [d.id, d]));
 const BY_KEY: ReadonlyMap<string, FurnitureDef> = new Map(defs.map((d) => [d.key, d]));

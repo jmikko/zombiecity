@@ -158,6 +158,14 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
     case 'FORAGE':
       finishForage(ctx, h);
       return;
+    case 'VAULT':
+      if (a.vault) {
+        h.actor.pos.x = a.vault.to.x;
+        h.actor.pos.y = a.vault.to.y;
+      }
+      h.actor.vel = { x: 0, y: 0 };
+      emitSound(ctx, h.actor.pos, 'WALK_STEP', h.actor.id, 5);
+      return;
   }
 }
 
@@ -169,6 +177,15 @@ export function updateAction(ctx: SimContext, h: Human, dt: number): void {
     h.action = null;
     if (h === ctx.state.player) message(ctx, 'Reading interrupted by a zombie!', 'warn');
     return;
+  }
+  if (a.kind === 'VAULT' && a.vault) {
+    const t = Math.min(1, a.elapsed / a.duration);
+    h.actor.pos.x = a.vault.from.x + (a.vault.to.x - a.vault.from.x) * t;
+    h.actor.pos.y = a.vault.from.y + (a.vault.to.y - a.vault.from.y) * t;
+    h.actor.vel = {
+      x: (a.vault.to.x - a.vault.from.x) / a.duration,
+      y: (a.vault.to.y - a.vault.from.y) / a.duration,
+    };
   }
   a.elapsed += dt;
   a.soundTimer -= dt;
@@ -190,7 +207,7 @@ export function updateAction(ctx: SimContext, h: Human, dt: number): void {
   }
 }
 
-/** Movement cancels everything except reloading. */
+/** Movement cancels everything except reloading and vaulting. */
 export function cancelOnMove(h: Human): void {
-  if (h.action && h.action.kind !== 'RELOAD') h.action = null;
+  if (h.action && h.action.kind !== 'RELOAD' && h.action.kind !== 'VAULT') h.action = null;
 }

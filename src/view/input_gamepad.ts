@@ -1,4 +1,5 @@
 import type { PlayerIntent } from '../sim/intent';
+import { unrotateVector, type ViewAngle } from './view_rotation';
 
 export interface GamepadSnapshot {
   axes: number[];
@@ -28,15 +29,18 @@ export function applyGamepad(
   intent: PlayerIntent,
   pad: GamepadSnapshot,
   deadzone = 0.15,
+  angle: ViewAngle = 0,
 ): void {
   // Left stick -> Movement
   const lx = Math.abs(pad.axes[0] ?? 0) > deadzone ? pad.axes[0]! : 0;
   const ly = Math.abs(pad.axes[1] ?? 0) > deadzone ? pad.axes[1]! : 0;
 
   if (lx !== 0 || ly !== 0) {
-    // Screen up (-y) = world (-1, -1); screen right (+x) = world (+1, -1)
-    intent.moveX = lx + ly;
-    intent.moveY = ly - lx;
+    const cu = lx + ly;
+    const cv = ly - lx;
+    const wm = unrotateVector(cu, cv, angle);
+    intent.moveX = wm.x;
+    intent.moveY = wm.y;
   }
 
   // Right stick -> Aiming
@@ -58,6 +62,16 @@ export function applyGamepad(
   // A -> Interact
   if (pad.buttons[GAMEPAD_BUTTONS.A]) {
     intent.interact = true;
+  }
+
+  // Y -> Board / exit vehicle
+  if (pad.buttons[GAMEPAD_BUTTONS.Y]) {
+    intent.vehicle = true;
+  }
+
+  // DPAD_UP or LSTICK -> Siren / Horn
+  if (pad.buttons[GAMEPAD_BUTTONS.DPAD_UP] || pad.buttons[GAMEPAD_BUTTONS.LSTICK]) {
+    intent.siren = true;
   }
 
   // B -> Shove

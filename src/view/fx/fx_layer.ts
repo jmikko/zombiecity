@@ -1,6 +1,5 @@
 import type { Container, Renderer } from 'pixi.js';
 import { SeenState, TileFlags } from '../../core/types';
-import { worldToScreen } from '../../core/iso_math';
 import type { Simulation } from '../../sim/sim_loop';
 import { isCut, type Cutaway } from '../cutaway';
 import { SpritePool } from '../sprite_pool';
@@ -8,12 +7,8 @@ import { ParticleSim } from './particles';
 import { DecalStore, Shake } from './fx_state';
 import { FxTextures, PARTICLE_COLORS } from './fx_textures';
 import { attachFx, drainLandings } from './fx_events';
+import { worldToRotatedScreen, type ViewAngle } from '../view_rotation';
 
-/**
- * Renders particles (above each storey's objects) and persistent floor
- * decals (under each storey's light map, so fog and darkness apply to them).
- * Decals show only on explored tiles that are not cut away.
- */
 export interface FxLevel { fx: Container; additive: Container; decals: Container; }
 
 export class FxLayer {
@@ -44,14 +39,16 @@ export class FxLayer {
     return this.decals.list.length;
   }
 
-  update(sim: Simulation, dt: number, cut: Cutaway, tileVersion: number, lightAt: (x: number, y: number, z: number) => number): void {
+  update(
+    sim: Simulation, dt: number, cut: Cutaway, tileVersion: number, lightAt: (x: number, y: number, z: number) => number, angle: ViewAngle = 0,
+  ): void {
     this.particles.step(Math.min(dt, 0.05));
     drainLandings(this.particles, this.decals, Math.random);
     for (const p of [...this.parts, ...this.glow]) p.begin();
     for (const p of this.particles.list) {
       const z = Math.max(0, Math.min(this.parts.length - 1, Math.round(p.z)));
       if (z > cut.level) continue;
-      const sp = worldToScreen(p.x, p.y, p.z);
+      const sp = worldToRotatedScreen(p.x, p.y, p.z, angle);
       const fade = ParticleSim.fade(p);
       const flash = p.kind === 'FLASH';
       const pool = flash ? this.glow[z]! : this.parts[z]!;
@@ -67,14 +64,14 @@ export class FxLayer {
       if (flash) s.blendMode = 'add';
     }
     for (const p of [...this.parts, ...this.glow]) p.end();
-    const sig = `${this.decals.version}|${tileVersion}`;
+    const sig = `${this.decals.version}|${tileVersion}|${angle}`;
     if (sig !== this.decalSig) {
       this.decalSig = sig;
-      this.drawDecals(sim, cut);
+      this.drawDecals(sim, cut, angle);
     }
   }
 
-  private drawDecals(sim: Simulation, cut: Cutaway): void {
+  private drawDecals(sim: Simulation, cut: Cutaway, angle: ViewAngle): void {
     const w = sim.state.world;
     for (const p of this.stains) p.begin();
     for (const d of this.decals.list) {
@@ -84,7 +81,7 @@ export class FxLayer {
       if (!w.has(tx, ty, d.z, TileFlags.SOLID_FLOOR) || isCut(w, cut, tx, ty, d.z)) continue;
       const seen = w.seen(tx, ty, d.z);
       if (seen === SeenState.UNSEEN) continue;
-      const sp = worldToScreen(d.x, d.y, d.z);
+      const sp = worldToRotatedScreen(d.x, d.y, d.z, angle);
       const pool = this.stains[d.z]!;
       const s = pool.put(this.tex.decal(d.kind, d.variant, seen === SeenState.FOG), sp.x, sp.y, 0xffffff, 1, 0);
       pool.shapeLast();

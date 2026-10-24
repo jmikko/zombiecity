@@ -18,9 +18,10 @@ import { conditionBar } from './item_rows';
 import { outdoorTemperature, gridPowered, mainsWater, isPowered } from '../../sim/world/environment';
 import { feltTemperature } from '../../sim/entities/body_temperature';
 import { campaignObjective } from '../../sim/campaign';
+import { vehicleNear } from '../../sim/entities/vehicle';
+import { VEHICLES } from '../../data/vehicles_registry';
 import { el, esc, setHtml, bar } from './dom';
 
-/** Always-on HUD: vitals, moodles, clock, weapon/ammo, prompts, message log. */
 export class HudOverlay {
   private root: HTMLElement;
   private vitals: HTMLElement;
@@ -31,7 +32,6 @@ export class HudOverlay {
   private help: HTMLElement;
   private objective: HTMLElement;
   showHelp = true;
-  /** Display name of the key bound to an action (set by main from the prefs). */
   key: (action: string) => string = (a) => a;
 
   constructor(parent: HTMLElement) {
@@ -45,7 +45,7 @@ export class HudOverlay {
     this.objective = el('div', 'hud-objective', this.root);
   }
 
-  update(sim: Simulation, extra: { debug: boolean; renderer: string; fps: number; paused: boolean; perf?: string }): void {
+  update(sim: Simulation, extra: { debug: boolean; renderer: string; fps: number; paused: boolean; viewAngleName?: string; perf?: string }): void {
     const s = sim.state;
     const p = s.player;
     const v = p.vitals;
@@ -62,7 +62,8 @@ export class HudOverlay {
     ].join(''));
     const amb = ambientLight(s.clock);
     const lvl = viewLevel(p.actor);
-    setHtml(this.clock, `<div class="clock-time">${esc(formatTime(s.clock))}</div><div class="clock-sub">${amb > 0.6 ? '☀ Day' : amb > 0.3 ? '◐ Dusk' : '☾ Night'} · Floor ${lvl}${extra.paused ? ' · <b>PAUSED</b>' : ''}</div>` +
+    const compass = extra.viewAngleName ? ` · 🧭 <b>${esc(extra.viewAngleName)}</b> <span class="dim">(${esc(this.key('rotateLeft'))}/${esc(this.key('rotateRight'))})</span>` : '';
+    setHtml(this.clock, `<div class="clock-time">${esc(formatTime(s.clock))}</div><div class="clock-sub">${amb > 0.6 ? '☀ Day' : amb > 0.3 ? '◐ Dusk' : '☾ Night'} · Floor ${lvl}${compass}${extra.paused ? ' · <b>PAUSED</b>' : ''}</div>` +
       envLine(sim) +
       (extra.debug ? `<div class="clock-sub">${esc(extra.renderer)} · ${extra.fps.toFixed(0)} fps · zombies ${s.zombies.filter((z) => !z.actor.dead).length} · hordes ${s.director.hordes.length}</div>` +
         (extra.perf ? `<div class="clock-sub perf">${esc(extra.perf)}</div>` : '') : ''));
@@ -77,15 +78,40 @@ export class HudOverlay {
       ? `<div class="clock-sub">🔦 ${p.flashlightOn ? '<b>ON</b>' : 'off'} · ${p.flashlightCharge.toFixed(0)}% <kbd>${esc(this.key('flashlight'))}</kbd></div>` : '';
     const carry = p.carrying ? `<div class="clock-sub warnc">Carrying ${esc(furnitureDef(p.carrying.furnitureId)?.name ?? 'furniture')} — <kbd>${esc(this.key('grab'))}</kbd> put down</div>` : '';
     setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}</div>${condLine}<div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${carriedWeight(p).toFixed(1)}/${carryCapacity(p, skillLevel(p.skills, 'Strength')).toFixed(1)} kg</div>${light}${carry}${action}`);
-    const t = findInteractable(s, p);
+    const veh = vehicleNear(s, p.actor.pos.x, p.actor.pos.y, viewLevel(p.actor), 2.5);
     const npc = nearestTalkableNpc(s);
     const prompts: string[] = [];
     const kb = (a: string): string => `<kbd>${esc(this.key(a))}</kbd>`;
-    if (t) prompts.push(`${kb('interact')} ${esc(t.label)}`);
-    if (t && (t.kind === 'DOOR' || t.kind === 'WINDOW')) prompts.push(`${kb('barricade')} Barricade`);
+    if (p.inVehicleId !== null) {
+      const curVeh = s.vehicles?.find((v) => v.id === p.inVehicleId);
+      prompts.push(`${kb('vehicle')} Exit vehicle`);
+      prompts.push(`<kbd>W/S</kbd> Drive <kbd>A/D</kbd> Steer`);
+      if (curVeh && VEHICLES[curVeh.type]?.hasSiren) {
+        prompts.push(`${kb('siren')} Siren: <b>${curVeh.sirenOn ? 'ON' : 'OFF'}</b>`);
+      } else {
+        prompts.push(`${kb('siren')} Horn`);
+      }
+      if (curVeh) {
+        const eng = Math.round(curVeh.parts.engine.condition);
+        const bod = Math.round(curVeh.parts.body.condition);
+        if (eng <= 0 || bod <= 0) prompts.push(`<span class="bad"><b>WRECKED</b></span>`);
+        else prompts.push(`Eng: <b>${eng}%</b> Body: <b>${bod}%</b>`);
+      }
+    } else if (veh) {
+      const vName = VEHICLES[veh.type]?.name ?? 'Vehicle';
+      prompts.push(`${kb('interact')} Open ${vName} trunk`);
+      prompts.push(`${kb('vehicle')} Board ${vName}`);
+      if (VEHICLES[veh.type]?.hasSiren) {
+        prompts.push(`${kb('siren')} Siren: <b>${veh.sirenOn ? 'ON' : 'OFF'}</b>`);
+      }
+    } else {
+      const t = findInteractable(s, p);
+      if (t) prompts.push(`${kb('interact')} ${esc(t.label)}`);
+      if (t && (t.kind === 'DOOR' || t.kind === 'WINDOW')) prompts.push(`${kb('barricade')} Barricade`);
+      const lift = !p.carrying && liftableInFront(s, p);
+      if (lift) prompts.push(`${kb('grab')} Lift ${esc(furnitureDef(s.world.get('furnitureId', lift.x, lift.y, lift.z))?.name ?? '')}`);
+    }
     if (npc) prompts.push(`${kb('trade')} Talk to ${esc(npc.name)}`);
-    const lift = !p.carrying && liftableInFront(s, p);
-    if (lift) prompts.push(`${kb('grab')} Lift ${esc(furnitureDef(s.world.get('furnitureId', lift.x, lift.y, lift.z))?.name ?? '')}`);
     if (p.sleeping) prompts.splice(0, prompts.length, '<span class="sleep">Zzz… sleeping (fatigue ' + p.vitals.fatigue.toFixed(0) + ') — move to wake up</span>');
     setHtml(this.prompt, prompts.join(' &nbsp; '));
     const recent = sim.messages.slice(-6);
@@ -95,13 +121,12 @@ export class HudOverlay {
     }).join(''));
     const k = (a: string): string => `<kbd>${esc(this.key(a))}</kbd>`;
     setHtml(this.help, this.showHelp
-      ? `<b>Controls</b> <span class="dim">(${k('help')} to hide)</span><br>${k('up')}${k('left')}${k('down')}${k('right')} move ${k('sprint')} sprint ${k('sneak')} sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire/throw ${k('shove')} shove/stomp<br>${k('interact')} interact / sleep ${k('barricade')} barricade ${k('reload')} reload<br>${k('flashlight')} flashlight ${k('grab')} lift furniture ${k('lock')} lock door<br>${k('health')} health ${k('inventory')} inventory ${k('character')} skills ${k('trade')} trade<br>${k('map')} map ${k('journal')} journal ${k('mute')} mute <kbd>Esc</kbd> menu <kbd>Wheel</kbd> zoom<br>${k('quicksave')}/${k('quickload')} quick save/load ${k('debug')} debug <kbd>F4</kbd> weather preview`
+      ? `<b>Controls</b> <span class="dim">(${k('help')} to hide)</span><br>${k('rotateLeft')}/${k('rotateRight')} rotate view ${k('up')}${k('left')}${k('down')}${k('right')} move ${k('sprint')} sprint ${k('sneak')} sneak<br><kbd>RMB</kbd> aim <kbd>LMB</kbd> attack/fire/throw ${k('shove')} shove/stomp<br>${k('interact')} interact / sleep ${k('vehicle')} board/exit vehicle ${k('siren')} siren/horn ${k('barricade')} barricade ${k('reload')} reload<br>${k('flashlight')} flashlight ${k('grab')} lift furniture ${k('lock')} lock door<br>${k('health')} health ${k('inventory')} inventory ${k('character')} skills ${k('trade')} trade<br>${k('map')} map ${k('journal')} journal ${k('mute')} mute <kbd>Esc</kbd> menu <kbd>Wheel</kbd> zoom<br>${k('quicksave')}/${k('quickload')} quick save/load ${k('debug')} debug <kbd>F4</kbd> weather preview`
       : `${k('help')} help`);
     setHtml(this.objective, objectiveLine(sim));
   }
 }
 
-/** Weather, temperature and utilities (living world only). */
 function envLine(sim: Simulation): string {
   const s = sim.state;
   const env = s.env;
@@ -117,7 +142,6 @@ function envLine(sim: Simulation): string {
   return `<div class="clock-sub">${sky} · ${air}°C (feels ${felt}°C)</div><div class="clock-sub">${power} · ${water}</div>`;
 }
 
-/** Campaign objective with a screen-space arrow and distance to its marker. */
 function objectiveLine(sim: Simulation): string {
   const obj = campaignObjective(sim.state);
   if (!obj) return '';
@@ -127,7 +151,6 @@ function objectiveLine(sim: Simulation): string {
     const dx = obj.marker.x - p.x;
     const dy = obj.marker.y - p.y;
     const d = Math.hypot(dx, dy);
-    // World -> screen direction of the isometric projection.
     const ang = Math.atan2((dx + dy) * 16, (dx - dy) * 32) * (180 / Math.PI);
     dir = d < 6 ? ' · <b>here</b>' : ` · <span class="arrow" style="display:inline-block;transform:rotate(${ang.toFixed(0)}deg)">➜</span> ${d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`}`;
   }

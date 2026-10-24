@@ -4,11 +4,11 @@ import {
   smoothstep, FOG_BRIGHTNESS, type LightRig,
 } from '../src/view/light/light_math';
 
-const HALF = (95 / 2) * (Math.PI / 180);
+const HALF = (200 / 2) * (Math.PI / 180);
 
 function rig(over: Partial<LightRig> = {}): LightRig {
   return {
-    ambient: 1, grade: [1, 1, 1], eye: { x: 0, y: 0, z: 0, fx: 1, fy: 0 }, range: 18, coneHalf: HALF, beam: null, ...over,
+    ambient: 1, grade: [1, 1, 1], eye: { x: 0, y: 0, z: 0, fx: 1, fy: 0 }, range: 18, coneHalf: HALF, awareness: 5.0, beam: null, ...over,
   };
 }
 
@@ -16,10 +16,11 @@ describe('soft vision falloff', () => {
   it('is full on the axis and inside the awareness radius', () => {
     expect(visionFalloff(5, 0, 1, 0, 18, HALF)).toBe(1);
     expect(visionFalloff(-1, 0, 1, 0, 18, HALF)).toBe(1);
+    expect(visionFalloff(-4, 0, 1, 0, 18, HALF)).toBe(1);
   });
 
   it('eases out toward the cone edge and the range limit instead of stepping', () => {
-    const angles = [0, 30, 40, 45, 48, 55].map((deg) => {
+    const angles = [0, 60, 80, 95, 100, 110].map((deg) => {
       const a = (deg * Math.PI) / 180;
       return visionFalloff(Math.cos(a) * 6, Math.sin(a) * 6, 1, 0, 18, HALF);
     });

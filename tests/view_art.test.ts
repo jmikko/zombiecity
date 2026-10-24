@@ -91,4 +91,36 @@ describe('furniture art coverage', () => {
     const missing = [...FURNITURE.values()].map((d) => d.key).filter((k) => !FURNITURE_ART_KEYS.has(k));
     expect(missing).toEqual([]);
   });
+
+  it('vehicle furniture definitions are scaled up and have multi-tile frames', async () => {
+    const { FURNITURE, VEHICLE_KEYS } = await import('../src/data/furniture_registry');
+    const { furnitureFrame } = await import('../src/view/art/furniture_art');
+    for (const key of VEHICLE_KEYS) {
+      const def = [...FURNITURE.values()].find((d) => d.key === key);
+      expect(def).toBeDefined();
+      expect(def!.vehicle).toBe(true);
+      expect(def!.outdoor).toBe(true);
+      expect(def!.height).toBeGreaterThanOrEqual(32);
+      const frame = furnitureFrame(def!);
+      expect(frame.width).toBeGreaterThanOrEqual(120);
+      expect(frame.height).toBeGreaterThanOrEqual(90);
+    }
+  });
+
+  it('procedural generation spawns varied vehicle types', async () => {
+    const { generateNeighborhood } = await import('../src/sim/world/proc_gen');
+    const { FURNITURE } = await import('../src/data/furniture_registry');
+    const map = generateNeighborhood(42);
+    const vehicleFids = new Set([...FURNITURE.values()].filter((d) => d.vehicle).map((d) => d.id));
+    const foundVehicleKeys = new Set<string>();
+    for (let y = 0; y < 96; y++) {
+      for (let x = 0; x < 96; x++) {
+        const fid = map.world.get('furnitureId', x, y, 0);
+        if (vehicleFids.has(fid)) {
+          foundVehicleKeys.add(FURNITURE.get(fid)!.key);
+        }
+      }
+    }
+    expect(foundVehicleKeys.size).toBeGreaterThanOrEqual(4);
+  });
 });

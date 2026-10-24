@@ -139,7 +139,7 @@ function freeInteriorTile(world: WorldGrid, r: Rect, doors: readonly EdgeRef[]):
 function decorateOutdoors(world: WorldGrid, rng: Rng, lots: Rect[], containers: ContainerSpawn[]): void {
   const tree = furnitureByKey('TREE').id;
   const bush = furnitureByKey('BUSH').id;
-  const car = furnitureByKey('CAR').id;
+  const carKeys = ['CAR', 'CAR_RED', 'CAR_WHITE', 'CAR_TAXI', 'CAR_POLICE', 'VAN', 'TRUCK'] as const;
   const freeGrass = (x: number, y: number): boolean => {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (world.get('floorId', x + dx, y + dy, 0) !== FloorMat.GRASS) return false;
@@ -159,7 +159,7 @@ function decorateOutdoors(world: WorldGrid, rng: Rng, lots: Rect[], containers: 
     const x = rng.int(2, world.width - 3);
     const y = rng.int(2, world.height - 3);
     if (world.get('floorId', x, y, 0) !== FloorMat.ASPHALT || world.has(x, y, 0, TileFlags.BLOCKS_MOVEMENT)) continue;
-    placeFurniture(world, x, y, 0, car);
+    placeFurniture(world, x, y, 0, furnitureByKey(rng.pick(carKeys)).id);
     containers.push({ x, y, z: 0, loot: rollLoot(rng, CAR_LOOT) });
   }
 }

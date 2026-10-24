@@ -69,7 +69,7 @@ function trailerPark(ctx: SectorCtx): void {
     }
   }
   for (let i = 0; i < 5; i++) prop(ctx, 'PICNIC_TABLE', ctx.ox + ctx.rng.int(6, 88), ctx.oy + ctx.rng.int(6, 88));
-  for (let i = 0; i < 4; i++) prop(ctx, 'CAR', ctx.ox + ctx.rng.int(6, 88), ctx.oy + ctx.rng.pick([20, 66, 80]), CAR_LOOT);
+  for (let i = 0; i < 4; i++) prop(ctx, ctx.rng.pick(['CAR', 'CAR_RED', 'CAR_WHITE', 'TRUCK']), ctx.ox + ctx.rng.int(6, 88), ctx.oy + ctx.rng.pick([20, 66, 80]), CAR_LOOT);
 }
 
 function military(ctx: SectorCtx): void {
@@ -125,7 +125,7 @@ function truckStop(ctx: SectorCtx): void {
   const area = south ? lr(ctx, 4, 60, 92, 92) : lr(ctx, 4, 4, 92, 36);
   paint(ctx, area, FloorMat.ASPHALT);
   for (const kind of ['GAS_STATION', 'DINER', 'MOTEL'] as BuildingKind[]) place(ctx, kind, area, [FloorMat.ASPHALT], 2);
-  for (let i = 0; i < 6; i++) prop(ctx, ctx.rng.chance(0.5) ? 'TRUCK' : 'CAR', ctx.rng.int(area.x0, area.x1 - 1), ctx.rng.int(area.y0, area.y1 - 1), CAR_LOOT);
+  for (let i = 0; i < 6; i++) prop(ctx, ctx.rng.pick(['TRUCK', 'VAN', 'CAR', 'CAR_RED', 'CAR_WHITE']), ctx.rng.int(area.x0, area.x1 - 1), ctx.rng.int(area.y0, area.y1 - 1), CAR_LOOT);
   for (const b of ctx.buildings.filter((it) => it.kind === 'GAS_STATION')) {
     for (const dx of [-3, 3]) prop(ctx, 'PUMP', b.frontDoor.x + dx, south ? b.rect.y0 - 3 : b.rect.y1 + 2);
   }

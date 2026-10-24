@@ -19,12 +19,12 @@ function offAngle(dx: number, dy: number, fx: number, fy: number, d: number): nu
 }
 
 /** 1 inside the vision cone, easing to 0 over the last ~16 degrees of the cone and 30 % of the range. */
-export function visionFalloff(dx: number, dy: number, fx: number, fy: number, range: number, coneHalf: number, awareness = 1.8): number {
+export function visionFalloff(dx: number, dy: number, fx: number, fy: number, range: number, coneHalf: number, awareness = 5.0): number {
   const d = Math.hypot(dx, dy);
   if (d <= awareness) return 1;
   const ang = smoothstep(coneHalf + 0.05, coneHalf - 0.28, offAngle(dx, dy, fx, fy, d));
   const dist = smoothstep(range + 0.5, range * 0.7, d);
-  return Math.max(smoothstep(awareness + 1.2, awareness, d), ang * dist);
+  return Math.max(smoothstep(awareness + 0.5, awareness, d), ang * dist);
 }
 
 /** Soft flashlight cone intensity 0..1 (full on the axis, feathered edge, quadratic range falloff). */
@@ -70,6 +70,7 @@ export interface LightRig {
   eye: { x: number; y: number; z: number; fx: number; fy: number };
   range: number;
   coneHalf: number;
+  awareness?: number;
   beam: Beam | null;
 }
 
@@ -89,7 +90,7 @@ export function visibleTint(rig: LightRig, x: number, y: number, z: number, inte
 
 function visibleInto(rig: LightRig, x: number, y: number, z: number, interior: boolean): void {
   const e = rig.eye;
-  const f = z === e.z ? visionFalloff(x - e.x, y - e.y, e.fx, e.fy, rig.range, rig.coneHalf) : 1;
+  const f = z === e.z ? visionFalloff(x - e.x, y - e.y, e.fx, e.fy, rig.range, rig.coneHalf, rig.awareness) : 1;
   const lit = litBrightness(rig.ambient, interior);
   const b = FOG_BRIGHTNESS + (lit - FOG_BRIGHTNESS) * (0.2 + 0.8 * f);
   scratch[0] = rig.grade[0] * b;

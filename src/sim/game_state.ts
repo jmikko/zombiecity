@@ -27,7 +27,7 @@ import type { MapNote, MapNoiseRecord } from './world/map_notes';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
-export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE';
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE' | 'VAULT';
 
 export interface TimedAction {
   kind: ActionKind;
@@ -41,6 +41,7 @@ export interface TimedAction {
   medical?: { action: MedicalAction; region: BodyRegionId; itemId: string | null };
   structureId?: StructureId;
   animalId?: number;
+  vault?: { from: Vec2; to: Vec2 };
 }
 
 export interface CombatState {

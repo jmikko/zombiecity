@@ -1,12 +1,12 @@
 import { Application, Container, UPDATE_PRIORITY } from 'pixi.js';
 import type { Vec2 } from '../core/types';
 import { TileFlags } from '../core/types';
-import { worldToScreen, screenToWorld } from '../core/iso_math';
+import { screenToWorld } from '../core/iso_math';
 import { ambientLight } from '../core/clock';
 import type { Simulation } from '../sim/sim_loop';
 import { viewLevel } from '../sim/entities/actor';
 import { flashlightActive, BEAM_CONE_DEG, BEAM_RANGE, FLASHLIGHT_LIGHT } from '../sim/entities/rest_and_light';
-import { visionRange, VISION_CONE_DEG } from '../sim/world/fov';
+import { visionRange, VISION_CONE_DEG, AWARENESS_RADIUS } from '../sim/world/fov';
 import { traitBonus } from '../sim/entities/skills_tracker';
 import { TextureBank } from './textures';
 import { TileLayer, type LevelNodes } from './tile_layer';
@@ -24,6 +24,7 @@ import { FrameStats } from './frame_stats';
 import { FxLayer, type FxLevel } from './fx/fx_layer';
 import { WeatherLayer } from './fx/weather_layer';
 import { isIndoors } from '../sim/entities/body_temperature';
+import { cameraToWorld, nextAngle, VIEW_ANGLE_NAMES, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
 const LEVELS = 4;
 const DEG = Math.PI / 180;
@@ -52,10 +53,22 @@ export class IsoRenderer {
   readonly debug = new DebugOverlay(this.debugLayer);
   readonly stats = new FrameStats();
   private cam: Vec2 = { x: 0, y: 0 };
+  private snapCam = false;
   private rebuildKey = '';
   private flicker = 1;
   zoom = 1;
-  cut: Cutaway = { active: false, level: 0, buildingId: 0, px: 0, py: 0 };
+  viewAngle: ViewAngle = 0;
+  cut: Cutaway = { active: false, level: 0, buildingId: 0, px: 0, py: 0, pu: 0, pv: 0, nearBuildingId: 0 };
+
+  get viewAngleName(): string {
+    return VIEW_ANGLE_NAMES[this.viewAngle];
+  }
+
+  rotate(delta: 1 | -1): void {
+    this.viewAngle = nextAngle(this.viewAngle, delta);
+    this.rebuildKey = '';
+    this.snapCam = true;
+  }
 
   async init(parent: HTMLElement): Promise<void> {
     await this.app.init({
@@ -78,7 +91,6 @@ export class IsoRenderer {
       makeSorted(ground!);
       makeSorted(objects!);
       const light = new LightMap(this.app.renderer, diamond);
-      // Floors, decals, then the storey's light map over both; objects and particles on top.
       root.addChild(ground!, decals!, light.sprite, objects!, fx!, additive!);
       this.scene.addChild(root);
       this.levels.push({ ground: ground!, objects: objects!, light });
@@ -91,7 +103,6 @@ export class IsoRenderer {
     this.app.stage.addChild(this.camera, this.weather.root);
     this.tiles = new TileLayer(this.levels, this.bank, this.shadows);
     this.actors = new ActorLayer((lvl) => (this.levels[Math.max(0, Math.min(LEVELS - 1, lvl))] as LevelNodes).objects);
-    // Runs after Pixi's own render listener: closes the per-frame view timing.
     this.app.ticker.add(() => this.stats.endFrame(), undefined, UPDATE_PRIORITY.UTILITY);
   }
 
@@ -99,44 +110,49 @@ export class IsoRenderer {
     return this.app.renderer.name;
   }
 
-  /** One-line F2 performance readout. */
   perfLine(): string {
     const lightBytes = this.levels.reduce((n, l) => n + l.light.bytes, 0);
     const mb = (this.bank.bytes + this.shadows.bytes + lightBytes) / (1024 * 1024);
-    return `${this.stats.line()} · tex ${mb.toFixed(1)} MB (${this.bank.count}) · sprites ${this.tiles.spriteCount} · frames ${this.actors.art.size} · fx ${this.fx.particles.list.length}/${this.fx.decalCount} · ${this.weather.mode}`;
+    return `${this.stats.line()} · tex ${mb.toFixed(1)} MB (${this.bank.count}) · sprites ${this.tiles.spriteCount} · frames ${this.actors.art.size} · fx ${this.fx.particles.list.length}/${this.fx.decalCount} · ${this.weather.mode} · view ${this.viewAngleName}`;
   }
 
-  /** Bind (or re-bind after a load) a simulation. */
   bind(sim: Simulation): void {
     this.combat?.destroy();
     this.combat = new CombatOverlay(this.combatLayer, sim);
     this.fx.bind(sim);
     this.hazards ??= new HazardLayer(this.combatLayer);
     const a = sim.state.player.actor;
-    const p = worldToScreen(a.pos.x, a.pos.y, a.pos.z);
+    const p = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, this.viewAngle);
     this.cam = { x: p.x, y: p.y - 20 };
     this.rebuildKey = '';
   }
 
-  /** Cursor (canvas CSS pixels) projected onto the world plane of floor `level`. */
   screenToWorldAt(cx: number, cy: number, level: number): Vec2 {
     const lx = (cx - this.camera.x) / this.zoom;
     const ly = (cy - this.camera.y) / this.zoom;
-    return screenToWorld(lx, ly, level);
+    const cam = screenToWorld(lx, ly, level);
+    return cameraToWorld(cam.x, cam.y, this.viewAngle);
   }
 
   private rig(sim: Simulation, ambient: number, hour: number, lvl: number): LightRig {
     const p = sim.state.player;
     const a = p.actor;
-    const on = flashlightActive(p);
+    const inVeh = p.inVehicleId !== null ? sim.state.vehicles?.find((v) => v.id === p.inVehicleId) : null;
+    const headlights = !!(inVeh && inVeh.engineOn);
+    const on = flashlightActive(p) || headlights;
     const light = on ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
+    const fx = headlights && inVeh ? Math.cos(inVeh.angle) : a.facing.x;
+    const fy = headlights && inVeh ? Math.sin(inVeh.angle) : a.facing.y;
+    const bx = headlights && inVeh ? inVeh.x : a.pos.x;
+    const by = headlights && inVeh ? inVeh.y : a.pos.y;
     return {
       ambient,
       grade: gradeColor(hour, ambient),
-      eye: { x: a.pos.x, y: a.pos.y, z: lvl, fx: a.facing.x, fy: a.facing.y },
+      eye: { x: bx, y: by, z: lvl, fx, fy },
       range: visionRange(light, traitBonus(p.skills, 'sightBonus')),
       coneHalf: (VISION_CONE_DEG / 2) * DEG,
-      beam: on ? { x: a.pos.x, y: a.pos.y, z: lvl, fx: a.facing.x, fy: a.facing.y, range: BEAM_RANGE, half: (BEAM_CONE_DEG / 2) * DEG, intensity: this.flicker } : null,
+      awareness: AWARENESS_RADIUS,
+      beam: on ? { x: bx, y: by, z: lvl, fx, fy, range: headlights ? 20 : BEAM_RANGE, half: (headlights ? 40 : BEAM_CONE_DEG / 2) * DEG, intensity: headlights ? 1.0 : this.flicker } : null,
     };
   }
 
@@ -144,10 +160,16 @@ export class IsoRenderer {
     this.stats.beginFrame();
     const s = sim.state;
     const a = s.player.actor;
-    const target = worldToScreen(a.pos.x, a.pos.y, a.pos.z);
-    const k = 1 - Math.exp(-dt * 10);
-    this.cam.x += (target.x - this.cam.x) * k;
-    this.cam.y += (target.y - 20 - this.cam.y) * k;
+    const target = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, this.viewAngle);
+    if (this.snapCam) {
+      this.cam.x = target.x;
+      this.cam.y = target.y - 20;
+      this.snapCam = false;
+    } else {
+      const k = 1 - Math.exp(-dt * 10);
+      this.cam.x += (target.x - this.cam.x) * k;
+      this.cam.y += (target.y - 20 - this.cam.y) * k;
+    }
     const w = this.app.screen.width;
     const h = this.app.screen.height;
     this.camera.scale.set(this.zoom);
@@ -156,7 +178,7 @@ export class IsoRenderer {
     this.camera.y = Math.round(h / 2 - this.cam.y * this.zoom + shake.y);
 
     const lvl = viewLevel(a);
-    this.cut = computeCutaway(s.world, a.pos.x, a.pos.y, lvl);
+    this.cut = computeCutaway(s.world, a.pos.x, a.pos.y, lvl, this.viewAngle);
     const ambient = ambientLight(s.clock);
     const hour = (s.clock.totalSeconds % 86400) / 3600;
     const on = flashlightActive(s.player);
@@ -169,7 +191,7 @@ export class IsoRenderer {
     const minSY = (0 - this.camera.y) / this.zoom - margin;
     const maxSY = (h - this.camera.y) / this.zoom + margin;
     const key = [
-      sim.worldVersion, Math.floor(minSX / 128), Math.floor(minSY / 64), Math.floor(maxSX / 128), Math.floor(maxSY / 64),
+      sim.worldVersion, this.viewAngle, Math.floor(minSX / 128), Math.floor(minSY / 64), Math.floor(maxSX / 128), Math.floor(maxSY / 64),
       this.cut.active, this.cut.level, this.cut.buildingId, Math.round(ambient * 40), Math.floor(hour * 4),
       Math.floor(a.pos.x * 2), Math.floor(a.pos.y * 2),
       on ? `${Math.round(Math.atan2(a.facing.y, a.facing.x) * 12)}:${this.flicker.toFixed(2)}` : 'off',
@@ -178,7 +200,7 @@ export class IsoRenderer {
       this.rebuildKey = key;
       this.stats.beginRebuild();
       this.tiles.rebuild(s.world, {
-        cut: this.cut, rig, sun, sunBucket: sunBucket(hour),
+        cut: this.cut, rig, sun, sunBucket: sunBucket(hour), angle: this.viewAngle,
         minSX: minSX - 128, maxSX: maxSX + 128, minSY: minSY - 64, maxSY: maxSY + 64,
       });
       this.stats.endRebuild();
@@ -189,13 +211,13 @@ export class IsoRenderer {
       const interior = w0.has(Math.floor(x), Math.floor(y), Math.round(z), TileFlags.INTERIOR_TILE);
       return visibleTint(rig, x, y, Math.round(z), interior);
     };
-    this.actors.update(sim, lvl, sun, lightAt);
-    this.fx.update(sim, dt, this.cut, this.tileVersion, lightAt);
+    this.actors.update(sim, lvl, sun, lightAt, this.viewAngle);
+    this.fx.update(sim, dt, this.cut, this.tileVersion, lightAt, this.viewAngle);
     const env = s.env;
     this.weather.update(dt, w, h, isIndoors(s, s.player), ambient, env.living ? env.weather : null);
-    this.combat?.update(sim, dt);
-    this.hazards?.update(sim, dt);
-    this.debug.update(sim);
+    this.combat?.update(sim, dt, this.viewAngle);
+    this.hazards?.update(sim, dt, this.viewAngle);
+    this.debug.update(sim, this.viewAngle);
   }
 
   destroy(): void {

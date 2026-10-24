@@ -231,8 +231,8 @@ never blocks vision (glass). Any barricade (> 0 HP) blocks movement; barricade
   never on door or stair clearance tiles, and is rejected if it disconnects any free room tile.
 
 ### C. Vision (`fov.ts`)
-- 95° cone around `facing`, range `18 · (0.3 + 0.7·ambient)` tiles (+trait bonus), plus a 360°
-  awareness radius of 1.8 tiles. Occlusion via exact thin-wall DDA rays to the tile centre and
+- 200° cone around `facing`, range `18 · (0.3 + 0.7·ambient)` tiles (+trait bonus), plus a 360°
+  awareness radius of 5.0 tiles. Occlusion via exact thin-wall DDA rays to the tile centre and
   4 inset corners (permissive). Recomputed every 3 ticks (20 Hz) and on floor change.
 - Vertical sightlines: a visible tile with no floor (open air beside an upper storey, or a
   stairwell) also reveals the tile below — looking out of a z=1 window shows the street.
@@ -619,10 +619,10 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 ---
 
 ## 6. CONTROLS
-`WASD` move · `Shift` sprint · `Q` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
-shove / stomp · `E` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
-`R` reload · `F` flashlight · `G` lift / place furniture · `L` lock door · `M` map · `J` journal · `N` mute · `H` health ·
-`I` inventory (wear, cook, repair, craft, build crate) · `C` skills · `T` trade / recruit ·
+`Q`/`E` rotate view · `WASD` move · `Shift` sprint · `C` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
+shove / stomp · `F` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
+`R` reload · `V` flashlight · `G` lift / place furniture · `L` lock door · `M` map · `J` journal · `N` mute · `H` health ·
+`I` inventory (wear, cook, repair, craft, build crate) · `K` skills · `T` trade / recruit ·
 `F2` debug · `F4` weather (view only) · `F5`/`F9` quick save/load ·
 `P` freeze time · `Esc` close panels / pause menu · mouse wheel zoom. All keys are rebindable in Settings.
 URL: `?seed=N&map=county|neighborhood|test&mode=campaign&living=0&autostart`.

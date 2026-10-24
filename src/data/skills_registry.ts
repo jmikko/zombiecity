@@ -102,13 +102,19 @@ export const TRAITS: readonly Trait[] = [
   { id: 'inconspicuous', name: 'Inconspicuous', description: '-25% footstep noise.', effects: { noiseMult: 0.75 } },
   { id: 'clumsy', name: 'Clumsy', description: '+30% footstep noise.', effects: { noiseMult: 1.3 } },
   { id: 'eagle_eyed', name: 'Eagle Eyed', description: '+2 tiles vision range.', effects: { sightBonus: 2 } },
+  { id: 'car_and_key', name: 'Car & Key', description: 'Start with a working car parked nearby and the car key.', effects: {} },
 ];
+
+export function hasCarTrait(traits: readonly string[] | undefined): boolean {
+  return traits ? traits.includes('car_and_key') || traits.includes('car_key') : false;
+}
 
 export function occupationById(id: string): Occupation {
   return OCCUPATIONS.find((o) => o.id === id) ?? (OCCUPATIONS[0] as Occupation);
 }
 
 export function traitById(id: string): Trait | undefined {
+  if (id === 'car_key') return TRAITS.find((t) => t.id === 'car_and_key');
   return TRAITS.find((t) => t.id === id);
 }
 

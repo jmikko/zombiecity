@@ -131,7 +131,7 @@ export function highwayJam(ctx: SectorCtx): void {
       const y = ctx.oy + ctx.rng.int(41, 54);
       const f = ctx.world.get('floorId', x, y, 0);
       if (f !== FloorMat.ASPHALT || !areaFree(ctx, { x0: x, y0: y, x1: x + 1, y1: y + 1 }, 0, [FloorMat.ASPHALT])) continue;
-      if (prop(ctx, ctx.rng.chance(0.25) ? 'TRUCK' : 'CAR', x, y, CAR_LOOT)) break;
+      if (prop(ctx, ctx.rng.pick(['TRUCK', 'VAN', 'CAR', 'CAR_RED', 'CAR_WHITE']), x, y, CAR_LOOT)) break;
     }
   }
 }

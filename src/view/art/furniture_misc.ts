@@ -3,11 +3,11 @@ import type { FurnitureDef } from '../../data/furniture_registry';
 import { shade } from '../color';
 import { artRng } from './variants';
 import { uv, uvPoly, wallLine, wallQuad, type Paint } from './iso_draw';
-import { boxE, ext, faceE, faceS, legs, panel, topAt, type Ext } from './furniture_kit';
+import { boxE, ext, faceE, faceS, legs, panel, topAt } from './furniture_kit';
 
 /** Commercial, storage and outdoor furniture. */
 
-type Draw = (g: Graphics, d: FurnitureDef, p: Paint) => void;
+type Draw = (g: Graphics, d: FurnitureDef, p: Paint, angle?: number) => void;
 const S = 0.88;
 const E = 0.72;
 
@@ -151,28 +151,6 @@ const bush: Draw = (g, d, p) => {
   canopy(g, 7, 12, 10, shade(d.color, 0.95), p, 11);
 };
 
-const car: Draw = (g, d, p) => {
-  const body: Ext = ext(0.02, 0.98, 0.2, 0.8);
-  const rust = 0x6a4a30;
-  for (const [u, v] of [[0.2, 0.8], [0.8, 0.8], [0.98, 0.32], [0.98, 0.68]] as const) {
-    const [x, y] = uv(u, v, 4);
-    g.ellipse(x, y, 4.5, 4.5).fill(p(0x1a1a1c));
-    g.ellipse(x, y, 2, 2).fill(p(0x5a5d62));
-  }
-  boxE(g, body, 12, d.color, p, 3);
-  const cab = ext(0.26, 0.72, 0.24, 0.76);
-  boxE(g, cab, 10, shade(d.color, 0.95), p, 15);
-  const glass = 0x3a4e5e;
-  g.poly(wallQuad(faceS(cab), 0.06, 0.48, 16, 24)).fill(p(glass));
-  g.poly(wallQuad(faceS(cab), 0.52, 0.94, 16, 24)).fill(p(0x10151a));
-  g.poly(wallQuad(faceE(cab), 0.1, 0.9, 16, 24)).fill(p(glass));
-  g.poly(wallQuad(faceE(body), 0.15, 0.3, 9, 12)).fill(p(0xe8e0b0));
-  g.poly(wallQuad(faceE(body), 0.7, 0.85, 9, 12)).fill(p(0x8a8060));
-  g.poly(wallQuad(faceS(body), 0.6, 0.85, 4, 9)).fill({ color: p(rust), alpha: 0.7 });
-  const [x, y] = topAt(body, 0.12, 0.4, 15);
-  g.ellipse(x, y, 4, 2).fill({ color: p(rust), alpha: 0.6 });
-};
-
 const pew: Draw = (g, d, p) => {
   boxE(g, ext(0.06, 0.94, 0.3, 0.75), 9, d.color, p);
   boxE(g, ext(0.06, 0.94, 0.22, 0.32), 20, shade(d.color, 0.9), p);
@@ -214,5 +192,5 @@ const bell: Draw = (g, d, p) => {
 export const MISC_DRAWS: Record<string, Draw> = {
   SHELF: shelf, PHARMACY_SHELF: pharmacyShelf, CRATE: crate, TOOL_RACK: toolRack, WORKBENCH: workbench,
   CHECKOUT: checkout, HOSPITAL_BED: hospitalBed, FILING_CABINET: filingCabinet, LOCKER: locker,
-  TREE: tree, BUSH: bush, CAR: car, PEW: pew, GUN_LOCKER: gunLocker, PUMP: pump, BELL: bell,
+  TREE: tree, BUSH: bush, PEW: pew, GUN_LOCKER: gunLocker, PUMP: pump, BELL: bell,
 };

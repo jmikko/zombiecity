@@ -31,6 +31,7 @@ export const SFX_FOR: Record<SoundType, SfxName | null> = {
   BELL: 'bell',
   BLOAT: 'splat',
   GENERATOR: 'hum',
+  SIREN: 'siren',
   META_EVENT: null,          // the META_EVENT bus event picks siren vs helicopter
 };
 

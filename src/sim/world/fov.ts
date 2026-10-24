@@ -4,9 +4,9 @@ import type { WorldGrid } from './chunk_manager';
 import { lineOfSight } from './raycast';
 
 /** Vision tuning (degrees / tiles). */
-export const VISION_CONE_DEG = 95;
+export const VISION_CONE_DEG = 200;
 export const VISION_RANGE = 18;
-export const AWARENESS_RADIUS = 1.8;
+export const AWARENESS_RADIUS = 5.0;
 const CONE_HALF = (VISION_CONE_DEG / 2) * (Math.PI / 180);
 
 /** Ambient light (0.15..1) scales the cone range down to ~40% at midnight. */
@@ -34,8 +34,8 @@ function seeThroughDown(world: WorldGrid, x: number, y: number, z: number): bool
 }
 
 /**
- * Directional field of view on one floor: a 95-degree cone of `range` tiles
- * around `facing`, plus a 360-degree awareness radius of 1.8 tiles. Occlusion
+ * Directional field of view on one floor: a 200-degree cone of `range` tiles
+ * around `facing`, plus a 360-degree awareness radius of 5.0 tiles. Occlusion
  * uses exact thin-wall ray traversal sampled at the tile centre and 4 inset
  * corners (permissive, so wall faces and doorways reveal properly).
  * Vertical sightlines: a visible tile with no floor (open air beside an upper
