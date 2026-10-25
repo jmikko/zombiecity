@@ -68,14 +68,14 @@ export function playRecipe(e: AudioEngine, name: SfxName, out: AudioNode): void 
     case 'step': noiseBurst(e, out, t, 0.09, 'lowpass', 700, 0.8, 0.45); return;
     case 'stepHeavy': noiseBurst(e, out, t, 0.12, 'lowpass', 900, 0.8, 0.7); return;
     case 'gunshot':
-      noiseBurst(e, out, t, 0.35, 'highpass', 900, 0.5, 1.0, 0.001);
-      tone(e, out, t, 'sine', 140, 40, 0.3, 0.9, 0.001);
-      noiseBurst(e, out, t + 0.05, 0.6, 'lowpass', 600, 0.4, 0.25);
+      noiseBurst(e, out, t, 0.35, 'highpass', 900, 0.5, 1.8, 0.001);
+      tone(e, out, t, 'sine', 140, 40, 0.3, 1.6, 0.001);
+      noiseBurst(e, out, t + 0.05, 0.6, 'lowpass', 600, 0.4, 0.5, 0.002);
       return;
     case 'shotgun':
-      noiseBurst(e, out, t, 0.5, 'lowpass', 2500, 0.4, 1.2, 0.001);
-      tone(e, out, t, 'sine', 110, 30, 0.45, 1.1, 0.001);
-      noiseBurst(e, out, t + 0.08, 0.9, 'lowpass', 500, 0.3, 0.35);
+      noiseBurst(e, out, t, 0.5, 'lowpass', 2500, 0.4, 2.2, 0.001);
+      tone(e, out, t, 'sine', 110, 30, 0.45, 2.0, 0.001);
+      noiseBurst(e, out, t + 0.08, 0.9, 'lowpass', 500, 0.3, 0.7, 0.002);
       return;
     case 'hit':
       tone(e, out, t, 'sine', 160, 55, 0.18, 0.9, 0.002);
@@ -86,13 +86,14 @@ export function playRecipe(e: AudioEngine, name: SfxName, out: AudioNode): void 
       for (let i = 0; i < 7; i++) tone(e, out, t + 0.04 + Math.random() * 0.5, 'sine', 2500 + Math.random() * 3500, 2000, 0.12, 0.15, 0.001);
       return;
     case 'door': {
-      const ctx = e.ctx as AudioContext;
-      const f = ctx.createBiquadFilter();
-      f.type = 'bandpass';
-      f.frequency.value = 900;
-      f.connect(out);
-      tone(e, f, t, 'sawtooth', 220, 150, 0.32, 0.18, 0.03);
-      noiseBurst(e, out, t + 0.3, 0.08, 'lowpass', 400, 0.7, 0.4);
+      // Crisp mechanical latch click
+      noiseBurst(e, out, t, 0.015, 'bandpass', 2400, 2.0, 0.25, 0.002);
+      // Soft wooden frame friction / creak
+      noiseBurst(e, out, t + 0.02, 0.22, 'bandpass', 480, 1.8, 0.12, 0.03);
+      // Subtle hollow wood body resonance
+      tone(e, out, t + 0.02, 'sine', 115, 85, 0.14, 0.15, 0.01);
+      // Soft latch release settle
+      noiseBurst(e, out, t + 0.2, 0.025, 'lowpass', 700, 0.8, 0.18, 0.002);
       return;
     }
     case 'rummage':
@@ -108,8 +109,8 @@ export function playRecipe(e: AudioEngine, name: SfxName, out: AudioNode): void 
       noiseBurst(e, out, t, 0.25, 'lowpass', 350, 0.6, 1.0, 0.002);
       tone(e, out, t, 'sine', 90, 45, 0.25, 0.8, 0.002);
       return;
-    case 'shriek': voiceTone(e, out, t, 900, 1500, 1.25, 0.55, 3200, 9); return;
-    case 'groan': voiceTone(e, out, t, 85 + Math.random() * 40, 70, 1.1 + Math.random() * 0.3, 0.35, 650, 3); return;
+    case 'shriek': voiceTone(e, out, t, 900, 1500, 1.25, 0.9, 3200, 9); return;
+    case 'groan': voiceTone(e, out, t, 85 + Math.random() * 40, 70, 1.1 + Math.random() * 0.3, 0.75, 650, 3); return;
     case 'hurt': voiceTone(e, out, t, 200, 120, 0.25, 0.5, 1400, 6); return;
     case 'scrape': noiseBurst(e, out, t, 0.5, 'bandpass', 600, 2.5, 0.4, 0.05); return;
     case 'siren': {

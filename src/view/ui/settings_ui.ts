@@ -18,7 +18,7 @@ export class SettingsForm {
       return `<div class="bind"><span>${esc(ACTION_LABELS[a])}</span><button data-action="rebind" data-bind="${a}">${k}</button></div>`;
     }).join('');
     return `<div class="settings">
-      <h3>Audio</h3>${slider('master', 'Master volume')}${slider('sfx', 'Effects')}${slider('ambience', 'Ambience (wind, rain)')}
+      <h3>Audio</h3>${slider('master', 'Master volume')}${slider('music', 'Music')}${slider('sfx', 'Effects')}${slider('ambience', 'Ambience (wind, rain)')}
       <label class="set-row"><span>Mute</span><input type="checkbox" data-pref="muted" ${this.prefs.muted ? 'checked' : ''}></label>
       <label class="set-row"><span>3D Audio (Headphones)</span>
         <select data-pref="spatialOrientation">

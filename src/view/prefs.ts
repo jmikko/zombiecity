@@ -30,6 +30,7 @@ export const DEFAULT_BINDINGS: Record<ActionId, string> = {
 
 export interface Prefs {
   master: number;      // 0..1
+  music: number;       // 0..1
   sfx: number;
   ambience: number;
   muted: boolean;
@@ -46,7 +47,7 @@ const KEY_V1 = 'zombiecity.prefs.v1';
 const LEGACY_MUTE = 'zombiecity.muted';
 
 export function defaultPrefs(): Prefs {
-  return { master: 0.7, sfx: 1, ambience: 1, muted: false, hints: true, bindings: { ...DEFAULT_BINDINGS }, seenHints: [], spatialOrientation: 'screen' };
+  return { master: 0.7, music: 0.15, sfx: 1, ambience: 1, muted: false, hints: true, bindings: { ...DEFAULT_BINDINGS }, seenHints: [], spatialOrientation: 'screen' };
 }
 
 export function loadPrefs(): Prefs {

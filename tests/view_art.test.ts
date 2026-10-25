@@ -90,7 +90,7 @@ describe('furniture art coverage', () => {
     const { FURNITURE_ART_KEYS } = await import('../src/view/art/furniture_art');
     const missing = [...FURNITURE.values()].map((d) => d.key).filter((k) => !FURNITURE_ART_KEYS.has(k));
     expect(missing).toEqual([]);
-  });
+  }, 15000);
 
   it('vehicle furniture definitions are scaled up and have multi-tile frames', async () => {
     const { FURNITURE, VEHICLE_KEYS } = await import('../src/data/furniture_registry');

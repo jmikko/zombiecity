@@ -90,6 +90,15 @@ describe('Player Preferences & Keybindings', () => {
     expect(store.has('zombiecity.prefs.v1')).toBe(false);
   });
 
+  it('loads and saves audio levels including music', () => {
+    const prefs = defaultPrefs();
+    expect(prefs.music).toBe(0.15);
+    prefs.music = 0.85;
+    savePrefs(prefs);
+    const loaded = loadPrefs();
+    expect(loaded.music).toBe(0.85);
+  });
+
   it('InputController toggles sneak with KeyC and cancels sneak toggle when sprinting', async () => {
     const listeners = new Map<string, (e: any) => void>();
     Object.defineProperty(globalThis, 'window', {

@@ -4,15 +4,7 @@ import type { VehicleType } from '../../data/vehicles_registry';
 import { spatialize } from './spatial';
 import type { AudioEngine } from './audio_engine';
 import type { ViewAngle } from '../view_rotation';
-
-/**
- * Procedural Web Audio Engine Synthesizer in 3D:
- * - Multi-harmonic cylinder firing strokes scaling with RPM and gear
- * - Distinct profiles for Sedan, Police Cruiser, Pickup, Van, Army Truck
- * - Throttle intake roar vs coasting overrun
- * - Starter motor ignition crank sequence and shutoff spin-down
- * - Full 3D HRTF headphone spatialization whether driving or standing nearby
- */
+import type { SoundBank } from './sound_bank';
 
 export interface VehicleAudioProfile {
   idleHz: number; maxHz: number; bassLevel: number; harmLevel: number;
@@ -29,7 +21,7 @@ export const VEHICLE_AUDIO_PROFILES: Record<VehicleType, VehicleAudioProfile> = 
 
 export class VehicleEngineVoice {
   private active = true;
-  private rpm = 800; // Simulated RPM (800..6000)
+  private rpm = 800;
   private oscMain: OscillatorNode | null = null;
   private oscSub: OscillatorNode | null = null;
   private oscHarm: OscillatorNode | null = null;
@@ -37,8 +29,19 @@ export class VehicleEngineVoice {
   private masterGain: GainNode | null = null;
   private panner: PannerNode | StereoPannerNode | null = null;
   private tireSquealGain: GainNode | null = null;
+  private sampleSrc: AudioBufferSourceNode | null = null;
+  private sampleGain: GainNode | null = null;
+  private accelSrc: AudioBufferSourceNode | null = null;
+  private accelGain: GainNode | null = null;
+  private sirenSrc: AudioBufferSourceNode | null = null;
+  private sirenGain: GainNode | null = null;
 
-  constructor(private readonly e: AudioEngine, readonly vehicleId: number, private readonly type: VehicleType) {
+  constructor(
+    private readonly e: AudioEngine,
+    readonly vehicleId: number,
+    private readonly type: VehicleType,
+    private readonly bank?: SoundBank,
+  ) {
     this.initGraph();
   }
 
@@ -70,6 +73,8 @@ export class VehicleEngineVoice {
     }
     f.connect(g).connect(this.panner).connect(master);
 
+    const idleBuf = this.bank?.getVehicleBuffer('engine_idle');
+    const hasSample = !!idleBuf;
     const makeOsc = (type: OscillatorType, hz: number, gain: number): OscillatorNode => {
       const o = ctx.createOscillator();
       o.type = type;
@@ -80,9 +85,9 @@ export class VehicleEngineVoice {
       o.start(now);
       return o;
     };
-    this.oscMain = makeOsc('sawtooth', prof.idleHz, 0.35);
-    this.oscSub = makeOsc('triangle', prof.idleHz * 0.5, prof.bassLevel);
-    this.oscHarm = makeOsc('square', prof.idleHz * 2.0, prof.harmLevel);
+    this.oscMain = makeOsc('sawtooth', prof.idleHz, hasSample ? 0 : 0.35);
+    this.oscSub = makeOsc(hasSample ? 'sine' : 'triangle', prof.idleHz * 0.5, hasSample ? 0.12 : prof.bassLevel);
+    this.oscHarm = makeOsc('square', prof.idleHz * 2.0, hasSample ? 0 : prof.harmLevel);
 
     const noise = this.e.noiseSource();
     if (noise) {
@@ -97,7 +102,31 @@ export class VehicleEngineVoice {
       this.tireSquealGain = tg;
     }
 
-    // Starter ignition sequence: crank then roar into idle
+    if (idleBuf) {
+      const s = ctx.createBufferSource();
+      s.buffer = idleBuf;
+      s.loop = true;
+      const sg = ctx.createGain();
+      sg.gain.value = 0.55;
+      s.connect(sg).connect(g);
+      s.start(now);
+      this.sampleSrc = s;
+      this.sampleGain = sg;
+    }
+
+    const accelBuf = this.bank?.getVehicleBuffer('engine_acceleration');
+    if (accelBuf) {
+      const asrc = ctx.createBufferSource();
+      asrc.buffer = accelBuf;
+      asrc.loop = true;
+      const ag = ctx.createGain();
+      ag.gain.value = 0.001;
+      asrc.connect(ag).connect(g);
+      asrc.start(now);
+      this.accelSrc = asrc;
+      this.accelGain = ag;
+    }
+
     g.gain.setValueAtTime(0.001, now);
     g.gain.exponentialRampToValueAtTime(0.4, now + 0.12);
     g.gain.setValueAtTime(0.18, now + 0.25);
@@ -110,12 +139,21 @@ export class VehicleEngineVoice {
   ): void {
     const ctx = this.e.ctx;
     if (!this.active || !ctx || !this.masterGain || !this.filter || !this.oscMain || !this.oscSub || !this.oscHarm) return;
-
     const prof = VEHICLE_AUDIO_PROFILES[this.type] ?? VEHICLE_AUDIO_PROFILES.SEDAN;
     const now = ctx.currentTime;
+
+    this.updateSiren(v.sirenOn, sfxLevel);
+    if (!v.engineOn) {
+      this.masterGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      if (!isDriver) {
+        const sp = spatialize(listenerPos, { x: v.x, y: v.y, z: v.z }, 45, { viewAngle, facing: listenerFacing, orientation });
+        if (sp) this.setPannerPos(sp.x, sp.y, sp.z);
+      }
+      return;
+    }
+
     const speed = Math.abs(v.speed);
     const throttle = Math.max(0, Math.min(1, Math.abs(v.speed > 0.05 ? speed / 12 : 0) + (speed > 0.2 ? 0.3 : 0)));
-
     let targetRpm = 800;
     if (speed > 0.1) {
       const gear = speed < 3.2 ? 1 : speed < 6.8 ? 2 : speed < 10.2 ? 3 : 4;
@@ -136,6 +174,16 @@ export class VehicleEngineVoice {
     this.oscHarm.frequency.setTargetAtTime(fundamental * 2.0, now, 0.05);
     this.filter.frequency.setTargetAtTime(Math.min(12000, filterCutoff), now, 0.06);
 
+    if (this.sampleSrc) {
+      this.sampleSrc.playbackRate.setTargetAtTime(0.85 + norm * 1.35, now, 0.05);
+      if (this.accelGain && this.sampleGain) {
+        const accelMix = Math.min(1, throttle * 0.85 + norm * 0.5);
+        this.sampleGain.gain.setTargetAtTime((1 - accelMix * 0.6) * 0.55, now, 0.05);
+        this.accelGain.gain.setTargetAtTime(accelMix * 0.65, now, 0.05);
+        this.accelSrc?.playbackRate.setTargetAtTime(0.9 + norm * 1.25, now, 0.05);
+      }
+    }
+
     if (this.tireSquealGain) {
       const turn = Math.abs(v.steering);
       const squeal = speed > 3.5 && turn > 0.35 ? Math.min(0.25, (speed / 12) * (turn / 1.5) * 0.25) : 0;
@@ -154,6 +202,40 @@ export class VehicleEngineVoice {
       this.masterGain.gain.setTargetAtTime(sp.gain * 0.65 * sfxLevel, now, 0.05);
       this.setPannerPos(sp.x, sp.y, sp.z);
       if (sp.cutoff < 18000) this.filter.frequency.setTargetAtTime(Math.min(sp.cutoff, filterCutoff), now, 0.08);
+    }
+  }
+
+  private updateSiren(sirenOn: boolean, sfxLevel: number): void {
+    const ctx = this.e.ctx;
+    if (!ctx || !this.panner) return;
+    const now = ctx.currentTime;
+    if (sirenOn) {
+      if (!this.sirenSrc) {
+        const sirenBuf = this.bank?.getVehicleBuffer('car_siren');
+        if (sirenBuf) {
+          const s = ctx.createBufferSource();
+          s.buffer = sirenBuf;
+          s.loop = true;
+          const sg = ctx.createGain();
+          sg.gain.setValueAtTime(0.001, now);
+          sg.gain.exponentialRampToValueAtTime(0.85 * sfxLevel, now + 0.15);
+          s.connect(sg).connect(this.panner);
+          s.start(now);
+          this.sirenSrc = s;
+          this.sirenGain = sg;
+        }
+      } else if (this.sirenGain) {
+        this.sirenGain.gain.setTargetAtTime(0.85 * sfxLevel, now, 0.05);
+      }
+    } else if (this.sirenSrc && this.sirenGain) {
+      this.sirenGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      const oldSrc = this.sirenSrc;
+      const oldGain = this.sirenGain;
+      this.sirenSrc = null;
+      this.sirenGain = null;
+      setTimeout(() => {
+        try { oldSrc.stop(); oldSrc.disconnect(); oldGain.disconnect(); } catch { /* ignored */ }
+      }, 150);
     }
   }
 
@@ -186,6 +268,12 @@ export class VehicleEngineVoice {
   destroy(): void {
     this.active = false;
     try {
+      if (this.sampleSrc) { this.sampleSrc.stop(); this.sampleSrc.disconnect(); this.sampleSrc = null; }
+      this.sampleGain?.disconnect();
+      if (this.accelSrc) { this.accelSrc.stop(); this.accelSrc.disconnect(); this.accelSrc = null; }
+      this.accelGain?.disconnect();
+      if (this.sirenSrc) { this.sirenSrc.stop(); this.sirenSrc.disconnect(); this.sirenSrc = null; }
+      this.sirenGain?.disconnect();
       this.oscMain?.stop(); this.oscSub?.stop(); this.oscHarm?.stop();
       this.oscMain?.disconnect(); this.oscSub?.disconnect(); this.oscHarm?.disconnect();
       this.filter?.disconnect(); this.masterGain?.disconnect(); this.panner?.disconnect();

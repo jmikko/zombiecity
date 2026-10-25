@@ -90,6 +90,7 @@ class Game {
     this.audio.engine.setMuted(p.muted);
     this.audio.sfxLevel = p.sfx;
     this.audio.ambienceLevel = p.ambience;
+    this.audio.musicLevel = p.music;
   }
 
   start(opts: NewGameOptions): void {

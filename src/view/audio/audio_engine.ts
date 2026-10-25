@@ -21,8 +21,9 @@ export class AudioEngine {
       if (!Ctor) return;
       this.ctx = new Ctor();
       const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.ratio.value = 6;
+      comp.threshold.value = -6;
+      comp.ratio.value = 4;
+      comp.knee.value = 8;
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : this.volume;
       this.master.connect(comp).connect(this.ctx.destination);

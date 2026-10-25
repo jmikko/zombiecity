@@ -8,6 +8,8 @@ import type { ViewAngle } from '../view_rotation';
 import { VehicleEngineVoice } from './vehicle_audio';
 import type { ZombieType } from '../../data/zombies_registry';
 import { playZombieVoice, ZOMBIE_VOICE_DURATIONS } from './zombie_voices';
+import { MusicDirector } from './music_director';
+import { SoundBank } from './sound_bank';
 
 /**
  * Maps simulation events to 3D positioned sounds relative to the player, adds
@@ -21,9 +23,13 @@ export class SoundDirector {
   private wind: GainNode | null = null;
   private rain: GainNode | null = null;
   private readonly vehicleVoices = new Map<number, VehicleEngineVoice>();
+  readonly music = new MusicDirector(this.engine);
+  readonly bank = new SoundBank(this.engine);
+  private lastInVehicleId: number | null = null;
   /** Mixer levels from the settings (0..1). */
   sfxLevel = 1;
   ambienceLevel = 1;
+  musicLevel = 0.15;
   viewAngle: ViewAngle = 0;
   spatialOrientation: 'screen' | 'character' = 'screen';
 
@@ -33,9 +39,23 @@ export class SoundDirector {
     sim.bus.on('SOUND_EMITTED', (s) => {
       const name = SFX_FOR[s.sourceType];
       if (!name) return;
-      // The player's own footsteps are subtle.
       const own = s.sourceId === pid();
-      this.at(name, s.origin, s.radius, own && name.startsWith('step') ? 0.35 : 1);
+      if (name === 'gunshot' || name === 'shotgun') {
+        this.music.duck(0.15, 2.4);
+        if (own) {
+          this.flat(name, name === 'shotgun' ? 3.6 : 3.0);
+          return;
+        }
+      } else if (!own && (name === 'bash' || name === 'glass' || name === 'shriek')) {
+        this.music.duck(0.45, 1.8);
+      }
+      // Cruiser siren handled continuously by VehicleEngineVoice; avoid duplicate oneshots
+      if (name === 'siren' && s.sourceType === 'SIREN') return;
+      this.at(name, s.origin, s.radius, own && name.startsWith('step') ? 0.35 : (name === 'gunshot' || name === 'shotgun' ? 3.0 : 1));
+    });
+    sim.bus.on('CONTAINER_SEARCHED', (e) => {
+      const v = sim.state.vehicles?.find((veh) => veh.trunkContainerId === e.containerId);
+      if (v) this.playCarDoor(v.id);
     });
     sim.bus.on('META_EVENT', (e) => this.flat(e.kind === 'SIREN' ? 'siren' : 'helicopter', 0.5));
     sim.bus.on('HORDE_MATERIALIZED', (e) => this.at('horde', e.at, 120, 1));
@@ -49,6 +69,8 @@ export class SoundDirector {
   unlock(): void {
     this.engine.unlock();
     this.startWind();
+    this.music.unlock();
+    this.bank.unlock();
   }
 
   toggleMute(): boolean {
@@ -58,7 +80,6 @@ export class SoundDirector {
 
   private at(name: SfxName, src: Vec3, radius: number, scale: number): void {
     const sim = this.sim;
-    // Asleep, the world is fast-forwarded: only what wakes you is heard (via flat cues).
     if (!sim || !this.engine.ready) return;
     const ctx = this.engine.ctx;
     if (this.rain && ctx) this.rain.gain.setTargetAtTime(sim.state.env.living ? 0.09 * sim.state.env.weather.rain * this.ambienceLevel : 0, ctx.currentTime, 0.5);
@@ -77,15 +98,56 @@ export class SoundDirector {
       },
     );
     if (!sp) return;
-    sp.gain *= scale * this.sfxLevel;
-    const out = this.engine.voice3D(sp, SFX_DURATION[name]);
-    if (out) playRecipe(this.engine, name, out);
+    const isGun = name === 'gunshot' || name === 'shotgun';
+    sp.gain *= scale * (isGun ? 2.5 : 1.0) * this.sfxLevel;
+    const duration = this.getSoundDuration(name);
+    const out = this.engine.voice3D(sp, duration);
+    if (out) this.playAny(name, out);
   }
 
   private flat(name: SfxName, gain: number): void {
     if (!this.engine.ready) return;
-    const out = this.engine.voice(gain * this.sfxLevel, 0, SFX_DURATION[name]);
-    if (out) playRecipe(this.engine, name, out);
+    const duration = this.getSoundDuration(name);
+    const out = this.engine.voice(gain * this.sfxLevel, 0, duration);
+    if (out) this.playAny(name, out);
+  }
+
+  private getSoundDuration(name: SfxName): number {
+    if (name === 'siren') return this.bank.getVehicleSoundDuration('car_siren') ?? SFX_DURATION.siren;
+    if (name === 'alarm' && this.sim?.state.player.inVehicleId !== null) {
+      return this.bank.getVehicleSoundDuration('car_horn') ?? SFX_DURATION.alarm;
+    }
+    return this.bank.getSfxDuration(name) ?? SFX_DURATION[name];
+  }
+
+  private playAny(name: SfxName, out: AudioNode): void {
+    if (name === 'siren' && this.bank.playVehicleSound('car_siren', out)) return;
+    if (name === 'alarm' && this.sim?.state.player.inVehicleId !== null && this.bank.playVehicleSound('car_horn', out)) return;
+    if (this.bank.playSfx(name, out)) return;
+    playRecipe(this.engine, name, out);
+  }
+
+  private playCarDoor(vehId?: number): void {
+    if (!this.engine.ready || !this.sim) return;
+    const sim = this.sim;
+    const p = sim.state.player.actor;
+    const veh = vehId !== undefined ? sim.state.vehicles?.find((v) => v.id === vehId) : null;
+    const pos: Vec3 = veh ? { x: veh.x, y: veh.y, z: veh.z } : { x: p.pos.x, y: p.pos.y, z: viewLevel(p) };
+    const dur = this.bank.getVehicleSoundDuration('car_door') ?? 1.2;
+    const sp = spatialize({ x: p.pos.x, y: p.pos.y, z: viewLevel(p) }, pos, 14, {
+      viewAngle: this.viewAngle,
+      facing: p.facing,
+      orientation: this.spatialOrientation,
+      world: sim.state.world,
+    });
+    if (sp) {
+      sp.gain *= 1.35 * this.sfxLevel;
+      const out = this.engine.voice3D(sp, dur);
+      if (out) this.bank.playVehicleSound('car_door', out);
+    } else {
+      const out = this.engine.voice(1.2 * this.sfxLevel, 0, dur);
+      if (out) this.bank.playVehicleSound('car_door', out);
+    }
   }
 
   private startWind(): void {
@@ -101,7 +163,6 @@ export class SoundDirector {
     this.wind.gain.value = 0.035;
     src.connect(f).connect(this.wind).connect(out);
     src.start();
-    // Rain bed: bright filtered noise whose level follows the simulated rain.
     const rsrc = this.engine.noiseSource();
     if (!rsrc) return;
     const hp = ctx.createBiquadFilter();
@@ -116,19 +177,27 @@ export class SoundDirector {
   /** Per-frame: random groans from nearby zombies and running vehicle engines. */
   update(dt: number): void {
     const sim = this.sim;
+    this.music.update(sim, dt, this.musicLevel * (this.engine.muted ? 0 : 1));
     if (!sim || !this.engine.ready || sim.state.player.sleeping) return;
     const p = sim.state.player.actor;
 
-    // Running vehicle engine synthesis
+    const curInVeh = sim.state.player.inVehicleId;
+    if (this.lastInVehicleId === null && curInVeh !== null) {
+      this.playCarDoor(curInVeh);
+    } else if (this.lastInVehicleId !== null && curInVeh === null) {
+      this.playCarDoor(this.lastInVehicleId);
+    }
+    this.lastInVehicleId = curInVeh;
+
     if (sim.state.vehicles) {
       const seen = new Set<number>();
       const listenerPos = { x: p.pos.x, y: p.pos.y, z: viewLevel(p) };
       for (const v of sim.state.vehicles) {
-        if (!v.engineOn) continue;
+        if (!v.engineOn && !v.sirenOn) continue;
         seen.add(v.id);
         let voice = this.vehicleVoices.get(v.id);
         if (!voice) {
-          voice = new VehicleEngineVoice(this.engine, v.id, v.type);
+          voice = new VehicleEngineVoice(this.engine, v.id, v.type, this.bank);
           this.vehicleVoices.set(v.id, voice);
         }
         voice.update(
@@ -153,17 +222,18 @@ export class SoundDirector {
     for (const z of sim.state.zombies) {
       if (z.actor.dead || z.ai.mode === 'DORMANT') continue;
       const d = Math.hypot(z.actor.pos.x - p.pos.x, z.actor.pos.y - p.pos.y);
-      if (d > 14) continue;
+      if (d > 18) continue;
       const agitated = z.ai.mode === 'PURSUE' || z.ai.mode === 'ATTACK' || z.ai.mode === 'BASH';
-      if (Math.random() < GROAN_CHANCE_PER_SEC * (agitated ? 2.5 : 1) * dt) this.atZombieVoice(z.type, z.actor.pos, agitated);
+      if (Math.random() < GROAN_CHANCE_PER_SEC * (agitated ? 3.0 : 1.2) * dt) this.atZombieVoice(z.type, z.actor.pos, agitated);
     }
   }
 
   private atZombieVoice(type: ZombieType, src: Vec3, agitated: boolean): void {
     const sim = this.sim;
     if (!sim || !this.engine.ready || sim.state.player.sleeping) return;
+    this.music.duck(0.55, 1.4);
     const a = sim.state.player.actor;
-    const radius = type === 'BRUTE' ? 18 : type === 'SCREAMER' ? 22 : 14;
+    const radius = type === 'BRUTE' ? 22 : type === 'SCREAMER' ? 26 : 18;
     const sp = spatialize(
       { x: a.pos.x, y: a.pos.y, z: viewLevel(a) },
       src,
@@ -176,10 +246,16 @@ export class SoundDirector {
       },
     );
     if (!sp) return;
-    sp.gain *= (agitated ? 1.0 : 0.75) * this.sfxLevel;
-    const duration = ZOMBIE_VOICE_DURATIONS[type];
+    const dist = Math.hypot(src.x - a.pos.x, src.y - a.pos.y);
+    const distGain = dist <= 2.5
+      ? 1.6 - dist * 0.12
+      : Math.max(0.35, Math.pow(1 - Math.min(1, dist / 20), 1.2) * 1.35);
+    sp.gain *= distGain * (agitated ? 1.4 : 1.1) * this.sfxLevel;
+    const duration = this.bank.getZombieVoiceDuration(type) ?? ZOMBIE_VOICE_DURATIONS[type];
     const out = this.engine.voice3D(sp, duration);
-    if (out) playZombieVoice(this.engine, type, out, agitated);
+    if (out) {
+      if (!this.bank.playZombieVoice(type, out, agitated)) playZombieVoice(this.engine, type, out, agitated);
+    }
   }
 
   playDirectVoice(type: ZombieType, src: Vec3, agitated = false): void {
