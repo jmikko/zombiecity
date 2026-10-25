@@ -4,7 +4,7 @@ import type { Human } from '../game_state';
 import { addItem, countOf, removeItem, type ItemStack } from './inventory';
 import { ITEMS } from '../../data/items_registry';
 
-export type RecipeId = 'MOLOTOV' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST';
+export type RecipeId = 'MOLOTOV' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST' | 'SUPPRESSED_PISTOL' | 'SPIKED_BAT' | 'FLASHLIGHT_SHOTGUN';
 
 /** Simple instant recipes (crates and barricades have their own timed actions). */
 export interface Recipe { id: RecipeId; name: string; inputs: ItemStack[]; output: ItemStack; }
@@ -29,6 +29,21 @@ export const RECIPES: readonly Recipe[] = [
     id: 'LURE_POST', name: 'Noise Lure Post',
     inputs: [{ itemId: 'AlarmClock', count: 1 }, { itemId: 'WoodenPlank', count: 1 }],
     output: { itemId: 'TrapLurePost', count: 1 },
+  },
+  {
+    id: 'SUPPRESSED_PISTOL', name: 'Suppressed 9mm Pistol',
+    inputs: [{ itemId: 'Pistol9mm', count: 1 }, { itemId: 'OilFilter', count: 1 }, { itemId: 'DuctTape', count: 1 }],
+    output: { itemId: 'SuppressedPistol', count: 1 },
+  },
+  {
+    id: 'SPIKED_BAT', name: 'Spiked Baseball Bat',
+    inputs: [{ itemId: 'BaseballBat', count: 1 }, { itemId: 'Nails', count: 8 }],
+    output: { itemId: 'SpikedBat', count: 1 },
+  },
+  {
+    id: 'FLASHLIGHT_SHOTGUN', name: 'Tactical Shotgun (Mounted Light)',
+    inputs: [{ itemId: 'Shotgun', count: 1 }, { itemId: 'Flashlight', count: 1 }, { itemId: 'DuctTape', count: 1 }],
+    output: { itemId: 'FlashlightShotgun', count: 1 },
   },
 ];
 

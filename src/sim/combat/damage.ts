@@ -38,7 +38,15 @@ export function damageZombie(
     if (def.burst) burstBloater(ctx, z);
     return true;
   }
-  if (!def.permanentlyProne && z.actor.proneTimer <= 0 && knockdownChance > 0 && ctx.state.rng.chance(knockdownChance)) {
+  if ((z.type === 'SHAMBLER' || z.type === 'SPRINTER') && (amount >= 1.2 || kind === 'BLUNT') && ctx.state.rng.chance(0.35)) {
+    z.type = 'CRAWLER';
+    z.actor.radius = ZOMBIES.CRAWLER.radius;
+    z.actor.stance = 'PRONE';
+    z.actor.proneTimer = 0;
+    if (attackerId === ctx.state.player.actor.id) {
+      message(ctx, "You shattered the zombie's legs! It crawls now.", 'good');
+    }
+  } else if (!def.permanentlyProne && z.actor.proneTimer <= 0 && knockdownChance > 0 && ctx.state.rng.chance(knockdownChance)) {
     knockDown(z);
   }
   // Being hit always alerts the zombie to its attacker.

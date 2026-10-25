@@ -27,10 +27,11 @@ export function checkVehicleZombieCollisions(ctx: SimContext, v: VehicleState): 
       }
       damageZombie(ctx, z, damage, v.driverId ?? -1, 0.5);
 
-      // Body takes proportional wear
-      v.parts.body.condition = Math.max(0, v.parts.body.condition - damage * 0.15);
+      // Body takes proportional wear (front cowcatcher reduces wear)
+      const frontMult = v.armorFront ? 0.35 : 1.0;
+      v.parts.body.condition = Math.max(0, v.parts.body.condition - damage * 0.15 * frontMult);
       if (speed >= 5.0) {
-        v.parts.engine.condition = Math.max(0, v.parts.engine.condition - damage * 0.08);
+        v.parts.engine.condition = Math.max(0, v.parts.engine.condition - damage * 0.08 * frontMult);
       }
       if (v.parts.engine.condition <= 0 || v.parts.body.condition <= 0) {
         v.engineOn = false;
@@ -58,8 +59,9 @@ export function applyZombieVehicleSwarm(ctx: SimContext, v: VehicleState, dtSim:
   for (const z of ctx.state.zombies) {
     if (z.actor.dead || Math.floor(z.actor.pos.z) !== v.z) continue;
     if (dist(v.x, v.y, z.actor.pos.x, z.actor.pos.y) <= reach + 0.6) {
-      // Zombie pounds on the car
-      v.parts.body.condition = Math.max(0, v.parts.body.condition - 1.5 * dtSim);
+      // Zombie pounds on the car (window armor protects occupants & body)
+      const swarmMult = v.armorWindows ? 0.35 : 1.0;
+      v.parts.body.condition = Math.max(0, v.parts.body.condition - 1.5 * dtSim * swarmMult);
       if (ctx.state.rng.chance(0.05)) {
         emitSound(ctx, z.actor.pos, 'BASH', z.actor.id, 10);
       }
@@ -69,7 +71,8 @@ export function applyZombieVehicleSwarm(ctx: SimContext, v: VehicleState, dtSim:
 
 export function onVehicleObstacleCrash(ctx: SimContext, v: VehicleState, speed: number): void {
   v.speed = 0;
-  const impact = Math.min(50, Math.max(8, speed * 3.2));
+  const crashMult = v.armorFront ? 0.5 : 1.0;
+  const impact = Math.min(50, Math.max(8, speed * 3.2)) * crashMult;
   v.parts.body.condition = Math.max(0, v.parts.body.condition - impact);
   v.parts.engine.condition = Math.max(0, v.parts.engine.condition - impact * 0.75);
   emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'BASH', v.driverId ?? -1, 28);

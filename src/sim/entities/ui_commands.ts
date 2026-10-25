@@ -22,10 +22,15 @@ import { placeGenerator, useRadio, buildCampfire, settleCold } from './utilities
 import { startReading } from './reading';
 import { startPlaceTrap } from './traps';
 import { enterVehicle, exitVehicle, toggleEngine, toggleSiren, startHotwire, refuelVehicle, repairVehiclePart } from './vehicle';
+import { installFrontArmor, installWindowArmor, siphonFuel, jumpStartVehicle } from './vehicle_mods';
 import { startForage } from './foraging';
 import { startFishing } from './fishing';
 import { startButcher } from './animals';
 import { spawnZombie } from '../spawn_entities';
+import { plumbSink } from './plumbing';
+import { placeWireNode } from './wiring';
+import { cookDish } from './cooking';
+import { buryCorpse, burnCorpse } from './sanitation';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -93,14 +98,9 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
         removeItem(p.inventory.items, cmd.itemId, 1);
         p.vitals.stress = Math.max(0, p.vitals.stress - def.stressRelief);
         message(ctx, 'You smoked a cigarette. Calm washed over you.', 'good');
-      } else if (cmd.itemId === 'TrapTripwire') {
-        startPlaceTrap(ctx, p, 'TRIPWIRE', cmd.itemId);
-      } else if (cmd.itemId === 'TrapSpikes') {
-        startPlaceTrap(ctx, p, 'SPIKES', cmd.itemId);
-      } else if (cmd.itemId === 'TrapBear') {
-        startPlaceTrap(ctx, p, 'BEAR', cmd.itemId);
-      } else if (cmd.itemId === 'TrapLurePost') {
-        startPlaceTrap(ctx, p, 'LURE_POST', cmd.itemId);
+      } else if (cmd.itemId.startsWith('Trap')) {
+        const trapMap: Record<string, any> = { TrapTripwire: 'TRIPWIRE', TrapSpikes: 'SPIKES', TrapBear: 'BEAR', TrapLurePost: 'LURE_POST' };
+        if (trapMap[cmd.itemId]) startPlaceTrap(ctx, p, trapMap[cmd.itemId], cmd.itemId);
       } else if (cmd.itemId === 'Battery') {
         insertBattery(ctx, p);
       } else if (cmd.itemId === 'Generator') {
@@ -111,14 +111,8 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
         startTill(ctx, p, frontTile(p));
       } else if (cmd.itemId === 'WateringCan') {
         waterPlot(ctx, p, frontTile(p));
-      } else if (cmd.itemId === 'SeedsCarrot') {
-        sowCrop(ctx, p, 'Carrot', frontTile(p));
-      } else if (cmd.itemId === 'SeedsPotato') {
-        sowCrop(ctx, p, 'Potato', frontTile(p));
-      } else if (cmd.itemId === 'SeedsCabbage') {
-        sowCrop(ctx, p, 'Cabbage', frontTile(p));
-      } else if (cmd.itemId === 'SeedsTomato') {
-        sowCrop(ctx, p, 'Tomato', frontTile(p));
+      } else if (cmd.itemId.startsWith('Seeds')) {
+        sowCrop(ctx, p, cmd.itemId.slice(5) as any, frontTile(p));
       } else if (def.medical === 'PAINKILLERS') {
         removeItem(p.inventory.items, cmd.itemId, 1);
         p.body.painkillerTimer = 4 * 3600;
@@ -239,6 +233,21 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       if (v) repairVehiclePart(ctx, p, v, cmd.part);
       return;
     }
+    case 'INSTALL_ARMOR': {
+      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
+      if (v) (cmd.part === 'front' ? installFrontArmor : installWindowArmor)(ctx, p, v);
+      return;
+    }
+    case 'SIPHON_FUEL': {
+      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
+      if (v) siphonFuel(ctx, p, v);
+      return;
+    }
+    case 'JUMP_START': {
+      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
+      if (v) jumpStartVehicle(ctx, p, v);
+      return;
+    }
     case 'FORAGE':
       startForage(ctx, p);
       return;
@@ -263,6 +272,21 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'CLEAR_TUTORIAL_ZOMBIES':
       ctx.state.zombies = [];
       message(ctx, 'Cleared all training zombies.', 'info');
+      return;
+    case 'PLUMB_SINK':
+      plumbSink(ctx, p);
+      return;
+    case 'PLACE_WIRE':
+      placeWireNode(ctx, p, cmd.isSolar);
+      return;
+    case 'COOK_DISH':
+      cookDish(ctx, p, cmd.recipeId);
+      return;
+    case 'BURY_CORPSE':
+      buryCorpse(ctx, p, cmd.zombieId);
+      return;
+    case 'BURN_CORPSE':
+      burnCorpse(ctx, p, cmd.zombieId);
       return;
   }
 }

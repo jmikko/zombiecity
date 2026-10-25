@@ -37,6 +37,8 @@ export interface VehicleState {
   trunkContainerId: number;
   driverId: number | null;
   parts: VehicleParts;
+  armorFront?: boolean;
+  armorWindows?: boolean;
 }
 
 export const HOTWIRE_TIME = 8.0;

@@ -177,6 +177,12 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
     const v = vehicleNear(ctx.state, a.pos.x, a.pos.y, viewLevel(a), 2.5);
     if (v) toggleSiren(ctx, v);
   }
+  if (intent.whistle && !p.action && !p.inVehicleId) {
+    const sneaking = p.actor.stance === 'SNEAK';
+    const sType = sneaking ? 'WHISPER' : 'WHISTLE';
+    emitSound(ctx, a.pos, sType, a.id);
+    message(ctx, sneaking ? '*psst!* (whispered)' : '*whistle!*', 'info');
+  }
   if (intent.vehicle && !p.action) {
     const v = vehicleNear(ctx.state, a.pos.x, a.pos.y, viewLevel(a), 2.5);
     if (v && canEnterVehicle(p, v)) {

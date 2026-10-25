@@ -131,25 +131,40 @@ export function resolveMelee(ctx: SimContext, h: Human, includeHumans: boolean):
   const targets = meleeTargets(ctx, h, w.range, arc, includeHumans);
   const s = skillsOf(h);
   let hits = 0;
+  let stealthKills = 0;
   for (const t of targets.slice(0, w.maxHits)) {
-    const dmg = meleeDamage(ctx, h, w);
     hits++;
     if (t.zombie) {
       const z = t.zombie;
+      const sneaking = h.actor.stance === 'SNEAK';
+      const isBlade = w.kind === 'BLADE';
+      const unaware = z.ai.mode !== 'ATTACK' && (z.ai.mode !== 'PURSUE' || z.ai.targetId !== h.actor.id);
+      const toAttackerX = h.actor.pos.x - z.actor.pos.x;
+      const toAttackerY = h.actor.pos.y - z.actor.pos.y;
+      const behind = (toAttackerX * z.actor.facing.x + toAttackerY * z.actor.facing.y) < 0.1;
+      const isStealth = sneaking && isBlade && unaware && behind;
+      const dmg = isStealth ? Math.max(99, z.hp * 3) : meleeDamage(ctx, h, w);
       let kd = w.knockdown + 0.03 * skillLevel(s, 'Strength');
       if (ZOMBIES[z.type].shovesToKnockdown > 1) kd *= 0.3;
       const killed = damageZombie(ctx, z, dmg, h.actor.id, kd, w.kind);
+      if (isStealth) {
+        stealthKills++;
+        if (h === ctx.state.player) message(ctx, 'Silent execution!', 'good');
+      }
       ctx.bus.emit('MELEE_HIT', { attackerId: h.actor.id, targetId: z.actor.id, weaponKind: w.kind, damage: dmg, killed });
     } else if (t.human) {
+      const dmg = meleeDamage(ctx, h, w);
       weaponWoundsHuman(ctx, h, t.human, w.kind, dmg);
       ctx.bus.emit('MELEE_HIT', { attackerId: h.actor.id, targetId: t.actor.id, weaponKind: w.kind, damage: dmg, killed: t.human.actor.dead });
     } else if (t.animal) {
+      const dmg = meleeDamage(ctx, h, w);
       const killed = damageAnimal(ctx, t.animal, dmg, h.actor.id);
       ctx.bus.emit('MELEE_HIT', { attackerId: h.actor.id, targetId: t.actor.id, weaponKind: w.kind, damage: dmg, killed });
     }
   }
   if (hits > 0) {
-    emitSound(ctx, h.actor.pos, 'MELEE_HIT', h.actor.id, w.soundRadius);
+    if (stealthKills > 0) emitSound(ctx, h.actor.pos, 'SNEAK_STEP', h.actor.id, 2);
+    else emitSound(ctx, h.actor.pos, 'MELEE_HIT', h.actor.id, w.soundRadius);
     wearWeapon(ctx, h);
     return;
   }

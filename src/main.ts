@@ -221,7 +221,9 @@ class Game {
       while (this.acc >= SIM_DT && steps < cap) {
         const a = sim.state.player.actor;
         const m = this.input.mouseScreen;
-        sim.step(this.input.buildIntent(this.renderer.screenToWorldAt(m.x, m.y, a.pos.z)));
+        const curWorld = this.renderer.screenToWorldAt(m.x, m.y, a.pos.z);
+        this.renderer.cursorWorld = curWorld;
+        sim.step(this.input.buildIntent(curWorld));
         this.acc -= SIM_DT;
         steps++;
       }

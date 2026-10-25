@@ -5,6 +5,7 @@ import { ROOMS } from '../src/data/rooms_registry';
 import { BUILDINGS, CAR_LOOT } from '../src/data/buildings_registry';
 import { OCCUPATIONS } from '../src/data/skills_registry';
 import { RECIPES } from '../src/sim/entities/crafting';
+import { COOKING_RECIPES } from '../src/sim/entities/cooking';
 import { rollProtection, carryCapacity, wornCondition } from '../src/sim/entities/wearables';
 import { freshness } from '../src/sim/entities/food';
 import { conditionOf } from '../src/sim/entities/item_condition';
@@ -31,6 +32,7 @@ describe('item catalogue', () => {
     for (const b of Object.values(BUILDINGS)) for (const g of b.guaranteed) for (const i of g.items) sources.add(i.itemId);
     for (const o of OCCUPATIONS) for (const i of o.startItems) sources.add(i.itemId);
     for (const r of RECIPES) sources.add(r.output.itemId);
+    for (const r of COOKING_RECIPES) for (const o of r.outputs) sources.add(o.itemId);
     for (const d of ITEMS.values()) { if (d.cookInto) sources.add(d.cookInto); if (d.emptyInto) sources.add(d.emptyInto); }
     expect([...ITEMS.keys()].filter((id) => !sources.has(id))).toEqual([]);
   });

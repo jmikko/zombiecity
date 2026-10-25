@@ -12,6 +12,7 @@ import { TileFlags } from '../../core/types';
 import { isActiveAt } from '../world/streaming';
 import { difficultyOf } from '../settings';
 import { hottestChunkTarget } from './zombie_memory';
+import { triggerAirDrop } from '../world/air_drop';
 
 /**
  * Off-screen macro simulation. Hordes are abstract clusters living outside
@@ -158,6 +159,10 @@ function compass(ctx: SimContext, x: number, y: number): string {
 function metaEvent(ctx: SimContext): void {
   const w = ctx.state.world;
   const rng = ctx.state.rng;
+  if (ctx.state.stream && rng.chance(0.2)) {
+    triggerAirDrop(ctx);
+    return;
+  }
   const kind = rng.chance(0.5) ? 'SIREN' : 'HELICOPTER';
   const p = ctx.state.player.actor.pos;
   const ang = rng.range(0, Math.PI * 2);

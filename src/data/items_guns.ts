@@ -111,6 +111,16 @@ export const GUN_ITEMS: ItemDef[] = [
     weapon: { kind: 'FIREARM', damage: 2.2, range: 8, arcDeg: 0, swingTime: 0.35, maxHits: 1, knockdown: 0.4, soundRadius: 18, ammoItem: 'SteelRivets', magazine: 15, spreadDeg: 6.0, auto: true },
     description: 'Pneumatic fastener firing heavy steel rivets at high velocity into armor plating or skulls at point-blank range.',
   },
+  {
+    id: 'SuppressedPistol', name: 'Suppressed 9mm Pistol', category: 'FIREARM', weight: 1.3, value: 65, stackable: false,
+    weapon: { kind: 'FIREARM', damage: 1.9, range: 20, arcDeg: 0, swingTime: 0.35, maxHits: 1, knockdown: 0.15, soundRadius: 20, ammoItem: 'Ammo9mm', magazine: 15, spreadDeg: 6.0 },
+    maxCondition: 35, description: '9mm pistol fitted with an oil-filter baffle suppressor. Murmurs quietly (20 tiles) instead of ringing the neighborhood.',
+  },
+  {
+    id: 'FlashlightShotgun', name: 'Tactical Shotgun (Mounted Light)', category: 'FIREARM', weight: 3.9, value: 75, stackable: false,
+    weapon: { kind: 'FIREARM', damage: 1.3, range: 12, arcDeg: 0, swingTime: 1.0, maxHits: 1, knockdown: 0.6, soundRadius: 120, ammoItem: 'ShotgunShells', magazine: 6, spreadDeg: 10.0, pellets: 5 },
+    maxCondition: 50, description: 'Pump shotgun with a heavy-duty flashlight taped beneath the barrel.',
+  },
   // ---- Ammunition ----
   { id: 'MagnumAmmo', name: '.44 Magnum Rounds', category: 'AMMO', weight: 0.025, value: 2, stackable: true, description: 'Heavy magnum ammunition.' },
   { id: 'Ammo22', name: '.22 LR Rounds', category: 'AMMO', weight: 0.005, value: 0.5, stackable: true, description: 'Lightweight rimfire rounds.' },

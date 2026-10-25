@@ -132,6 +132,29 @@ function migrate(saved: SavedState): void {
     }
     saved.version = 14;
   }
+  if (saved.version === 14) {
+    saved.version = 15;
+  }
+  if (saved.version === 15) {
+    saved.plumbedSinks ??= [];
+    saved.wireNodes ??= [];
+    saved.version = 16;
+  }
+  if (saved.version === 16) {
+    saved.version = 17;
+  }
+  if (saved.version === 17) {
+    for (const v of (saved.vehicles ?? [])) {
+      v.armorFront ??= false;
+      v.armorWindows ??= false;
+    }
+    saved.version = 18;
+  }
+  if (saved.version === 18) {
+    saved.activeSos ??= null;
+    saved.undergroundRegions ??= [];
+    saved.version = 19;
+  }
 }
 
 export function deserializeGameState(json: string): GameState {

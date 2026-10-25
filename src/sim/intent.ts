@@ -6,6 +6,8 @@ import type { CompanionOrder } from './game_state';
 import type { StructureId } from '../data/structures_registry';
 import type { CropSeed } from './entities/farming';
 import type { ZombieType } from '../data/zombies_registry';
+import type { RecipeId } from './entities/crafting';
+import type { CookingRecipeId } from './entities/cooking';
 
 /**
  * Device-independent player input for one sim tick. The view layer translates
@@ -29,6 +31,7 @@ export interface PlayerIntent {
   lock: boolean;          // L: lock / unlock a door from inside
   vehicle: boolean;       // board / exit vehicle
   siren: boolean;         // toggle vehicle siren / horn
+  whistle?: boolean;      // whistle / whisper acoustic lure
   driveThrottle: number;  // +1 forward (W), -1 reverse (S)
   driveSteer: number;     // -1 left (A), +1 right (D)
   aimAt: Vec2 | null;     // cursor projected onto the player's floor plane
@@ -49,7 +52,7 @@ export type UiCommand =
   | { type: 'REPAIR'; itemId: string }
   | { type: 'COOK'; itemId: string }
   | { type: 'FILL_BOTTLES' }
-  | { type: 'CRAFT'; recipe: 'MOLOTOV' | 'CAMPFIRE' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST' }
+  | { type: 'CRAFT'; recipe: RecipeId | 'CAMPFIRE' }
   | { type: 'RECRUIT'; npcId: number; gift: ItemStack[] }
   | { type: 'ORDER'; npcId: number; order: CompanionOrder; targetTile?: Vec3; targetId?: number }
   | { type: 'WAKE' }
@@ -69,16 +72,24 @@ export type UiCommand =
   | { type: 'HOTWIRE'; vehicleId: number }
   | { type: 'REFUEL_VEHICLE'; vehicleId: number }
   | { type: 'REPAIR_VEHICLE'; vehicleId: number; part: 'engine' | 'tires' | 'body' | 'battery' }
+  | { type: 'INSTALL_ARMOR'; vehicleId: number; part: 'front' | 'windows' }
+  | { type: 'SIPHON_FUEL'; vehicleId: number }
+  | { type: 'JUMP_START'; vehicleId: number }
   | { type: 'FORAGE' }
   | { type: 'FISH' }
   | { type: 'BUTCHER'; animalId: number }
   | { type: 'SPAWN_TUTORIAL_ZOMBIE'; zombieType: ZombieType; offset: Vec2; mode: 'DORMANT' | 'PURSUE' }
-  | { type: 'CLEAR_TUTORIAL_ZOMBIES' };
+  | { type: 'CLEAR_TUTORIAL_ZOMBIES' }
+  | { type: 'PLUMB_SINK' }
+  | { type: 'PLACE_WIRE'; isSolar?: boolean }
+  | { type: 'COOK_DISH'; recipeId: CookingRecipeId }
+  | { type: 'BURY_CORPSE'; zombieId: number }
+  | { type: 'BURN_CORPSE'; zombieId: number };
 
 export function emptyIntent(): PlayerIntent {
   return {
     moveX: 0, moveY: 0, sprint: false, sneak: false, aim: false, attack: false, attackHeld: false, shove: false,
     interact: false, barricade: false, reload: false, toggleLight: false, grab: false, lock: false,
-    vehicle: false, siren: false, driveThrottle: 0, driveSteer: 0, aimAt: null, commands: [],
+    vehicle: false, siren: false, whistle: false, driveThrottle: 0, driveSteer: 0, aimAt: null, commands: [],
   };
 }

@@ -68,16 +68,19 @@ export function gridPowered(env: EnvState, now: number): boolean {
   return env.powerOffAt < 0 || now < env.powerOffAt;
 }
 
+import { isWiredPowered } from '../entities/wiring';
+
 export function mainsWater(env: EnvState, now: number): boolean {
   return env.waterOffAt < 0 || now < env.waterOffAt;
 }
 
-/** Is this tile powered (grid or a running generator nearby)? */
+/** Is this tile powered (grid, a running generator, or a powered wire node nearby)? */
 export function isPowered(state: GameState, x: number, y: number): boolean {
   if (gridPowered(state.env, state.clock.totalSeconds)) return true;
   for (const g of state.env.generators) {
     if (g.on && g.fuel > 0 && Math.hypot(g.x + 0.5 - x, g.y + 0.5 - y) <= GENERATOR_RADIUS) return true;
   }
+  if (isWiredPowered(state, x, y)) return true;
   return false;
 }
 

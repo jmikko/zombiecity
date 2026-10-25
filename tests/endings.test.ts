@@ -116,7 +116,6 @@ describe('campaign endings', () => {
 
     const loaded = deserializeGameState(JSON.stringify(parsed));
     expect(loaded.version).toBe(SAVE_VERSION);
-    expect(loaded.version).toBe(14);
     expect(loaded.campaign!.boatRepaired).toBe(false);
     expect(loaded.campaign!.communeSuppliesDelivered).toBe(0);
     expect(loaded.campaign!.endingAchieved).toBeNull();

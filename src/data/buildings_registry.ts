@@ -27,13 +27,14 @@ export interface BuildingDef {
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   HOUSE: { kind: 'HOUSE', name: 'Two-Story House', floors: 2, width: [10, 12], height: [9, 11], wall: WallMat.SIDING,
-    rooms: [['LIVING_ROOM', 'KITCHEN', 'BATHROOM'], ['BEDROOM', 'BEDROOM', 'BATHROOM']], guaranteed: [] },
+    rooms: [['LIVING_ROOM', 'KITCHEN', 'BATHROOM'], ['BEDROOM', 'BEDROOM', 'BATHROOM']],
+    guaranteed: [{ room: 'KITCHEN', items: [{ itemId: 'CookingPot', count: 1 }] }] },
   CLINIC: { kind: 'CLINIC', name: 'Medical Clinic', floors: 2, width: [12, 14], height: [11, 13], wall: WallMat.PLASTER,
     rooms: [['RECEPTION', 'PHARMACY', 'CLINIC'], ['CLINIC', 'OFFICE', 'STORAGE']],
     guaranteed: [{ room: 'PHARMACY', items: [{ itemId: 'Bandage', count: 3 }, { itemId: 'Disinfectant', count: 2 }, { itemId: 'SutureNeedle', count: 2 }, { itemId: 'Splint', count: 1 }] }] },
   HARDWARE_STORE: { kind: 'HARDWARE_STORE', name: 'Hardware Store', floors: 2, width: [11, 13], height: [10, 12], wall: WallMat.BRICK,
     rooms: [['HARDWARE', 'STORAGE'], ['STORAGE', 'OFFICE']],
-    guaranteed: [{ room: 'HARDWARE', items: [{ itemId: 'Hammer', count: 1 }, { itemId: 'Nails', count: 12 }, { itemId: 'WoodenPlank', count: 6 }] }] },
+    guaranteed: [{ room: 'HARDWARE', items: [{ itemId: 'Hammer', count: 1 }, { itemId: 'Nails', count: 12 }, { itemId: 'WoodenPlank', count: 6 }, { itemId: 'CopperWire', count: 2 }, { itemId: 'SolarPanel', count: 1 }, { itemId: 'Shovel', count: 1 }] }] },
   GROCERY: { kind: 'GROCERY', name: 'Corner Grocery', floors: 1, width: [12, 14], height: [10, 12], wall: WallMat.BRICK,
     rooms: [['GROCERY', 'STORAGE']], guaranteed: [] },
   POLICE_STATION: { kind: 'POLICE_STATION', name: 'Police Station', floors: 2, width: [13, 15], height: [11, 13], wall: WallMat.CONCRETE,
@@ -41,7 +42,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     guaranteed: [{ room: 'ARMORY', items: [{ itemId: 'Pistol9mm', count: 1 }, { itemId: 'Ammo9mm', count: 30 }, { itemId: 'PoliceVest', count: 1 }, { itemId: 'RiotHelmet', count: 1 }] }] },
   GAS_STATION: { kind: 'GAS_STATION', name: 'Gas Station', floors: 1, width: [11, 13], height: [8, 10], wall: WallMat.PLASTER,
     rooms: [['GAS_SHOP', 'GARAGE']],
-    guaranteed: [{ room: 'GARAGE', items: [{ itemId: 'Gasoline', count: 2 }, { itemId: 'EmptyBottle', count: 2 }, { itemId: 'DuctTape', count: 1 }] }] },
+    guaranteed: [{ room: 'GARAGE', items: [{ itemId: 'Gasoline', count: 2 }, { itemId: 'EmptyBottle', count: 2 }, { itemId: 'DuctTape', count: 1 }, { itemId: 'SiphonHose', count: 1 }, { itemId: 'JumperCables', count: 1 }] }] },
   SCHOOL: { kind: 'SCHOOL', name: 'School', floors: 2, width: [14, 16], height: [12, 14], wall: WallMat.BRICK,
     rooms: [['CAFETERIA', 'CLASSROOM', 'NURSE'], ['CLASSROOM', 'CLASSROOM', 'OFFICE']],
     guaranteed: [{ room: 'CLASSROOM', items: [{ itemId: 'SchoolBag', count: 1 }] }] },
@@ -89,5 +90,6 @@ export const NEIGHBORHOOD_LOTS: (BuildingKind | 'EMPTY')[] = [
 /** Generic loot for outdoor containers (car trunks). */
 export const CAR_LOOT: LootTable = {
   rolls: [0, 2], entries: [L('WaterBottle', 2), L('Crowbar', 1), L('Flashlight', 0.6), L('Battery', 1), L('Chips', 2), L('Bandage', 1),
-    L('ShotgunShells', 0.5, 2, 6), L('Gasoline', 1), L('DuctTape', 0.5), L('HikingBag', 0.3), L('LeatherJacket', 0.3), L('CarKey', 0.5)],
+    L('ShotgunShells', 0.5, 2, 6), L('Gasoline', 1), L('DuctTape', 0.5), L('HikingBag', 0.3), L('LeatherJacket', 0.3), L('CarKey', 0.5), L('OilFilter', 0.5),
+    L('SiphonHose', 0.4), L('JumperCables', 0.4)],
 };

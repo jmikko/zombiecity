@@ -10,8 +10,7 @@ import type { Container, Inventory, ItemStack } from './entities/inventory';
 import type { WearSlot } from '../data/item_types';
 import type { SkillsState } from './entities/skills_tracker';
 import type { ZombieType } from '../data/zombies_registry';
-import type { GameSettings } from './settings';
-import { DEFAULT_SETTINGS } from './settings';
+import { DEFAULT_SETTINGS, type GameSettings } from './settings';
 import type { StreamState } from './world/stream_types';
 import { createEnv, type EnvState } from './world/environment';
 import { createStats, type RunStats } from './stats';
@@ -24,8 +23,26 @@ import type { VehicleState } from './entities/vehicle';
 import type { AnimalState } from './entities/animals';
 import { createDefaultFactions, type FactionState } from './ai/factions';
 import type { MapNote, MapNoiseRecord } from './world/map_notes';
+import type { WireNode } from './entities/wiring';
 
 /** Root serializable state. Everything the simulation needs lives here. */
+
+export interface SosMission {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  survivorId: number;
+  resolved: boolean;
+}
+
+export interface UndergroundRegion {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  z: number;
+}
 
 export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE' | 'VAULT';
 
@@ -222,72 +239,43 @@ export interface GameState {
   mapNotes: MapNote[];
   noiseHistory: MapNoiseRecord[];
   lootedBuildings: number[];
+  plumbedSinks: string[];
+  wireNodes: WireNode[];
+  activeSos: SosMission | null;
+  undergroundRegions: UndergroundRegion[];
 }
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 19;
 
 export function allocId(state: GameState): number {
   return state.nextId++;
 }
 
-export function createCombatState(): CombatState {
-  return { cooldown: 0, windup: 0, swingWeapon: null, aimTime: 0, shoveCooldown: 0, lastShoveTarget: -1 };
-}
+export const createCombatState = (): CombatState =>
+  ({ cooldown: 0, windup: 0, swingWeapon: null, aimTime: 0, shoveCooldown: 0, lastShoveTarget: -1 });
 
-export function createDirector(): DirectorState {
-  return { hordes: [], nextEventAt: 6 * 3600 + 8 * 3600, nextRespawnAt: 10 * 3600 };
-}
+export const createDirector = (): DirectorState =>
+  ({ hordes: [], nextEventAt: 6 * 3600 + 8 * 3600, nextRespawnAt: 10 * 3600 });
 
 export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid): Omit<GameState, 'player'> {
   return {
-    version: SAVE_VERSION,
-    seed,
-    mapKind,
-    tick: 0,
-    clock: createClock(1, 8, 0),
-    rng: new Rng(seed ^ 0x9e3779b9),
-    nextId: 1,
-    world,
-    buildings: [],
-    containers: [],
-    npcs: [],
-    zombies: [],
-    director: createDirector(),
-    furnitureHp: {},
-    noiseMakers: [],
-    fires: [],
-    gameOver: null,
-    settings: { ...DEFAULT_SETTINGS },
-    stream: null,
-    env: createEnv(new Rng(seed ^ 0x51ed27), false),
-    stats: createStats(0, 0),
-    campaign: null,
-    scentTrail: [],
-    chunkHeat: {},
-    traps: [],
-    crops: [],
-    vehicles: [],
-    animals: [],
-    factions: createDefaultFactions(),
-    mapNotes: [],
-    noiseHistory: [],
-    lootedBuildings: [],
+    version: SAVE_VERSION, seed, mapKind, tick: 0, clock: createClock(1, 8, 0), rng: new Rng(seed ^ 0x9e3779b9),
+    nextId: 1, world, buildings: [], containers: [], npcs: [], zombies: [], director: createDirector(),
+    furnitureHp: {}, noiseMakers: [], fires: [], gameOver: null, settings: { ...DEFAULT_SETTINGS },
+    stream: null, env: createEnv(new Rng(seed ^ 0x51ed27), false), stats: createStats(0, 0), campaign: null,
+    scentTrail: [], chunkHeat: {}, traps: [], crops: [], vehicles: [], animals: [], factions: createDefaultFactions(),
+    mapNotes: [], noiseHistory: [], lootedBuildings: [], plumbedSinks: [], wireNodes: [],
+    activeSos: null, undergroundRegions: [],
   };
 }
 
 /** All living humans (player first, then NPCs). */
 export function livingHumans(state: GameState): Human[] {
-  const out: Human[] = [];
-  if (!state.player.actor.dead) out.push(state.player);
-  for (const n of state.npcs) if (!n.actor.dead) out.push(n);
-  return out;
+  return [state.player, ...state.npcs].filter((h) => !h.actor.dead);
 }
 
-export function findHuman(state: GameState, id: number): Human | null {
-  if (state.player.actor.id === id) return state.player;
-  return state.npcs.find((n) => n.actor.id === id) ?? null;
-}
+export const findHuman = (state: GameState, id: number): Human | null =>
+  state.player.actor.id === id ? state.player : (state.npcs.find((n) => n.actor.id === id) ?? null);
 
-export function findZombie(state: GameState, id: number): ZombieState | null {
-  return state.zombies.find((z) => z.actor.id === id) ?? null;
-}
+export const findZombie = (state: GameState, id: number): ZombieState | null =>
+  state.zombies.find((z) => z.actor.id === id) ?? null;

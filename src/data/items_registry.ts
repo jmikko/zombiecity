@@ -88,6 +88,19 @@ const items: ItemDef[] = [
   { id: 'CarTire', name: 'Car Tire', category: 'MATERIAL', weight: 5.0, value: 15, stackable: false, description: 'Rubber road tire. Replaces punctured wheels.' },
   { id: 'EngineParts', name: 'Engine Parts', category: 'MATERIAL', weight: 3.0, value: 25, stackable: true, description: 'Belts, spark plugs, and engine components.' },
   { id: 'ScrapMetal', name: 'Scrap Metal', category: 'MATERIAL', weight: 1.0, value: 4, stackable: true, description: 'Metal plating for body repair.' },
+  { id: 'OilFilter', name: 'Automotive Oil Filter', category: 'MATERIAL', weight: 0.5, value: 8, stackable: true, description: 'Engine oil filter canister. Can be adapted into an improvised firearm suppressor.' },
+  { id: 'CopperWire', name: 'Copper Wire Spool', category: 'MATERIAL', weight: 0.5, value: 8, stackable: true, description: 'Insulated copper electrical cabling. Used to wire perimeter grids, switches, and remote power lines.' },
+  { id: 'SolarPanel', name: 'Solar Panel', category: 'MATERIAL', weight: 4.5, value: 40, stackable: false, description: 'Photovoltaic panel. Provides clean, silent daytime electricity when mounted on a roof or outdoor plot.' },
+  { id: 'SiphonHose', name: 'Fuel Siphon Hose', category: 'TOOL', weight: 0.4, value: 12, stackable: false, description: 'Flexible plastic siphon tube with hand bulb. Used to drain fuel tanks into cans or bottles.' },
+  { id: 'JumperCables', name: 'Jumper Cables', category: 'TOOL', weight: 1.5, value: 18, stackable: false, description: 'Heavy-duty insulated booster cables. Connects to a running vehicle or generator to revive dead batteries.' },
+  // ---- Cooking & Sanitation ----
+  { id: 'CookingPot', name: 'Cast Iron Cooking Pot', category: 'TOOL', weight: 1.8, value: 14, stackable: false, description: 'Heavy Dutch oven for preparing hearty stews and simmered broths.' },
+  { id: 'Shovel', name: 'Digging Shovel', category: 'WEAPON', weight: 2.2, value: 16, stackable: false,
+    weapon: { kind: 'BLUNT', damage: 1.25, range: 1.25, arcDeg: 80, swingTime: 0.8, maxHits: 2, knockdown: 0.4, soundRadius: 8 },
+    maxCondition: 70, description: 'Long-handled steel spade for digging graves, clearing debris, and bashing skulls.' },
+  { id: 'HeartyStew', name: 'Hearty Meat & Vegetable Stew', category: 'FOOD', weight: 0.6, value: 18, stackable: true, food: { hunger: -75, thirst: -20 }, stressRelief: 40, boredomRelief: 40, description: 'Thick, slow-cooked meat and vegetable stew. Immensely comforting and nourishing.' },
+  { id: 'VegetableSoup', name: 'Simmered Vegetable Broth', category: 'FOOD', weight: 0.5, value: 12, stackable: true, food: { hunger: -50, thirst: -35 }, stressRelief: 25, boredomRelief: 25, description: 'Nutritious garden vegetable broth.' },
+  { id: 'MeatRoast', name: 'Pan-Seared Skillet Roast', category: 'FOOD', weight: 0.5, value: 15, stackable: true, food: { hunger: -65, thirst: -5 }, stressRelief: 30, boredomRelief: 30, description: 'Seared skillet meat with roasted root vegetables.' },
   // ---- Misc ----
   { id: 'Cigarettes', name: 'Cigarettes', category: 'MISC', weight: 0.1, value: 5, stackable: true, stressRelief: 20, description: 'Relieves stress (-20), but terrible for your lungs.' },
 ];

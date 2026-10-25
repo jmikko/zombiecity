@@ -73,5 +73,6 @@ export interface ItemDef {
   opener?: boolean;      // can opener
   reading?: ReadingStats;
   stressRelief?: number; // smoking (Cigarettes): stress removed per use
+  boredomRelief?: number; // hearty cooked food: boredom removed per meal
   description: string;
 }

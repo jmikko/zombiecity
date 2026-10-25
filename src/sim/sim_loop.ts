@@ -23,6 +23,8 @@ import { updateTraps } from './entities/traps';
 import { updateCrops } from './entities/farming';
 import { updateAnimals } from './entities/animals';
 import { updateFactions } from './ai/factions';
+import { updateElectrifiedFences } from './entities/wiring';
+import { updateCorpseMiasma } from './entities/sanitation';
 import { updateVehiclePhysics } from './entities/vehicle_physics';
 import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
@@ -30,11 +32,13 @@ import { updateHazards } from './entities/throwables';
 import { attachStreaming, updateStreaming } from './world/streaming';
 import { updateEnvironment, weatherSightMult, isPowered } from './world/environment';
 import { updateBodyTemperature, isIndoors } from './entities/body_temperature';
+import { isUnderground } from './world/basement';
 import { updateMentalState } from './entities/moodles';
 import { settleCold } from './entities/utilities';
 import { difficultyOf } from './settings';
 import { attachStats, trackDistance } from './stats';
 import { attachCampaign, updateCampaign } from './campaign';
+import { attachRadioSos } from './world/radio_sos';
 
 export interface DebugSound { origin: Vec3; radius: number; type: SoundType; age: number; }
 export interface LogMessage { text: string; tone: MessageTone; tick: number; }
@@ -75,6 +79,7 @@ export class Simulation implements SimContext {
     attachStreaming(this);
     attachStats(this);
     attachCampaign(this);
+    attachRadioSos(this);
     this.bus.on('SOUND_EMITTED', (s) => {
       this.sounds.push({ origin: s.origin, radius: s.radius, type: s.sourceType, age: 0 });
       if (this.sounds.length > 64) this.sounds.shift();
@@ -126,6 +131,8 @@ export class Simulation implements SimContext {
     decayChunkHeat(s, GAME_SECONDS_PER_TICK);
     updateCrops(this, GAME_SECONDS_PER_TICK);
     updateFactions(this, GAME_SECONDS_PER_TICK);
+    updateElectrifiedFences(this);
+    updateCorpseMiasma(this, GAME_SECONDS_PER_TICK);
     updateDirector(this, dt);
     updateStreaming(this);
     updateEnvironment(this, dt, GAME_SECONDS_PER_TICK);
@@ -169,7 +176,8 @@ export class Simulation implements SimContext {
   refreshFov(): void {
     const p = this.state.player;
     const a = p.actor;
-    const ambient = ambientLight(this.state.clock);
+    const underground = isUnderground(this.state, a.pos.x, a.pos.y, viewLevel(a));
+    const ambient = underground ? 0.0 : ambientLight(this.state.clock);
     const inVeh = p.inVehicleId !== null ? this.state.vehicles?.find((v) => v.id === p.inVehicleId) : null;
     let light = flashlightActive(p) || (inVeh && inVeh.engineOn) ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
     const indoors = isIndoors(this.state, p);

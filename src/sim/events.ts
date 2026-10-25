@@ -28,6 +28,8 @@ export const SOUND_RADII = {
   CAR_ENGINE: 24,
   SIREN: 120,
   META_EVENT: 160,
+  WHISTLE: 6,
+  WHISPER: 3,
 } as const;
 export type SoundType = keyof typeof SOUND_RADII;
 

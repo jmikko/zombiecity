@@ -132,6 +132,7 @@ export class InputController {
     it.lock = this.take('lock');
     it.vehicle = this.take('vehicle');
     it.siren = this.take('siren');
+    it.whistle = this.take('whistle');
     let throttle = 0;
     let steer = 0;
     if (this.held('up') || this.down.has('ArrowUp')) throttle += 1;

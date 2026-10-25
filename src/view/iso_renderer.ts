@@ -12,6 +12,7 @@ import { TextureBank } from './textures';
 import { TileLayer, type LevelNodes } from './tile_layer';
 import { ActorLayer } from './actor_layer';
 import { CombatOverlay } from './combat_overlay';
+import { BuildOverlay } from './build_overlay';
 import { HazardLayer } from './hazard_layer';
 import { DebugOverlay } from './debug_overlay';
 import { computeCutaway, type Cutaway } from './cutaway';
@@ -51,7 +52,9 @@ export class IsoRenderer {
   atmosphere!: AtmosphereLayer;
   private tileVersion = 0;
   private combat: CombatOverlay | null = null;
+  private build: BuildOverlay | null = null;
   private hazards: HazardLayer | null = null;
+  cursorWorld: Vec2 | null = null;
   readonly debug = new DebugOverlay(this.debugLayer);
   readonly stats = new FrameStats();
   private cam: Vec2 = { x: 0, y: 0 };
@@ -123,6 +126,7 @@ export class IsoRenderer {
   bind(sim: Simulation): void {
     this.combat?.destroy();
     this.combat = new CombatOverlay(this.combatLayer, sim);
+    this.build ??= new BuildOverlay(this.combatLayer);
     this.fx.bind(sim);
     this.hazards ??= new HazardLayer(this.combatLayer);
     sim.bus.on('SHOT_FIRED', (e) => {
@@ -249,6 +253,7 @@ export class IsoRenderer {
     this.weather.update(dt, w, h, isIndoors(s, s.player), ambient, env.living ? env.weather : null);
     this.atmosphere.update(dt, w, h, s, ambient, hour);
     this.combat?.update(sim, dt, this.viewAngle);
+    this.build?.update(sim, this.cursorWorld, this.viewAngle);
     this.hazards?.update(sim, dt, this.viewAngle);
     this.debug.update(sim, this.viewAngle);
   }
@@ -257,6 +262,7 @@ export class IsoRenderer {
     this.tiles.destroy();
     this.actors.destroy();
     this.combat?.destroy();
+    this.build?.destroy();
     this.debug.destroy();
     this.fx.destroy();
     this.weather.destroy();

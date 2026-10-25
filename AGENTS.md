@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–20 implemented; `npm run check` = 3 strict typechecks + 298 Vitest tests.
+> **Status:** Phases 1–25 implemented; `npm run check` = 3 strict typechecks + 395 Vitest tests.
 
 ---
 
@@ -618,11 +618,79 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 
 ---
 
+### PHASE 21 — Tactical Combat & Stealth Mastery
+- **Silent Assassinations (`combat_resolver.ts`):**
+  - Sneak stance + blade weapon (`KitchenKnife`, `HuntingKnife`, `Machete`, `Screwdriver`) + unaware zombie + attacking from behind $\to$ instant lethal execution (deals max(99, hp*3) damage).
+  - Emits only `SNEAK_STEP` level noise (radius 2 tiles instead of 8) so nearby zombies remain unaware.
+- **Whisper & Whistle Lure (`player_controller.ts`, `events.ts`):**
+  - Dedicated acoustic lure hotkey (`X` by default on foot; siren in vehicle).
+  - Standing whistle emits `WHISTLE` acoustic sound (radius 6 tiles) to draw individual zombies out of clusters.
+  - Sneaking whisper emits subtle `WHISPER` click/hiss (radius 3 tiles).
+  - Fully synthesized via Web Audio (`whistle` swept sine, `whisper` filtered noise).
+- **Weapon Modifications & Crafting (`crafting.ts`, `items_guns.ts`):**
+  - `SuppressedPistol`: Pistol9mm + OilFilter + DuctTape. Drops gunshot report from 80 tiles down to 20 tiles.
+  - `SpikedBat`: BaseballBat + 8 Nails. Adds increased damage and condition.
+  - `FlashlightShotgun`: Shotgun + Flashlight + DuctTape. Equipping this counts as a forward weapon-mounted flashlight.
+  - `OilFilter` added to car trunk loot tables (`CAR_LOOT`).
+- **Dynamic Zombie Crippling (`damage.ts`):**
+  - Heavy blunt or firearm damage ($\ge 1.2$ or blunt weapon) has a 35% chance to shatter zombie legs, converting standing Shamblers and Sprinters into permanently prone `CRAWLER` zombies crawling at 0.8 tiles/s.
+- Save version 15 with lossless v14→v15 migration. **Tests:** `stealth_combat`.
+
+### PHASE 22 — Base Infrastructure: Plumbing, Electrical Grids & Build Holograms
+- **Clean Water Plumbing (`plumbing.ts`):**
+  - Standing adjacent to an indoor kitchen counter/sink with a `PipeWrench` and a rain barrel (`RAIN_BARREL`) on floor $z+1$ directly overhead allows plumbing the sink (`PLUMB_SINK` command).
+  - Plumbed sinks appear in `state.plumbedSinks` and supply clean, filtered `WaterBottle` drinks/refills without power or water mains, drawing water from the overhead collector barrel.
+- **Electrical Grid Wiring (`wiring.ts`):**
+  - `CopperWire` spools placed as wire nodes (`state.wireNodes`).
+  - Wire links within 8 tiles chain power from running generators or daytime rooftop `SolarPanel`s across distances.
+  - Powered tiles energize indoor lighting and activate perimeter `ElectrifiedGrid` defense lines (dealing 3.0 shock damage and knocking zombies prone).
+- **Construction Ghost Preview (`build_overlay.ts`):**
+  - Semi-transparent isometric tile hologram rendered at cursor when carrying furniture: green indicates a walkable, valid placement tile; red indicates a blocked/invalid tile.
+- Save version 16 with lossless v15→v16 migration. **Tests:** `plumbing_power`.
+
+### PHASE 23 — Cooking, Nutrition & Corpse Ecology
+- **Hearty Multi-Ingredient Cooking (`cooking.ts`):**
+  - Cooking pots (`CookingPot`) and stoves/campfires used to cook multi-ingredient dishes:
+    - `HeartyStew`: CookingPot + Potato + Carrot + WaterBottle $\to$ Hearty Stew (hunger -75, thirst -20, relieves 40 stress & 40 boredom).
+    - `VegetableSoup`: CookingPot + Potato + Carrot + Cabbage + WaterBottle $\to$ Vegetable Broth (hunger -50, thirst -35, relieves 25 stress & boredom).
+    - `MeatRoast`: Potato + Carrot $\to$ Pan-Seared Skillet Roast (hunger -65, thirst -5, relieves 30 stress & boredom).
+  - Eating cooked meals significantly reduces stress and boredom moodles.
+- **Corpse Decomposition & Sanitation (`sanitation.ts`):**
+  - Zombie corpses age through 4 decomposition stages: `FRESH` (< 2 days), `BLOATED` (2–5 days), `ROTTING` (5–10 days), `SKELETON` (≥ 10 days).
+  - Living near $\ge 2$ rotting corpses generates sickening miasma, increasing sickness (+2.5/h) and stress (+3.5/h).
+  - Sanitation: Bury corpses with a `Shovel` or `Trowel` in unmarked graves, or incinerate corpses with fire/lighter into ash to permanently eliminate miasma.
+- Save version 17 with lossless v16→v17 migration. **Tests:** `cooking_sanitation`.
+
+### PHASE 24 — Vehicle Armoring & Logistics
+- **Vehicle Armor Reinforcement (`vehicle_mods.ts`, `vehicle_damage.ts`):**
+  - `installFrontArmor`: Bolting heavy steel cowcatchers (4 ScrapMetal + Wrench) reduces zombie collision damage and crash impact to 35%–50%.
+  - `installWindowArmor`: Welding steel bars and mesh (2 ScrapMetal + 2 WoodenPlank + Wrench) mitigates zombie swarm pounding damage to 35%.
+- **Logistics & Maintenance Tools (`vehicle_mods.ts`):**
+  - `SiphonHose`: Drain fuel tanks of parked vehicles into Empty Bottles or Gasoline cans.
+  - `JumperCables`: Boost and revive dead vehicle batteries (to 50% condition) by connecting to a nearby running vehicle or active generator.
+- Save version 18 with lossless v17→v18 migration. **Tests:** `vehicle_upgrades`.
+
+### PHASE 25 — Dynamic Meta-Events, Radio SOS Missions & Underground Bunkers
+- **Military Supply Air-Drops (`air_drop.ts`):**
+  - Periodic cargo plane flyover emitting loud meta-event sound (radius 160).
+  - High-tier parachute crate drops with ammunition, medical supplies, silenced weaponry, and rations.
+  - Marks an orange smoke flare on the map notes and attracts a converging swarm of alerted zombies.
+- **Radio SOS Survivor Distress Missions (`radio_sos.ts`):**
+  - Intercept emergency distress calls when tuning or listening to emergency radios.
+  - Generates trapped survivor missions with map markers and surrounding threat clusters.
+  - Clearing the surrounding infected rescues the survivor, granting medical rewards and recruitment opportunities.
+- **Subterranean Bunkers & Storm Shelters (`basement.ts`):**
+  - Reinforced underground concrete shelters with heavy blast doors and military crate caches.
+  - Total pitch-black subterranean darkness (`isUnderground`: ambient 0.0), requiring flashlights or power fixtures.
+- Save version 19 with lossless v18→v19 migration. **Tests:** `world_events`.
+
+---
+
 ## 6. CONTROLS
 `Q`/`E` rotate view · `WASD` move · `Shift` sprint · `C` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
 shove / stomp · `F` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
 `R` reload · `V` flashlight · `G` lift / place furniture · `L` lock door · `M` map · `J` journal · `N` mute · `H` health ·
-`I` inventory (wear, cook, repair, craft, build crate) · `K` skills · `T` trade / recruit ·
+`I` inventory (wear, cook, repair, craft, build crate) · `K` skills · `T` trade / recruit · `X` whistle / siren ·
 `F2` debug · `F4` weather (view only) · `F5`/`F9` quick save/load ·
 `P` freeze time · `Esc` close panels / pause menu · mouse wheel zoom. All keys are rebindable in Settings.
 URL: `?seed=N&map=county|neighborhood|test&mode=campaign&living=0&autostart`.

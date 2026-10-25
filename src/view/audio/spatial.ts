@@ -9,7 +9,8 @@ import { worldToCamera, type ViewAngle } from '../view_rotation';
 export type SfxName =
   | 'step' | 'stepHeavy' | 'stepSoft' | 'gunshot' | 'shotgun' | 'hit' | 'glass' | 'door' | 'rummage'
   | 'hammer' | 'bash' | 'shriek' | 'scrape' | 'groan' | 'hurt' | 'siren' | 'helicopter' | 'horde'
-  | 'click' | 'whoosh' | 'chime' | 'alarm' | 'crack' | 'fire' | 'bell' | 'pry' | 'splat' | 'hum' | 'rain';
+  | 'click' | 'whoosh' | 'chime' | 'alarm' | 'crack' | 'fire' | 'bell' | 'pry' | 'splat' | 'hum' | 'rain'
+  | 'whistle' | 'whisper';
 
 /** Which recipe plays for each simulated sound (null = handled elsewhere / silent). */
 export const SFX_FOR: Record<SoundType, SfxName | null> = {
@@ -37,6 +38,8 @@ export const SFX_FOR: Record<SoundType, SfxName | null> = {
   CAR_ENGINE: null,
   SIREN: 'siren',
   META_EVENT: null, // the META_EVENT bus event picks siren vs helicopter
+  WHISTLE: 'whistle',
+  WHISPER: 'whisper',
 };
 
 export interface Spatial {

@@ -83,7 +83,7 @@ export function updateSleep(ctx: SimContext, p: PlayerState): void {
 }
 
 export function hasFlashlight(p: PlayerState): boolean {
-  return countOf(p.inventory.items, 'Flashlight') > 0;
+  return countOf(p.inventory.items, 'Flashlight') > 0 || p.equipped === 'FlashlightShotgun';
 }
 
 export function flashlightActive(p: PlayerState): boolean {
