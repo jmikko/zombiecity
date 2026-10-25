@@ -64,6 +64,15 @@ export function litBrightness(ambient: number, interior: boolean): number {
 
 export interface Beam { x: number; y: number; z: number; fx: number; fy: number; range: number; half: number; intensity: number; }
 
+export interface PointLight {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  color: Rgb;
+  intensity: number;
+}
+
 export interface LightRig {
   ambient: number;
   grade: Rgb;
@@ -72,6 +81,7 @@ export interface LightRig {
   coneHalf: number;
   awareness?: number;
   beam: Beam | null;
+  pointLights?: PointLight[];
 }
 
 const scratch: Rgb = [0, 0, 0];
@@ -100,6 +110,24 @@ function visibleInto(rig: LightRig, x: number, y: number, z: number, interior: b
   if (bm && bm.z === z) {
     const k = beamFalloff(x - bm.x, y - bm.y, bm.fx, bm.fy, bm.range, bm.half) * bm.intensity * 0.98;
     if (k > 0) for (let i = 0; i < 3; i++) scratch[i] = Math.max(scratch[i]!, WARM[i]! * k);
+  }
+  if (rig.pointLights) {
+    for (let i = 0; i < rig.pointLights.length; i++) {
+      const pl = rig.pointLights[i]!;
+      if (Math.round(pl.z) === Math.round(z)) {
+        const dx = x - pl.x;
+        const dy = y - pl.y;
+        const d2 = dx * dx + dy * dy;
+        const r = pl.radius;
+        if (d2 < r * r) {
+          const d = Math.sqrt(d2);
+          const att = (1 - d / r) * pl.intensity;
+          scratch[0] = Math.min(1, scratch[0] + pl.color[0] * att);
+          scratch[1] = Math.min(1, scratch[1] + pl.color[1] * att);
+          scratch[2] = Math.min(1, scratch[2] + pl.color[2] * att);
+        }
+      }
+    }
   }
 }
 

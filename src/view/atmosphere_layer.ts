@@ -19,22 +19,25 @@ export class AtmosphereLayer {
   private pulseTime = 0;
 
   constructor(renderer: Renderer) {
-    // 1. Smooth radial vignette texture
-    const vg = new Graphics();
-    const size = 512;
-    const half = size / 2;
-    const steps = 24;
-    for (let i = 0; i < steps; i++) {
-      const t0 = i / steps;
-      const r1 = half * ((i + 1) / steps);
-      const a = Math.pow(t0, 2.2) * 0.85;
-      vg.ellipse(half, half, r1, r1 * 0.8).fill({ color: 0x000000, alpha: a });
-    }
-    const vigTex = renderer.generateTexture({ target: vg, resolution: 1, antialias: true });
-    vg.destroy();
+    // 1. Perfectly smooth radial vignette via Canvas2D radial gradient
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    const half = 256;
+    const grad = ctx.createRadialGradient(half, half, half * 0.2, half, half, half);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(0.5, 'rgba(0, 0, 0, 0.04)');
+    grad.addColorStop(0.78, 'rgba(0, 0, 0, 0.32)');
+    grad.addColorStop(0.95, 'rgba(0, 0, 0, 0.78)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0.95)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const vigTex = Texture.from(canvas);
 
     this.vignette = new Sprite(vigTex);
-    this.vignette.alpha = 0.55;
+    this.vignette.alpha = 0.32;
 
     // 2. Danger / bleeding vignette (crimson tinted)
     this.dangerVignette = new Sprite(vigTex);
@@ -54,7 +57,7 @@ export class AtmosphereLayer {
     gg.destroy();
 
     this.grain = new TilingSprite({ texture: grainTex, width: 128, height: 128 });
-    this.grain.alpha = 0.055;
+    this.grain.alpha = 0.038;
 
     // 4. Ambient wash
     this.wash = new Sprite(Texture.WHITE);
@@ -82,7 +85,7 @@ export class AtmosphereLayer {
 
     // Night deepens vignette slightly
     const night = Math.max(0, 1 - ambient * 1.5);
-    this.vignette.alpha = 0.45 + night * 0.25;
+    this.vignette.alpha = 0.22 + night * 0.22;
 
     // Calculate health & injury danger level
     const p = state.player;

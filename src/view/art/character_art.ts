@@ -15,7 +15,7 @@ export type Layer = 'pants' | 'shirt' | 'skin' | 'hair' | 'detail';
 export const LAYERS: Layer[] = ['pants', 'shirt', 'skin', 'hair', 'detail'];
 
 const OUT = 0x3a3a3a;
-const FAR = 0xc4c4c4;
+const FAR = 0x8e8e8e;
 type Pt = [number, number, number];
 
 function limb(c: GraphicsContext, pts: Pt[], w: number, color: number): void {
@@ -134,7 +134,11 @@ export class CharacterArt {
         };
         hand(sides[0]!);
         limb(c, [P.neck, [P.neck[0], P.neck[1] - 2, 0]], 3.5, 0xe8e8e8);
-        c.circle(P.head[0], P.head[1], b.head).fill(0xffffff).stroke({ width: 1.2, color: OUT });
+        c.circle(P.head[0], P.head[1], b.head).fill(0xffffff).stroke({ width: 1.3, color: OUT });
+        c.ellipse(P.head[0], P.head[1] + b.head * 0.42, b.head * 0.72, b.head * 0.4).fill(0xdedede);
+        if (look.zombie) {
+          c.ellipse(P.head[0], P.head[1] - 0.5, b.head * 0.65, b.head * 0.45).fill(0xcccccc);
+        }
         hand(sides[1]!);
         break;
       }

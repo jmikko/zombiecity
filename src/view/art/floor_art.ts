@@ -71,28 +71,25 @@ export function drawFloor(g: Graphics, id: number, variant: number, p: Paint): v
 
   switch (id) {
     case FloorMat.GRASS: {
-      for (let i = 0; i < 3; i++) blob(g, r, shade(color, r() < 0.5 ? 0.86 : 1.14), p, 0.45, 9 + r() * 6);
-      tufts(g, r, 5 + variant * 2, accent, p);
+      for (let i = 0; i < 4; i++) blob(g, r, shade(color, r() < 0.5 ? 0.88 : 1.12), p, 0.38, 8 + r() * 5);
+      tufts(g, r, 6 + variant * 2, accent, p);
       if (variant === 1) {
-        for (let i = 0; i < 4; i++) {
-          const [x, y] = uv(0.2 + r() * 0.6, 0.2 + r() * 0.6);
-          flower(g, x, y, 0xf0eedc, 0xf0c830, p);
+        for (let i = 0; i < 3; i++) {
+          const [x, y] = uv(0.25 + r() * 0.5, 0.25 + r() * 0.5);
+          flower(g, x, y, 0xf4f0e6, 0xdfb428, p);
         }
       } else if (variant === 2) {
-        for (let i = 0; i < 3; i++) {
-          const [x, y] = uv(0.2 + r() * 0.6, 0.2 + r() * 0.6);
-          flower(g, x, y, 0xf0d038, 0x907020, p);
+        for (let i = 0; i < 2; i++) {
+          const [x, y] = uv(0.25 + r() * 0.5, 0.25 + r() * 0.5);
+          flower(g, x, y, 0x7eb0e8, 0x4268a8, p);
         }
       } else if (variant === 3) {
-        blob(g, r, 0x6b5638, p, 0.55, 9);
-        speckle(g, r, 8, 0x4a3a20, p, 0.6, 1.4);
+        blob(g, r, 0x5e4c30, p, 0.45, 8);
+        speckle(g, r, 6, 0x44351e, p, 0.5, 1.2);
       } else if (variant === 4) {
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 4; i++) {
           const [x, y] = uv(0.2 + r() * 0.6, 0.2 + r() * 0.6);
-          for (let k = 0; k < 3; k++) {
-            const ang = (k * 2 * Math.PI) / 3;
-            g.ellipse(x + Math.cos(ang) * 1.8, y + Math.sin(ang) * 1.2, 1.4, 0.9).fill(p(0x386028));
-          }
+          g.ellipse(x, y, 2.2, 1.3).fill(p(0x3e682e));
         }
       }
       return;
@@ -106,24 +103,23 @@ export function drawFloor(g: Graphics, id: number, variant: number, p: Paint): v
       return;
     case FloorMat.ASPHALT:
     case FloorMat.ROAD_LINE: {
-      speckle(g, r, 24, shade(color, 1.3), p, 0.35, 1.2);
-      speckle(g, r, 14, shade(color, 0.7), p, 0.5, 1.4);
+      speckle(g, r, 28, shade(color, 1.25), p, 0.35, 1.2);
+      speckle(g, r, 16, shade(color, 0.72), p, 0.45, 1.3);
       if (id === FloorMat.ROAD_LINE) {
         g.poly(uvPoly([0.38, 0.38, 0.62, 0.38, 0.62, 0.62, 0.38, 0.62])).fill({ color: p(accent), alpha: 0.9 });
         g.poly(uvPoly([0.38, 0.38, 0.62, 0.38, 0.62, 0.42, 0.38, 0.42])).fill({ color: p(shade(accent, 1.2)), alpha: 0.5 });
         if (variant === 1) speckle(g, r, 8, color, p, 0.85, 2);
         return;
       }
-      if (variant === 1) crack(g, r, 0x1f2024, p, 0.75);
+      if (variant === 1) crack(g, r, 0x1a1b1e, p, 0.75);
       if (variant === 2) {
-        blob(g, r, 0x121316, p, 0.4, 8);
-        g.poly(uvPoly([0.2, 0.35, 0.8, 0.4, 0.75, 0.55, 0.15, 0.5])).fill({ color: p(0x18191c), alpha: 0.3 });
+        blob(g, r, 0x141518, p, 0.35, 7);
+        g.poly(uvPoly([0.2, 0.35, 0.8, 0.4, 0.75, 0.55, 0.15, 0.5])).fill({ color: p(0x1a1b1e), alpha: 0.28 });
       }
-      if (variant === 3) g.poly(uvPoly([0.3, 0.3, 0.7, 0.3, 0.7, 0.62, 0.3, 0.62])).fill({ color: p(shade(color, 0.85)), alpha: 0.55 });
+      if (variant === 3) g.poly(uvPoly([0.28, 0.28, 0.72, 0.28, 0.72, 0.65, 0.28, 0.65])).fill({ color: p(shade(color, 0.88)), alpha: 0.5 });
       if (variant === 4) {
-        const [x, y] = uv(0.5, 0.5);
-        g.ellipse(x, y, 7, 3.8).fill(p(0x28292d)).stroke({ width: 1.2, color: p(0x1a1b1e) });
-        g.ellipse(x, y, 4, 2.2).stroke({ width: 0.8, color: p(0x45474d) });
+        // Subtle tire skid / asphalt distress instead of repeating manholes
+        g.poly(uvPoly([0.15, 0.38, 0.85, 0.42, 0.82, 0.52, 0.12, 0.48])).fill({ color: p(0x161719), alpha: 0.35 });
       }
       return;
     }

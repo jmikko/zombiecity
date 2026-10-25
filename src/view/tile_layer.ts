@@ -31,7 +31,7 @@ export interface TileView extends ViewRect {
   angle: ViewAngle;
 }
 
-const FOG_TINT = toTint([FOG_BRIGHTNESS, FOG_BRIGHTNESS, FOG_BRIGHTNESS]);
+const FOG_TINT = toTint([FOG_BRIGHTNESS * 0.92, FOG_BRIGHTNESS * 1.04, FOG_BRIGHTNESS * 1.18]);
 const N_EDGE = TileFlags.WALL_NORTH | TileFlags.WINDOW_NORTH | TileFlags.DOOR_NORTH;
 const W_EDGE = TileFlags.WALL_WEST | TileFlags.WINDOW_WEST | TileFlags.DOOR_WEST;
 const STATE_INDEX: Record<WallState, number> = { solid: 0, window: 1, window_open: 2, window_broken: 3, door: 4, door_open: 5, door_broken: 6 };

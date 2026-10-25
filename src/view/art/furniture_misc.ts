@@ -120,35 +120,48 @@ const locker: Draw = (g, d, p) => {
 
 function canopy(g: Graphics, cx: number, cy: number, rad: number, color: number, p: Paint, seed: number): void {
   const r = artRng(seed);
-  for (let i = 0; i < 9; i++) {
+  // Deep ambient shadow underneath canopy
+  for (let i = 0; i < 10; i++) {
     const a = r() * Math.PI * 2;
-    const d = r() * rad * 0.55;
-    g.circle(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.6 + 3, rad * (0.45 + r() * 0.2)).fill(p(shade(color, 0.72)));
+    const d = r() * rad * 0.6;
+    g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.65 + 4, rad * (0.42 + r() * 0.18), rad * 0.32).fill(p(shade(color, 0.58)));
   }
-  for (let i = 0; i < 9; i++) {
+  // Midtone body foliage
+  for (let i = 0; i < 12; i++) {
     const a = r() * Math.PI * 2;
-    const d = r() * rad * 0.5;
-    g.circle(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.6, rad * (0.38 + r() * 0.18)).fill(p(shade(color, 0.95 + r() * 0.15)));
+    const d = r() * rad * 0.52;
+    g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.62 + 1, rad * (0.38 + r() * 0.16), rad * 0.28).fill(p(shade(color, 0.92 + r() * 0.18)));
   }
-  for (let i = 0; i < 5; i++) {
+  // Sunlit highlight clumps on top-left
+  for (let i = 0; i < 7; i++) {
     const d = r() * rad * 0.45;
-    g.circle(cx - rad * 0.25 + (r() - 0.5) * d, cy - rad * 0.3 + (r() - 0.5) * d * 0.5, rad * (0.2 + r() * 0.12)).fill(p(shade(color, 1.3)));
+    g.ellipse(cx - rad * 0.28 + (r() - 0.5) * d, cy - rad * 0.32 + (r() - 0.5) * d * 0.5, rad * (0.24 + r() * 0.14), rad * 0.18).fill(p(shade(color, 1.32)));
   }
 }
 
 const tree: Draw = (g, d, p) => {
   const h = d.height;
-  g.ellipse(0, 16, 10, 5).fill(p(0x3e2c1a));
-  g.poly([-4, 16, 4, 16, 3, -h + 34, -3, -h + 34]).fill(p(0x5a3e24));
-  g.poly([1, 16, 4, 16, 3, -h + 34, 1, -h + 34]).fill(p(0x3e2a18));
-  g.moveTo(0, -h + 40).lineTo(-10, -h + 28).moveTo(1, -h + 44).lineTo(11, -h + 32).stroke({ width: 2.5, color: p(0x5a3e24) });
-  canopy(g, 0, -h + 34, 22, d.color, p, 3);
-  canopy(g, -2, -h + 18, 15, shade(d.color, 1.05), p, 5);
+  // Ground contact shadow
+  g.ellipse(0, 16, 12, 6).fill(p(0x20160d));
+  // Bark trunk with root flare
+  g.poly([-6, 17, -2, 16, -2, -h + 34, 2, -h + 34, 2, 16, 6, 17, 3, 16, -3, 16]).fill(p(0x4a321d));
+  // Shaded trunk right-side
+  g.poly([0, 16, 5, 17, 3, 16, 2, -h + 34, 0, -h + 34]).fill(p(0x2f1f12));
+  // Bark groove texture
+  g.moveTo(-1, 16).lineTo(-1, -h + 36).stroke({ width: 0.9, color: p(0x24180e), alpha: 0.7 });
+  // Main supporting branches
+  g.moveTo(0, -h + 40).lineTo(-12, -h + 26).moveTo(1, -h + 44).lineTo(13, -h + 30).stroke({ width: 3, color: p(0x4a321d), cap: 'round' });
+  // Layered canopy masses
+  canopy(g, 0, -h + 34, 24, d.color, p, 3);
+  canopy(g, -3, -h + 17, 18, shade(d.color, 1.08), p, 5);
+  canopy(g, 5, -h + 24, 14, shade(d.color, 0.96), p, 7);
 };
 
 const bush: Draw = (g, d, p) => {
-  canopy(g, -6, 10, 11, d.color, p, 9);
-  canopy(g, 7, 12, 10, shade(d.color, 0.95), p, 11);
+  g.ellipse(0, 14, 14, 6).fill(p(0x1a2612));
+  canopy(g, -7, 10, 13, d.color, p, 9);
+  canopy(g, 7, 11, 12, shade(d.color, 0.96), p, 11);
+  canopy(g, 0, 7, 10, shade(d.color, 1.15), p, 13);
 };
 
 const pew: Draw = (g, d, p) => {

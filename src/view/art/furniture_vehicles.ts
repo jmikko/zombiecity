@@ -68,8 +68,12 @@ function drawSedanBase(g: Graphics, d: FurnitureDef, p: Paint, angle = 0, livery
     const s = faceS(cab);
     g.poly(wallQuad(s, 0.1, 0.44, 17, 27)).fill(p(GLASS));
     g.poly(wallQuad(s, 0.52, 0.88, 17, 27)).fill(p(GLASS));
+    g.poly(wallQuad(s, 0.12, 0.36, 20, 26)).fill({ color: 0xffffff, alpha: 0.2 });
+    g.poly(wallQuad(s, 0.54, 0.78, 20, 26)).fill({ color: 0xffffff, alpha: 0.2 });
+    g.poly(wallQuad(faceE(body), 0.08, 0.92, 4, 7)).fill(p(CHROME));
     if (fwd) {
       g.poly(wallQuad(faceE(cab), 0.12, 0.88, 17, 27)).fill(p(GLASS_FRONT));
+      g.poly(wallQuad(faceE(cab), 0.18, 0.65, 20, 26)).fill({ color: 0xffffff, alpha: 0.22 });
       g.poly(wallQuad(faceE(body), 0.15, 0.35, 8, 14)).fill(p(HEADLIGHT));
       g.poly(wallQuad(faceE(body), 0.65, 0.85, 8, 14)).fill(p(HEADLIGHT));
       g.poly(wallQuad(faceS(body), 0.05, 0.18, 8, 13)).fill(p(TAILLIGHT));
@@ -82,8 +86,12 @@ function drawSedanBase(g: Graphics, d: FurnitureDef, p: Paint, angle = 0, livery
     const e = faceE(cab);
     g.poly(wallQuad(e, 0.1, 0.44, 17, 27)).fill(p(GLASS));
     g.poly(wallQuad(e, 0.52, 0.88, 17, 27)).fill(p(GLASS));
+    g.poly(wallQuad(e, 0.12, 0.36, 20, 26)).fill({ color: 0xffffff, alpha: 0.2 });
+    g.poly(wallQuad(e, 0.54, 0.78, 20, 26)).fill({ color: 0xffffff, alpha: 0.2 });
+    g.poly(wallQuad(faceS(body), 0.08, 0.92, 4, 7)).fill(p(CHROME));
     if (fwd) {
       g.poly(wallQuad(faceS(cab), 0.12, 0.88, 17, 27)).fill(p(GLASS_FRONT));
+      g.poly(wallQuad(faceS(cab), 0.18, 0.65, 20, 26)).fill({ color: 0xffffff, alpha: 0.22 });
       g.poly(wallQuad(faceS(body), 0.15, 0.35, 8, 14)).fill(p(HEADLIGHT));
       g.poly(wallQuad(faceS(body), 0.65, 0.85, 8, 14)).fill(p(HEADLIGHT));
       g.poly(wallQuad(faceE(body), 0.05, 0.18, 8, 13)).fill(p(TAILLIGHT));
