@@ -69,6 +69,14 @@ export function startMeleeSwing(ctx: SimContext, h: Human): boolean {
   if (h.combat.cooldown > 0 || h.combat.windup > 0 || h.actor.dead || isProne(h.actor)) return false;
   const held = h.equipped;
   const weapon = meleeProfile(held);
+  if (weapon.ammoItem === 'Gasoline') {
+    if (h.loadedAmmo <= 0) {
+      h.combat.cooldown = 0.4;
+      if (h === ctx.state.player) message(ctx, '*sputter* Out of gasoline! Press R to refuel.', 'warn');
+      return false;
+    }
+    h.loadedAmmo = Math.max(0, h.loadedAmmo - 1);
+  }
   const duration = swingDuration(h, weapon);
   h.combat.windup = duration * IMPACT_FRACTION;
   h.combat.cooldown = duration;

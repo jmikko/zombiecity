@@ -9,6 +9,7 @@ import {
 import { countOf, removeItem, SCAVENGE_TIME, SCAVENGE_SOUND_RADIUS } from './inventory';
 import { addPlank, canBarricade, BARRICADE_TIME } from '../world/construction';
 import { finishReload, RELOAD_TIME, reloadAmount } from '../combat/firearms';
+import { weaponOf } from '../../data/items_registry';
 import { skillLevel } from './skills_tracker';
 import { skillsOf } from '../combat/combat_resolver';
 import { finishBuildCrate } from './carpentry';
@@ -41,11 +42,15 @@ export function startBarricade(h: Human, edge: TimedAction['edge']): void {
 }
 
 export function startReload(ctx: SimContext, h: Human): boolean {
+  const w = weaponOf(h.equipped);
   if (reloadAmount(h) <= 0) {
-    if (h === ctx.state.player) message(ctx, 'No ammunition to load.', 'warn');
+    if (h === ctx.state.player) {
+      message(ctx, w.ammoItem === 'Gasoline' ? 'No gasoline to refuel.' : 'No ammunition to load.', 'warn');
+    }
     return false;
   }
   startAction(h, { kind: 'RELOAD', duration: RELOAD_TIME });
+  if (h === ctx.state.player && w.ammoItem === 'Gasoline') message(ctx, 'Refueling with gasoline…');
   return true;
 }
 
@@ -118,8 +123,12 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       return;
     }
     case 'RELOAD': {
+      const w = weaponOf(h.equipped);
       const n = finishReload(h);
-      if (h === ctx.state.player && n > 0) message(ctx, `Reloaded ${n} rounds.`);
+      if (h === ctx.state.player && n > 0) {
+        if (w.ammoItem === 'Gasoline') message(ctx, `Refueled tank (+${n} fuel, ${h.loadedAmmo}/${w.magazine}).`, 'good');
+        else message(ctx, `Reloaded ${n} rounds.`);
+      }
       return;
     }
     case 'BUILD':

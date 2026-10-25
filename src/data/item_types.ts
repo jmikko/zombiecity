@@ -26,6 +26,7 @@ export interface WeaponStats {
   magazine?: number;
   spreadDeg?: number;    // firearm base scatter (half-angle)
   pellets?: number;
+  auto?: boolean;        // continuous repeat attack while holding fire/attack
 }
 
 /** Clothing / armour / bag worn in a slot. Defence values are block chances (0..1). */

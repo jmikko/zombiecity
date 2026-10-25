@@ -17,7 +17,7 @@ export const GUN_ITEMS: ItemDef[] = [
   },
   {
     id: 'MachinePistol', name: 'Machine Pistol', category: 'FIREARM', weight: 1.6, value: 45, stackable: false,
-    weapon: { kind: 'FIREARM', damage: 1.6, range: 16, arcDeg: 0, swingTime: 0.14, maxHits: 1, knockdown: 0.15, soundRadius: 85, ammoItem: 'Ammo9mm', magazine: 30, spreadDeg: 12.0 },
+    weapon: { kind: 'FIREARM', damage: 1.6, range: 16, arcDeg: 0, swingTime: 0.14, maxHits: 1, knockdown: 0.15, soundRadius: 85, ammoItem: 'Ammo9mm', magazine: 30, spreadDeg: 12.0, auto: true },
     description: 'Spray-and-pray secondary weapon with wild recoil and high burst DPS in panic encounters.',
   },
   {
@@ -42,12 +42,12 @@ export const GUN_ITEMS: ItemDef[] = [
   },
   {
     id: 'BullpupRifle', name: 'Bullpup Assault Rifle', category: 'FIREARM', weight: 3.4, value: 80, stackable: false,
-    weapon: { kind: 'FIREARM', damage: 2.6, range: 26, arcDeg: 0, swingTime: 0.22, maxHits: 1, knockdown: 0.3, soundRadius: 95, ammoItem: 'RifleAmmo', magazine: 30, spreadDeg: 3.5 },
+    weapon: { kind: 'FIREARM', damage: 2.6, range: 26, arcDeg: 0, swingTime: 0.22, maxHits: 1, knockdown: 0.3, soundRadius: 95, ammoItem: 'RifleAmmo', magazine: 30, spreadDeg: 3.5, auto: true },
     description: 'Compact service rifle featuring high maneuverability in tight hallways with standard assault-round lethality.',
   },
   {
     id: 'LightMachineGun', name: 'Light Machine Gun', category: 'FIREARM', weight: 8.5, value: 95, stackable: false,
-    weapon: { kind: 'FIREARM', damage: 3.5, range: 28, arcDeg: 0, swingTime: 0.18, maxHits: 1, knockdown: 0.6, soundRadius: 130, ammoItem: 'RifleAmmo', magazine: 100, spreadDeg: 8.0 },
+    weapon: { kind: 'FIREARM', damage: 3.5, range: 28, arcDeg: 0, swingTime: 0.18, maxHits: 1, knockdown: 0.6, soundRadius: 130, ammoItem: 'RifleAmmo', magazine: 100, spreadDeg: 8.0, auto: true },
     description: 'Squad automatic weapon fed by 100-round belts to lay down suppressive fire through dense zombie hordes.',
   },
   {
@@ -83,7 +83,7 @@ export const GUN_ITEMS: ItemDef[] = [
   },
   {
     id: 'NailGun', name: 'Pneumatic Nail Gun', category: 'FIREARM', weight: 2.8, value: 40, stackable: false,
-    weapon: { kind: 'FIREARM', damage: 1.1, range: 10, arcDeg: 0, swingTime: 0.25, maxHits: 1, knockdown: 0.1, soundRadius: 12, ammoItem: 'Nails', magazine: 30, spreadDeg: 7.0 },
+    weapon: { kind: 'FIREARM', damage: 1.1, range: 10, arcDeg: 0, swingTime: 0.25, maxHits: 1, knockdown: 0.1, soundRadius: 12, ammoItem: 'Nails', magazine: 30, spreadDeg: 7.0, auto: true },
     description: 'Construction tool modified for self-defense, driving heavy framing nails quietly at point-blank range.',
   },
   {
@@ -108,7 +108,7 @@ export const GUN_ITEMS: ItemDef[] = [
   },
   {
     id: 'RivetGun', name: 'Industrial Rivet Gun', category: 'FIREARM', weight: 3.0, value: 45, stackable: false,
-    weapon: { kind: 'FIREARM', damage: 2.2, range: 8, arcDeg: 0, swingTime: 0.35, maxHits: 1, knockdown: 0.4, soundRadius: 18, ammoItem: 'SteelRivets', magazine: 15, spreadDeg: 6.0 },
+    weapon: { kind: 'FIREARM', damage: 2.2, range: 8, arcDeg: 0, swingTime: 0.35, maxHits: 1, knockdown: 0.4, soundRadius: 18, ammoItem: 'SteelRivets', magazine: 15, spreadDeg: 6.0, auto: true },
     description: 'Pneumatic fastener firing heavy steel rivets at high velocity into armor plating or skulls at point-blank range.',
   },
   // ---- Ammunition ----

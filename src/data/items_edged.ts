@@ -176,17 +176,17 @@ export const EDGED_ITEMS: ItemDef[] = [
   },
   {
     id: 'Chainsaw', name: 'Chainsaw', category: 'WEAPON', weight: 6.2, value: 65, stackable: false,
-    weapon: { kind: 'BLADE', damage: 3.5, range: 1.3, arcDeg: 100, swingTime: 0.4, maxHits: 3, knockdown: 0.7, soundRadius: 70 },
+    weapon: { kind: 'BLADE', damage: 3.5, range: 1.3, arcDeg: 100, swingTime: 0.25, maxHits: 3, knockdown: 0.7, soundRadius: 70, ammoItem: 'Gasoline', magazine: 25, auto: true },
     maxCondition: 80, description: 'Two-stroke gas-powered forestry saw with a roaring spinning chain that shreds hordes while drinking gasoline.',
   },
   {
     id: 'ConcreteSaw', name: 'Industrial Concrete Saw', category: 'WEAPON', weight: 8.5, value: 70, stackable: false,
-    weapon: { kind: 'BLADE', damage: 3.2, range: 1.25, arcDeg: 95, swingTime: 0.5, maxHits: 2, knockdown: 0.65, soundRadius: 65 },
+    weapon: { kind: 'BLADE', damage: 3.2, range: 1.25, arcDeg: 95, swingTime: 0.3, maxHits: 2, knockdown: 0.65, soundRadius: 65, ammoItem: 'Gasoline', magazine: 20, auto: true },
     maxCondition: 90, description: 'Heavy circular blade saw that chews through rebar, steel padlocks, and infected torsos with showering sparks.',
   },
   {
     id: 'RotaryLawnEdger', name: 'Rotary Lawn Edger', category: 'WEAPON', weight: 5.5, value: 35, stackable: false,
-    weapon: { kind: 'BLADE', damage: 2.2, range: 1.35, arcDeg: 90, swingTime: 0.7, maxHits: 2, knockdown: 0.85, soundRadius: 55 },
+    weapon: { kind: 'BLADE', damage: 2.2, range: 1.35, arcDeg: 90, swingTime: 0.35, maxHits: 2, knockdown: 0.85, soundRadius: 55, ammoItem: 'Gasoline', magazine: 15, auto: true },
     maxCondition: 60, description: 'Gas-powered steel wheeled blade used to trim turf lines, repurposed for low sweeping attacks to sever zombie ankles.',
   },
 ];

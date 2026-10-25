@@ -5,6 +5,8 @@ import { applyUiCommand } from '../src/sim/entities/ui_commands';
 import { EventBus } from '../src/core/event_bus';
 import type { SimEvents } from '../src/sim/events';
 import { FloorMat } from '../src/data/materials';
+import { ITEMS } from '../src/data/items_registry';
+import { isVehicleUnlocked } from '../src/sim/entities/vehicle';
 
 describe('Tutorial & Audio Training Range', () => {
   it('builds flat grass training ground with shelter and supplies', () => {
@@ -21,6 +23,26 @@ describe('Tutorial & Audio Training Range', () => {
     expect(res.containers[0]!.loot.some((item) => item.itemId === 'Pistol9mm')).toBe(true);
   });
 
+  it('contains all weapons and plenty of ammo in the tutorial supply chest', () => {
+    const res = buildTutorialMap();
+    expect(res.containers.length).toBe(1);
+    const chest = res.containers[0]!;
+    expect(chest.name).toBe('Supply Chest');
+
+    const lootItemIds = new Set(chest.loot.map((i) => i.itemId));
+    const lootMap = new Map(chest.loot.map((i) => [i.itemId, i.count]));
+
+    for (const [id, def] of ITEMS) {
+      if (def.category === 'FIREARM' || def.category === 'WEAPON') {
+        expect(lootItemIds.has(id)).toBe(true);
+      }
+      if (def.category === 'FIREARM' && def.weapon?.ammoItem) {
+        expect(lootItemIds.has(def.weapon.ammoItem)).toBe(true);
+        expect(lootMap.get(def.weapon.ammoItem)!).toBeGreaterThanOrEqual(100);
+      }
+    }
+  });
+
   it('creates clean game state with 0 default zombies or hordes', () => {
     const state = createGameState({
       seed: 42,
@@ -31,6 +53,33 @@ describe('Tutorial & Audio Training Range', () => {
     expect(state.zombies.length).toBe(0);
     expect(state.director.hordes.length).toBe(0);
     expect(state.player.actor.pos).toEqual({ x: 16, y: 16, z: 0 });
+  });
+
+  it('parks all 5 vehicle types with full fuel and grants player all keys in tutorial', () => {
+    const res = buildTutorialMap();
+    expect(res.vehicleSpawns).toBeDefined();
+    expect(res.vehicleSpawns!.length).toBe(5);
+    const types = res.vehicleSpawns!.map((v) => v.type);
+    expect(types).toContain('SEDAN');
+    expect(types).toContain('POLICE_CRUISER');
+    expect(types).toContain('PICKUP');
+    expect(types).toContain('VAN');
+    expect(types).toContain('ARMY_TRUCK');
+
+    const state = createGameState({
+      seed: 42,
+      map: 'tutorial',
+      mode: 'SANDBOX',
+    });
+
+    expect(state.vehicles.length).toBe(5);
+    const keyCount = state.player.inventory.items.filter((i) => i.itemId === 'CarKey').length;
+    expect(keyCount).toBeGreaterThanOrEqual(5);
+
+    for (const v of state.vehicles) {
+      expect(v.fuel).toBeGreaterThan(0);
+      expect(isVehicleUnlocked(state.player, v)).toBe(true);
+    }
   });
 
   it('spawns training zombies on demand and clears them via UI commands', () => {

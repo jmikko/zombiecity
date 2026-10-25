@@ -151,7 +151,7 @@ export class ActorLayer {
     if (vv.root.parent !== container) container.addChild(vv.root);
 
     vv.gfx.clear();
-    const fKey = v.type === 'POLICE_CRUISER' ? 'CAR_POLICE' : v.type === 'VAN' ? 'VAN' : v.type === 'PICKUP' ? 'TRUCK' : 'CAR';
+    const fKey = v.type === 'POLICE_CRUISER' ? 'CAR_POLICE' : v.type === 'VAN' ? 'VAN' : (v.type === 'PICKUP' || v.type === 'ARMY_TRUCK') ? 'TRUCK' : 'CAR';
     const def = furnitureByKey(fKey);
     const draw = VEHICLE_DRAWS[fKey] ?? drawSedan;
     const tint = lightAt(v.x, v.y, v.z);
@@ -206,7 +206,7 @@ export class ActorLayer {
     v.swingDur = h.combat.windup > 0 ? sw.duration : h.combat.cooldown > 0 ? v.swingDur : 0;
     const w = weaponOf(h.equipped);
     const kind = weaponArtFor(h.equipped);
-    const firearm = w.kind !== 'FIREARM' ? 'none' : kind === 'shotgun' ? 'long' : 'pistol';
+    const firearm = w.kind !== 'FIREARM' ? 'none' : (kind === 'shotgun' || kind === 'rifle' || kind === 'machinegun' || kind === 'bow' || kind === 'crossbow') ? 'long' : 'pistol';
     const carrying = isPlayer && !!(h as { carrying?: unknown }).carrying;
     const pose = this.pose(v, a, { zombie: false, crawler: false, swing: sw.progress, lunge: -1, firearm, carrying, screaming: false });
     this.paint(v, a, pose, a.dead ? 'none' : kind, lightAt, angle);

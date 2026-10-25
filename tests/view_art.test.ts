@@ -124,3 +124,33 @@ describe('furniture art coverage', () => {
     expect(foundVehicleKeys.size).toBeGreaterThanOrEqual(4);
   });
 });
+
+describe('character art rendering', () => {
+  it('generates contexts across human and zombie looks for all layers and facings', async () => {
+    const { CharacterArt, LAYERS } = await import('../src/view/art/character_art');
+    const art = new CharacterArt();
+    const humanLook = { build: 'HUMAN' as const, zombie: false, hair: 0, stains: 0 };
+    const zombieLook = { build: 'SHAMBLER' as const, zombie: true, hair: 1, stains: 2 };
+    for (const look of [humanLook, zombieLook, { ...humanLook, hair: 2 }, { ...humanLook, hair: 3 }]) {
+      for (const dir of [0, 1, 5, 6, 7]) {
+        for (const layer of LAYERS) {
+          const ctx = art.layer(look, 'idle', 0, dir, layer);
+          expect(ctx).toBeDefined();
+        }
+      }
+    }
+    expect(art.size).toBeGreaterThan(0);
+    art.destroy();
+  });
+
+  it('every weapon in the item registry has a distinct graphics art mapping', async () => {
+    const { ITEMS } = await import('../src/data/items_registry');
+    const { weaponArtFor } = await import('../src/view/art/weapon_art');
+    for (const [id, def] of ITEMS) {
+      if (def.category === 'WEAPON' || def.category === 'FIREARM' || def.weapon || def.throwable) {
+        const art = weaponArtFor(id);
+        expect(art, `Weapon ${id} should have valid graphics art`).not.toBe('none');
+      }
+    }
+  });
+});

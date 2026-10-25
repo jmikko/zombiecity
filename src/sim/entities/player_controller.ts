@@ -157,8 +157,9 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
   if (intent.toggleLight) toggleFlashlight(ctx, p);
   if (intent.grab) grabOrPlace(ctx, p);
   if (hauling) { updateAction(ctx, p, dt); return; }
-  if (intent.attack && !p.action) {
-    const w = weaponOf(p.equipped);
+  const w = weaponOf(p.equipped);
+  const shouldAttack = (intent.attack || (intent.attackHeld && !!w.auto)) && p.combat.cooldown <= 0;
+  if (shouldAttack && !p.action) {
     const throwable = p.equipped ? ITEMS.get(p.equipped)?.throwable : undefined;
     if (throwable && stance === 'AIM_STANCE' && intent.aimAt) throwEquipped(ctx, p, intent.aimAt);
     else if (w.kind === 'FIREARM' && stance === 'AIM_STANCE') fireWeapon(ctx, p, true);

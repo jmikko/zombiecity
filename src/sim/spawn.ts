@@ -7,6 +7,7 @@ import type { MapResult } from './world/map_types';
 import { furnitureDef } from '../data/furniture_registry';
 import { createPlayer, createNpc, spawnZombie } from './spawn_entities';
 import { createHorde } from './ai/meta_director';
+import { createVehicle } from './entities/vehicle';
 import { EventBus } from '../core/event_bus';
 import type { SimEvents } from './events';
 import type { ZombieType } from '../data/zombies_registry';
@@ -61,7 +62,7 @@ export function createGameState(opts: NewGameOptions): GameState {
   for (const c of map.containers) {
     const def = furnitureDef(map.world.get('furnitureId', c.x, c.y, c.z));
     state.containers.push({
-      id: allocId(state), x: c.x, y: c.y, z: c.z, name: def?.container ?? def?.name ?? 'Container',
+      id: allocId(state), x: c.x, y: c.y, z: c.z, name: c.name ?? def?.container ?? def?.name ?? 'Container',
       items: c.loot.map((s) => ({ ...s })), searched: false,
     });
   }
@@ -70,6 +71,17 @@ export function createGameState(opts: NewGameOptions): GameState {
   }
   if (opts.spawnNpcs !== false) {
     for (const n of map.npcSpawns) createNpc(state, { x: n.x, y: n.y, z: n.z }, n.archetype as NpcArchetype).groupId = n.groupId ?? 0;
+  }
+  if (map.vehicleSpawns) {
+    for (const v of map.vehicleSpawns) {
+      const veh = createVehicle(state, v.type, { x: v.x, y: v.y, z: v.z ?? 0 }, v.key ?? true, v.fuelFraction ?? 1.0);
+      if (v.angle !== undefined) veh.angle = v.angle;
+    }
+  }
+  if (opts.map === 'tutorial') {
+    for (let i = 0; i < 5; i++) {
+      state.player.inventory.items.push({ itemId: 'CarKey', count: 1 });
+    }
   }
   const hordes = opts.hordes ?? (opts.map === 'tutorial' ? 0 : opts.map === 'neighborhood' ? 3 : 2);
   const ctx = { state, bus: new EventBus<SimEvents>() };

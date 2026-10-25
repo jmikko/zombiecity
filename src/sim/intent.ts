@@ -19,6 +19,7 @@ export interface PlayerIntent {
   sneak: boolean;
   aim: boolean;           // right mouse held
   attack: boolean;        // left click
+  attackHeld?: boolean;    // left click held down (continuous firing / sawing)
   shove: boolean;         // space
   interact: boolean;      // E
   barricade: boolean;     // B
@@ -76,7 +77,7 @@ export type UiCommand =
 
 export function emptyIntent(): PlayerIntent {
   return {
-    moveX: 0, moveY: 0, sprint: false, sneak: false, aim: false, attack: false, shove: false,
+    moveX: 0, moveY: 0, sprint: false, sneak: false, aim: false, attack: false, attackHeld: false, shove: false,
     interact: false, barricade: false, reload: false, toggleLight: false, grab: false, lock: false,
     vehicle: false, siren: false, driveThrottle: 0, driveSteer: 0, aimAt: null, commands: [],
   };

@@ -69,7 +69,11 @@ export class HudOverlay {
         (extra.perf ? `<div class="clock-sub perf">${esc(extra.perf)}</div>` : '') : ''));
     const w = weaponOf(p.equipped);
     const name = p.equipped ? ITEMS.get(p.equipped)?.name ?? p.equipped : 'Fists';
-    const ammo = w.kind === 'FIREARM' && w.ammoItem ? ` · ${p.loadedAmmo}/${w.magazine} (+${countOf(p.inventory.items, w.ammoItem)})` : '';
+    const ammo = w.ammoItem
+      ? (w.ammoItem === 'Gasoline'
+        ? ` · ⛽ ${p.loadedAmmo}/${w.magazine} fuel`
+        : ` · ${p.loadedAmmo}/${w.magazine} (+${countOf(p.inventory.items, w.ammoItem)})`)
+      : '';
     const held = equippedStack(p);
     const cond = held ? conditionFraction(held) : null;
     const condLine = cond === null ? '' : `<div class="weapon-cond"><span class="dim">condition</span>${conditionBar(cond)}${cond <= CRITICAL_CONDITION ? ' <span class="bad">about to break!</span>' : cond <= LOW_CONDITION ? ' <span class="warnc">worn — repair it</span>' : ''}</div>`;

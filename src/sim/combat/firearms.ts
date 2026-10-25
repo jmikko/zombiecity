@@ -142,10 +142,15 @@ export function fireWeapon(ctx: SimContext, h: Human, includeHumans: boolean): b
   return true;
 }
 
-/** Rounds that a reload would move from inventory into the magazine. */
+/** Rounds or fuel units that a reload would move from inventory into the magazine/tank. */
 export function reloadAmount(h: Human): number {
   const weapon = weaponOf(h.equipped);
-  if (weapon.kind !== 'FIREARM' || !weapon.ammoItem || !weapon.magazine) return 0;
+  if (!weapon.ammoItem || !weapon.magazine) return 0;
+  if (weapon.ammoItem === 'Gasoline') {
+    return h.loadedAmmo < weapon.magazine && countOf(h.inventory.items, 'Gasoline') > 0
+      ? weapon.magazine - h.loadedAmmo
+      : 0;
+  }
   return Math.min(weapon.magazine - h.loadedAmmo, countOf(h.inventory.items, weapon.ammoItem));
 }
 
@@ -154,6 +159,12 @@ export function finishReload(h: Human): number {
   const weapon = weaponOf(h.equipped);
   const n = reloadAmount(h);
   if (n <= 0 || !weapon.ammoItem) return 0;
+  if (weapon.ammoItem === 'Gasoline') {
+    removeItem(h.inventory.items, 'Gasoline', 1);
+    const added = (weapon.magazine ?? 25) - h.loadedAmmo;
+    h.loadedAmmo = weapon.magazine ?? 25;
+    return added;
+  }
   removeItem(h.inventory.items, weapon.ammoItem, n);
   h.loadedAmmo += n;
   return n;

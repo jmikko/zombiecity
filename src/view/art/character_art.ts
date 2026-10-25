@@ -135,7 +135,7 @@ export class CharacterArt {
         hand(sides[0]!);
         limb(c, [P.neck, [P.neck[0], P.neck[1] - 2, 0]], 3.5, 0xe8e8e8);
         c.circle(P.head[0], P.head[1], b.head).fill(0xffffff).stroke({ width: 1.3, color: OUT });
-        c.ellipse(P.head[0], P.head[1] + b.head * 0.42, b.head * 0.72, b.head * 0.4).fill(0xdedede);
+        c.ellipse(P.head[0], P.head[1] + b.head * 0.55, b.head * 0.65, b.head * 0.35).fill(0xdedede);
         if (look.zombie) {
           c.ellipse(P.head[0], P.head[1] - 0.5, b.head * 0.65, b.head * 0.45).fill(0xcccccc);
         }
@@ -144,15 +144,49 @@ export class CharacterArt {
       }
       case 'hair': {
         if (look.hair === 2) break; // bald
-        const back = project([s.head[0] - 0.035, 0, s.head[2] + 2], a);
-        const r = b.head * (look.hair === 1 ? 1.05 : 0.95);
+        const facing = Math.cos(a) + Math.sin(a);
         if (look.zombie && look.hair !== 3) {
           const rr = artRng(look.hair + 5);
-          for (let i = 0; i < 4; i++) c.circle(back[0] + (rr() - 0.5) * 6, back[1] - 2 + (rr() - 0.5) * 3, 2.2).fill(0xffffff);
-        } else {
+          for (let i = 0; i < 4; i++) c.circle(P.head[0] + (rr() - 0.5) * 6, P.head[1] - 2 + (rr() - 0.5) * 3, 1.8).fill(0xffffff);
+          break;
+        }
+        if (facing < -0.2) {
+          const back = project([s.head[0] - 0.035, 0, s.head[2] + 1.5], a);
+          const r = b.head * (look.hair === 1 ? 1.05 : 0.98);
           c.circle(back[0], back[1], r).fill(0xffffff);
           if (look.hair === 1) c.ellipse(back[0], back[1] + 5, r * 0.85, 6).fill(0xffffff);
-          if (look.hair === 3) c.ellipse(back[0], back[1] - 2, r * 1.15, r * 0.55).fill(0xffffff);
+          if (look.hair === 3) c.ellipse(back[0], back[1] - 1.5, r * 1.1, r * 0.55).fill(0xffffff);
+        } else if (facing <= 0.5) {
+          if (look.hair === 0 || look.hair === 1) {
+            c.ellipse(P.head[0] - 1.8, P.head[1] - 2.2, 4.4, 3.6).fill(0xffffff);
+            c.ellipse(P.head[0] - 3.2, P.head[1] + 1.2, 2.2, 2.8).fill(0xffffff);
+            c.rect(P.head[0] - 0.6, P.head[1] - 1.0, 1.4, 2.4).fill(0xffffff);
+            if (look.hair === 1) c.ellipse(P.head[0] - 2.8, P.head[1] + 4.5, 2.2, 5.5).fill(0xffffff);
+          } else if (look.hair === 3) {
+            c.ellipse(P.head[0] - 1.5, P.head[1] - 2.5, 4.6, 3.2).fill(0xffffff);
+            c.poly([
+              P.head[0] + 0.8, P.head[1] - 2.2,
+              P.head[0] + 6.6, P.head[1] - 1.0,
+              P.head[0] + 6.2, P.head[1] - 0.2,
+              P.head[0] + 1.0, P.head[1] - 1.2,
+            ]).fill(0xffffff);
+            c.ellipse(P.head[0] - 4.8, P.head[1] + 0.4, 1.5, 0.9).fill(0x2a2a2a);
+          }
+        } else {
+          const top = project([s.head[0] - 0.02, 0, s.head[2] + 2.8], a);
+          if (look.hair === 0) {
+            c.ellipse(top[0], top[1], b.head * 1.02, 2.8).fill(0xffffff);
+            c.ellipse(P.head[0] - b.head * 0.8, P.head[1] - 0.5, 1.4, 2.5).fill(0xffffff);
+            c.ellipse(P.head[0] + b.head * 0.8, P.head[1] - 0.5, 1.4, 2.5).fill(0xffffff);
+          } else if (look.hair === 1) {
+            c.ellipse(top[0], top[1], b.head * 1.04, 3.0).fill(0xffffff);
+            c.ellipse(P.head[0] - b.head * 0.85, P.head[1] + 3, 1.8, 5.0).fill(0xffffff);
+            c.ellipse(P.head[0] + b.head * 0.85, P.head[1] + 3, 1.8, 5.0).fill(0xffffff);
+          } else if (look.hair === 3) {
+            c.ellipse(top[0], top[1], b.head * 1.05, 3.0).fill(0xffffff);
+            const brim = project([s.head[0] + 0.07, 0, s.head[2] + 1.2], a);
+            c.ellipse(brim[0], brim[1], 4.2, 1.5).fill(0xffffff);
+          }
         }
         break;
       }
@@ -162,20 +196,45 @@ export class CharacterArt {
           c.ellipse(P[`ft${sd}`][0], P[`ft${sd}`][1] - 0.4, 3.0, 1.4).fill(near(sd) ? 0x3a3632 : 0x22201c);
         }
         const facing = Math.cos(a) + Math.sin(a);
-        if (facing > -0.1 && s.head[2] > 20) {
-          for (const r of [-0.025, 0.025]) {
-            const e = project([s.head[0] + 0.05, r, s.head[2] + 1], a);
+        if (facing >= -0.2 && s.head[2] > 20) {
+          if (facing <= 0.5) {
             if (look.zombie) {
-              c.circle(e[0], e[1], 1.2).fill({ color: 0xcc2211, alpha: 0.9 });
-              c.circle(e[0], e[1], 0.6).fill(0xffd0b0);
+              c.ellipse(P.head[0] + 2.5, P.head[1] + 0.2, 1.2, 0.8).fill(0x280c0a);
+              c.circle(P.head[0] + 2.6, P.head[1] + 0.2, 0.5).fill(0xd0caa4);
+              c.ellipse(P.head[0] + 3.2, P.head[1] + 3.0, 1.6, 1.0).fill(0x2a0808);
             } else {
-              c.circle(e[0], e[1], 1.1).fill(0x1a1a1a);
-              c.circle(e[0] - 0.3, e[1] - 0.3, 0.4).fill(0xffffff);
+              c.ellipse(P.head[0] + 2.5, P.head[1] + 0.2, 1.0, 0.65).fill(0x281c16);
+              c.circle(P.head[0] + 2.6, P.head[1] + 0.2, 0.55).fill(0x11100e);
+              c.moveTo(P.head[0] + 3.4, P.head[1] - 1.3).lineTo(P.head[0] + 1.4, P.head[1] - 1.7).stroke({ width: 0.9, color: 0x241a12, cap: 'round' });
+              c.moveTo(P.head[0] + 3.4, P.head[1] + 0.4).lineTo(P.head[0] + 4.6, P.head[1] + 1.3).stroke({ width: 0.8, color: 0x36281e, cap: 'round' });
+              c.moveTo(P.head[0] + 2.2, P.head[1] + 3.0).lineTo(P.head[0] + 4.2, P.head[1] + 3.0).stroke({ width: 0.8, color: 0x301e16, cap: 'round' });
+              c.moveTo(P.head[0] - 0.2, P.head[1] + 2.4).lineTo(P.head[0] + 2.6, P.head[1] + 4.8).stroke({ width: 0.8, color: 0x2a1c14, alpha: 0.35, cap: 'round' });
             }
-          }
-          if (look.build === 'SCREAMER' || look.zombie) {
-            const m = project([s.head[0] + 0.05, 0, s.head[2] - 3], a);
-            c.ellipse(m[0], m[1], look.build === 'SCREAMER' ? 2.2 : 1.4, look.build === 'SCREAMER' ? 3 : 0.9).fill(0x2a0808);
+          } else {
+            for (const r of [-0.042, 0.042]) {
+              const e = project([s.head[0] + 0.045, r, s.head[2] + 0.4], a);
+              if (look.zombie) {
+                c.ellipse(e[0], e[1], 1.3, 0.85).fill(0x280c0a);
+                c.circle(e[0], e[1], 0.55).fill(0xd0caa4);
+                c.circle(e[0], e[1], 0.25).fill(0x1a0808);
+              } else {
+                c.ellipse(e[0], e[1], 1.1, 0.7).fill(0x281c16);
+                c.circle(e[0], e[1], 0.6).fill(0x11100e);
+                const bIn = project([s.head[0] + 0.05, r * 0.4, s.head[2] + 1.5], a);
+                const bOut = project([s.head[0] + 0.035, r * 1.25, s.head[2] + 1.8], a);
+                c.moveTo(bIn[0], bIn[1]).lineTo(bOut[0], bOut[1]).stroke({ width: 0.9, color: 0x241a12, cap: 'round' });
+              }
+            }
+            if (look.build === 'SCREAMER' || look.zombie) {
+              const m = project([s.head[0] + 0.05, 0, s.head[2] - 3], a);
+              c.ellipse(m[0], m[1], look.build === 'SCREAMER' ? 2.2 : 1.4, look.build === 'SCREAMER' ? 3 : 0.9).fill(0x2a0808);
+            } else {
+              const nTop = project([s.head[0] + 0.05, 0, s.head[2] + 0.8], a);
+              const nTip = project([s.head[0] + 0.07, 0, s.head[2] - 1.2], a);
+              c.moveTo(nTop[0], nTop[1]).lineTo(nTip[0], nTip[1]).stroke({ width: 0.9, color: 0x36281e, cap: 'round' });
+              const m = project([s.head[0] + 0.05, 0, s.head[2] - 2.8], a);
+              c.moveTo(m[0] - 0.9, m[1]).lineTo(m[0] + 0.9, m[1]).stroke({ width: 0.8, color: 0x301e16, cap: 'round' });
+            }
           }
         }
         if (look.zombie) {

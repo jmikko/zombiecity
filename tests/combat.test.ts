@@ -145,6 +145,57 @@ describe('9mm pistol', () => {
     expect(p.loadedAmmo).toBe(15);
     expect(p.inventory.items.find((s) => s.itemId === 'Ammo9mm')!.count).toBe(5);
   });
+
+  it('machine guns fire continuously in repetition while attack is held', () => {
+    const sim = quietSim();
+    give(sim, 'LightMachineGun');
+    give(sim, 'RifleAmmo', 100);
+    const p = sim.state.player;
+    p.equipped = 'LightMachineGun';
+    run(sim, 1, { reload: true });
+    run(sim, 120);
+    expect(p.loadedAmmo).toBe(100);
+
+    let shotsFired = 0;
+    sim.bus.on('SHOT_FIRED', () => { shotsFired++; });
+
+    // Hold aim and hold attack continuously for 60 ticks (1 second)
+    for (let t = 0; t < 60; t++) {
+      run(sim, 1, { aim: true, aimAt: EAST, attackHeld: true });
+    }
+    // LMG swingTime is 0.18s -> approx 5-6 shots in 1 second
+    expect(shotsFired).toBeGreaterThanOrEqual(4);
+    expect(p.loadedAmmo).toBe(100 - shotsFired);
+  });
+
+  it('chainsaw continuously saws while attack is held and consumes fuel', () => {
+    const sim = quietSim();
+    placePlayer(sim, 5.5, 5.5);
+    give(sim, 'Chainsaw');
+    give(sim, 'Gasoline', 1);
+    const p = sim.state.player;
+    p.equipped = 'Chainsaw';
+
+    // Refuel chainsaw with gasoline
+    run(sim, 1, { reload: true });
+    run(sim, 120);
+    expect(p.loadedAmmo).toBe(25); // full 25 fuel units
+
+    const z1 = addZombie(sim, 6.5, 5.5);
+    const z2 = addZombie(sim, 6.5, 5.5);
+    let hits = 0;
+    sim.bus.on('MELEE_HIT', () => { hits++; });
+
+    // Hold attack continuously for 60 ticks
+    for (let t = 0; t < 60; t++) {
+      run(sim, 1, { aimAt: EAST, attackHeld: true });
+    }
+    // Chainsaw swingTime is 0.25s -> multiple swings, kills zombie and burns fuel
+    expect(hits).toBeGreaterThanOrEqual(2);
+    expect(p.loadedAmmo).toBeLessThan(25);
+    expect(z1.actor.dead).toBe(true);
+    expect(z2.hp).toBeLessThan(z2.maxHp);
+  });
 });
 
 describe('zombie wounds', () => {

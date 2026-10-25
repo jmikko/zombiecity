@@ -19,6 +19,7 @@ export class InputController {
   private mouse: Vec2 = { x: 0, y: 0 };
   private rmb = false;
   private lmbPressed = false;
+  private lmbHeld = false;
   private lmbWhileAiming = false;
   private pending: UiCommand[] = [];
   sneakToggle = false;
@@ -40,7 +41,7 @@ export class InputController {
       if (e.code === this.bindings.sneak && !e.repeat) this.sneakToggle = !this.sneakToggle;
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
-    window.addEventListener('blur', () => { this.down.clear(); this.rmb = false; });
+    window.addEventListener('blur', () => { this.down.clear(); this.rmb = false; this.lmbHeld = false; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointermove', (e) => this.trackMouse(e));
     // mousedown (not pointerdown): chorded buttons, e.g. LMB while RMB is held to aim,
@@ -50,10 +51,14 @@ export class InputController {
       if (e.button === 2) this.rmb = true;
       if (e.button === 0) {
         this.lmbPressed = true;
+        this.lmbHeld = true;
         this.lmbWhileAiming = this.rmb;
       }
     });
-    window.addEventListener('mouseup', (e) => { if (e.button === 2) this.rmb = false; });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 2) this.rmb = false;
+      if (e.button === 0) this.lmbHeld = false;
+    });
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.onWheel(e.deltaY); }, { passive: false });
   }
 
@@ -70,6 +75,7 @@ export class InputController {
   clearLatched(): void {
     this.latched.clear();
     this.lmbPressed = false;
+    this.lmbHeld = false;
   }
 
   /** Queue a UI command for the next tick. */
@@ -115,6 +121,7 @@ export class InputController {
     it.sneak = this.sneakToggle && !it.sprint;
     it.aim = this.rmb || (this.lmbPressed && this.lmbWhileAiming);
     it.attack = this.lmbPressed;
+    it.attackHeld = this.lmbHeld;
     this.lmbPressed = false;
     it.shove = this.take('shove');
     it.interact = this.take('interact');

@@ -57,6 +57,7 @@ export function applyGamepad(
   // RT -> Attack
   if (pad.buttons[GAMEPAD_BUTTONS.RT]) {
     intent.attack = true;
+    intent.attackHeld = true;
   }
 
   // A -> Interact
