@@ -18,6 +18,7 @@ import { MenuUi, fmtSurvived } from './view/ui/menu_ui';
 import { WorldMapUi } from './view/ui/world_map_ui';
 import { PauseUi } from './view/ui/pause_ui';
 import { JournalUi } from './view/ui/journal_ui';
+import { CompendiumUi } from './view/ui/compendium_ui';
 import { HintsUi } from './view/ui/hints_ui';
 import { SettingsForm } from './view/ui/settings_ui';
 import { TutorialRangeUi } from './view/ui/tutorial_ui';
@@ -42,7 +43,7 @@ class Game {
   sim: Simulation | null = null;
   input!: InputController; hud!: HudOverlay; body!: BodyDiagramUi; inv!: InventoryUi;
   char!: CharacterUi; menu!: MenuUi; map!: WorldMapUi; pause!: PauseUi;
-  journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi;
+  journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi; guide!: CompendiumUi;
   paused = false; private acc = 0; private uiTimer = 0; private mapRefresh = 0;
   private fps = 60; private endShown = false; private autosavedDay = 0;
 
@@ -57,7 +58,8 @@ class Game {
     this.inv = new InventoryUi(ui, send);
     this.char = new CharacterUi(ui);
     this.map = new WorldMapUi(ui);
-    this.journal = new JournalUi(ui);
+    this.journal = new JournalUi(ui, () => this.guide.toggle());
+    this.guide = new CompendiumUi(ui);
     this.hints = new HintsUi(ui, () => this.prefs);
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
     this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
@@ -115,7 +117,7 @@ class Game {
     if (this.sim && !this.sim.state.gameOver) void this.saveTo('auto', true);
     this.sim = null;
     this.tutorialRange.hide();
-    for (const p of [this.body, this.char, this.map, this.journal]) p.toggle(false);
+    for (const p of [this.body, this.char, this.map, this.journal, this.guide]) p.toggle(false);
     this.inv.close();
     void this.menu.showTitle();
   }
@@ -164,7 +166,7 @@ class Game {
     if (this.settings.capturing) return this.settings.captureKey(code);
     if (this.menu.open) return false;
     if (code === 'Escape') {
-      const panels = [this.body, this.char, this.map, this.journal];
+      const panels = [this.body, this.char, this.map, this.journal, this.guide];
       if (panels.some((p) => p.open) || this.inv.open) { for (const p of panels) p.toggle(false); this.inv.close(); }
       else this.pause.toggle();
       return true;
@@ -183,6 +185,7 @@ class Game {
       case 'character': this.char.toggle(); return true;
       case 'map': this.map.toggle(); this.mapRefresh = 0; return true;
       case 'journal': this.journal.toggle(); return true;
+      case 'guide': this.guide.toggle(); return true;
       case 'trade': {
         const npc = this.sim && nearestTalkableNpc(this.sim.state);
         if (npc) this.inv.showTrade(npc.actor.id);

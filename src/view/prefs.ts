@@ -5,7 +5,7 @@
 
 export type ActionId =
   | 'up' | 'down' | 'left' | 'right' | 'sprint' | 'sneak' | 'interact' | 'barricade' | 'reload' | 'flashlight'
-  | 'grab' | 'lock' | 'shove' | 'health' | 'inventory' | 'character' | 'trade' | 'map' | 'journal'
+  | 'grab' | 'lock' | 'shove' | 'health' | 'inventory' | 'character' | 'trade' | 'map' | 'journal' | 'guide'
   | 'mute' | 'pause' | 'help' | 'quicksave' | 'quickload' | 'debug' | 'rotateLeft' | 'rotateRight'
   | 'vehicle' | 'siren';
 
@@ -13,7 +13,7 @@ export const ACTION_LABELS: Record<ActionId, string> = {
   up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', sprint: 'Sprint (hold)', sneak: 'Sneak (toggle)',
   interact: 'Interact / sleep / vault', barricade: 'Barricade', reload: 'Reload', flashlight: 'Flashlight', grab: 'Lift / place furniture',
   lock: 'Lock / unlock door', shove: 'Shove / stomp / jump fence', health: 'Health', inventory: 'Inventory', character: 'Skills', trade: 'Talk / trade',
-  map: 'Map', journal: 'Journal', mute: 'Mute', pause: 'Pause menu', help: 'Toggle help', quicksave: 'Quick save', quickload: 'Quick load', debug: 'Debug overlay',
+  map: 'Map', journal: 'Journal', guide: 'Field Guide (Almanac)', mute: 'Mute', pause: 'Pause menu', help: 'Toggle help', quicksave: 'Quick save', quickload: 'Quick load', debug: 'Debug overlay',
   rotateLeft: 'Rotate view left (CCW)', rotateRight: 'Rotate view right (CW)',
   vehicle: 'Board / exit vehicle',
   siren: 'Vehicle siren / horn',
@@ -22,7 +22,7 @@ export const ACTION_LABELS: Record<ActionId, string> = {
 export const DEFAULT_BINDINGS: Record<ActionId, string> = {
   up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', sneak: 'KeyC', interact: 'KeyF', barricade: 'KeyB',
   reload: 'KeyR', flashlight: 'KeyV', grab: 'KeyG', lock: 'KeyL', shove: 'Space', health: 'KeyH', inventory: 'KeyI', character: 'KeyK',
-  trade: 'KeyT', map: 'KeyM', journal: 'KeyJ', mute: 'KeyN', pause: 'KeyP', help: 'Slash', quicksave: 'F5', quickload: 'F9', debug: 'F2',
+  trade: 'KeyT', map: 'KeyM', journal: 'KeyJ', guide: 'KeyU', mute: 'KeyN', pause: 'KeyP', help: 'Slash', quicksave: 'F5', quickload: 'F9', debug: 'F2',
   rotateLeft: 'KeyQ', rotateRight: 'KeyE',
   vehicle: 'KeyZ',
   siren: 'KeyX',
