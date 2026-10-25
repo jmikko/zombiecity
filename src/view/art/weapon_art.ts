@@ -1,6 +1,7 @@
 import type { GraphicsContext } from 'pixi.js';
 import type { PoseId } from '../anim/pose';
 import { project, type P3, type Skeleton } from '../anim/skeleton';
+import { ITEMS } from '../../data/items_registry';
 
 /** Weapons held in the right hand, drawn in the actor's local frame and projected. */
 
@@ -12,7 +13,23 @@ const BY_ITEM: Record<string, WeaponArt> = {
 };
 
 export function weaponArtFor(itemId: string | null): WeaponArt {
-  return (itemId && BY_ITEM[itemId]) || 'none';
+  if (!itemId) return 'none';
+  if (BY_ITEM[itemId]) return BY_ITEM[itemId];
+  const it = ITEMS.get(itemId);
+  if (!it) return 'none';
+  if (it.throwable) return 'throwable';
+  if (it.weapon) {
+    if (it.weapon.kind === 'FIREARM') {
+      return (it.weapon.pellets || it.weapon.range > 20 || (it.weapon.magazine ?? 0) > 15) ? 'shotgun' : 'pistol';
+    }
+    if (it.weapon.kind === 'BLADE') {
+      return it.weapon.damage >= 2.0 ? 'axe' : it.weapon.damage >= 1.2 ? 'machete' : 'knife';
+    }
+    if (it.weapon.kind === 'BLUNT') {
+      return it.weapon.range >= 1.3 ? 'bat' : it.weapon.damage >= 1.2 ? 'crowbar' : 'baton';
+    }
+  }
+  return 'none';
 }
 
 const LENGTH: Record<WeaponArt, number> = {

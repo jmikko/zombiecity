@@ -4,6 +4,10 @@ import type { ItemDef, WeaponStats } from './item_types';
 import { GEAR_ITEMS } from './items_gear';
 import { COUNTY_ITEMS } from './items_county';
 import { BOOK_ITEMS } from './books_registry';
+import { GUN_ITEMS } from './items_guns';
+import { BLUNT_ITEMS } from './items_blunt';
+import { EDGED_ITEMS } from './items_edged';
+import { SPECIAL_ITEMS } from './items_special';
 
 export type { ItemCategory, WeaponKind, MedicalKind, WeaponStats, ItemDef, WearSlot, WearStats, ThrowKind } from './item_types';
 
@@ -88,7 +92,10 @@ const items: ItemDef[] = [
   { id: 'Cigarettes', name: 'Cigarettes', category: 'MISC', weight: 0.1, value: 5, stackable: true, stressRelief: 20, description: 'Relieves stress (-20), but terrible for your lungs.' },
 ];
 
-export const ITEMS: ReadonlyMap<string, ItemDef> = new Map([...items, ...GEAR_ITEMS, ...COUNTY_ITEMS, ...BOOK_ITEMS].map((i) => [i.id, i]));
+export const ITEMS: ReadonlyMap<string, ItemDef> = new Map([
+  ...items, ...GEAR_ITEMS, ...COUNTY_ITEMS, ...BOOK_ITEMS,
+  ...GUN_ITEMS, ...BLUNT_ITEMS, ...EDGED_ITEMS, ...SPECIAL_ITEMS,
+].map((i) => [i.id, i]));
 
 export const FISTS: WeaponStats = {
   kind: 'UNARMED', damage: 0.35, range: 0.85, arcDeg: 70, swingTime: 0.55, maxHits: 1, knockdown: 0.1, soundRadius: 6,
