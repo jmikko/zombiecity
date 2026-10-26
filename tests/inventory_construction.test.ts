@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { quietSim, run, placePlayer, addZombie, give } from './helpers/sim_helpers';
-import { addItem, removeItem, countOf, currentWeight, encumbranceSpeedMult, createInventory, maxCarryWeight } from '../src/sim/entities/inventory';
+import { addItem, removeItem, countOf, currentWeight, encumbranceSpeedMult, createInventory, maxCarryWeight, loadSpeedMult } from '../src/sim/entities/inventory';
 import { barricadeHp, edgeBlocksMovement, edgeBlocksVision, MAX_BARRICADE_HP, setEdgeStructure } from '../src/sim/world/tile_flags';
 import { damageEdge, plankCount } from '../src/sim/world/construction';
 import type { SoundEvent } from '../src/sim/events';
@@ -25,6 +25,24 @@ describe('inventory', () => {
     addItem(inv.items, 'WoodenPlank', 5);
     expect(encumbranceSpeedMult(inv)).toBeLessThan(1);
     expect(maxCarryWeight(inv, 4)).toBe(21);
+  });
+
+  it('keeps slowing past half speed and stops the carrier at 2× capacity', () => {
+    expect(loadSpeedMult(1.5)).toBeCloseTo(0.5);
+    expect(loadSpeedMult(1.8)).toBeCloseTo(0.2);
+    expect(loadSpeedMult(2)).toBe(0);
+    expect(loadSpeedMult(60)).toBe(0);
+  });
+
+  it('a hugely overloaded player cannot walk or sprint', () => {
+    const sim = quietSim();
+    placePlayer(sim, 5.5, 25.5);
+    give(sim, 'WoodenPlank', 1000);
+    const start = { ...sim.state.player.actor.pos };
+    run(sim, 60, { moveX: 1, sprint: true });
+    expect(sim.state.player.actor.stance).not.toBe('SPRINT');
+    expect(sim.state.player.actor.pos.x).toBeCloseTo(start.x, 5);
+    expect(sim.state.player.actor.pos.y).toBeCloseTo(start.y, 5);
   });
 });
 

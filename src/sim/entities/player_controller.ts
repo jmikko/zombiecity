@@ -7,7 +7,7 @@ import { normalize } from '../../core/vec';
 import { faceToward, viewLevel } from './actor';
 import { moveActor } from './movement';
 import { canSprint, moveSpeedMult } from './body_health';
-import { humanEncumbranceMult } from './wearables';
+import { humanEncumbranceMult, humanLoadRatio } from './wearables';
 import { skillLevel, traitMult, type SkillsState } from './skills_tracker';
 import { applyUiCommand } from './ui_commands';
 import { cancelOnMove, startReload, updateAction } from './actions';
@@ -135,7 +135,8 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
   if (intent.aimAt) faceToward(a, intent.aimAt.x, intent.aimAt.y);
   for (const cmd of intent.commands) applyUiCommand(ctx, cmd);
   const hauling = p.carrying !== null;
-  const sprintOk = canSprint(p.body) && p.vitals.endurance > 5 && !hauling;
+  const overloaded = humanLoadRatio(p, skillLevel(p.skills, 'Strength')) > 1;
+  const sprintOk = canSprint(p.body) && p.vitals.endurance > 5 && !hauling && !overloaded;
   let stance: Stance;
   if (intent.aim && !hauling) stance = 'AIM_STANCE';
   else if (moving && intent.sprint && sprintOk) stance = 'SPRINT';

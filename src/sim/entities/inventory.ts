@@ -53,10 +53,18 @@ export function loadRatio(inv: Inventory, strengthLevel = 0): number {
   return currentWeight(inv) / maxCarryWeight(inv, strengthLevel);
 }
 
-/** Movement multiplier from carried weight (1 until full, down to 0.5). */
+/** Load ratio at which the carrier can no longer move at all. */
+export const IMMOBILE_LOAD_RATIO = 2;
+
+/** Movement multiplier for a load ratio: 1 until full, then linearly to 0 at 2× capacity. */
+export function loadSpeedMult(r: number): number {
+  if (r <= 1) return 1;
+  return Math.max(0, 1 - (r - 1) / (IMMOBILE_LOAD_RATIO - 1));
+}
+
+/** Movement multiplier from carried weight (1 until full, 0 at 2× capacity). */
 export function encumbranceSpeedMult(inv: Inventory, strengthLevel = 0): number {
-  const r = loadRatio(inv, strengthLevel);
-  return r <= 1 ? 1 : Math.max(0.5, 1 - (r - 1));
+  return loadSpeedMult(loadRatio(inv, strengthLevel));
 }
 
 export function countOf(items: readonly ItemStack[], itemId: string): number {

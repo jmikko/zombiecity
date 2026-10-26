@@ -3,7 +3,7 @@ import { formatTime, ambientLight } from '../../core/clock';
 import { ITEMS, weaponOf } from '../../data/items_registry';
 import { isBleeding, totalBleed } from '../../sim/entities/body_health';
 import { moodles } from '../../sim/entities/survival_vitals';
-import { countOf } from '../../sim/entities/inventory';
+import { countOf, IMMOBILE_LOAD_RATIO } from '../../sim/entities/inventory';
 import { carriedWeight, carryCapacity } from '../../sim/entities/wearables';
 import { skillLevel } from '../../sim/entities/skills_tracker';
 import { findInteractable } from '../../sim/entities/interactions';
@@ -81,7 +81,11 @@ export class HudOverlay {
     const light = hasFlashlight(p)
       ? `<div class="clock-sub">🔦 ${p.flashlightOn ? '<b>ON</b>' : 'off'} · ${p.flashlightCharge.toFixed(0)}% <kbd>${esc(this.key('flashlight'))}</kbd></div>` : '';
     const carry = p.carrying ? `<div class="clock-sub warnc">Carrying ${esc(furnitureDef(p.carrying.furnitureId)?.name ?? 'furniture')} — <kbd>${esc(this.key('grab'))}</kbd> put down</div>` : '';
-    setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}</div>${condLine}<div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${carriedWeight(p).toFixed(1)}/${carryCapacity(p, skillLevel(p.skills, 'Strength')).toFixed(1)} kg</div>${light}${carry}${action}`);
+    const kg = carriedWeight(p);
+    const cap = carryCapacity(p, skillLevel(p.skills, 'Strength'));
+    const load = kg >= cap * IMMOBILE_LOAD_RATIO ? ' <span class="bad">too heavy to move — drop something</span>'
+      : kg > cap ? ' <span class="warnc">overloaded</span>' : '';
+    setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}</div>${condLine}<div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${kg.toFixed(1)}/${cap.toFixed(1)} kg${load}</div>${light}${carry}${action}`);
     const veh = vehicleNear(s, p.actor.pos.x, p.actor.pos.y, viewLevel(p.actor), 2.5);
     const npc = nearestTalkableNpc(s);
     const prompts: string[] = [];

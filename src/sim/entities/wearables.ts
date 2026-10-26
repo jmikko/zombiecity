@@ -4,7 +4,7 @@ import { message } from '../context';
 import type { Human } from '../game_state';
 import { ITEMS, type WearSlot } from '../../data/items_registry';
 import { WEAR_SLOTS, type WearStats } from '../../data/item_types';
-import { addItem, addStack, currentWeight, maxCarryWeight, takeItem, type ItemStack } from './inventory';
+import { addItem, addStack, currentWeight, loadSpeedMult, maxCarryWeight, takeItem, type ItemStack } from './inventory';
 
 /** Worn clothing, armour and bags: protection rolls, wear and tear, carry capacity. */
 
@@ -113,10 +113,9 @@ export function humanLoadRatio(h: Human, strengthLevel: number): number {
   return carriedWeight(h) / carryCapacity(h, strengthLevel);
 }
 
-/** Movement multiplier from load (1 until full, down to 0.5). */
+/** Movement multiplier from load (1 until full, 0 at 2× capacity). */
 export function humanEncumbranceMult(h: Human, strengthLevel: number): number {
-  const r = humanLoadRatio(h, strengthLevel);
-  return r <= 1 ? 1 : Math.max(0.5, 1 - (r - 1));
+  return loadSpeedMult(humanLoadRatio(h, strengthLevel));
 }
 
 /** Tear an unworn cloth item into 2-3 Ripped Sheets (dirty bandages). */
