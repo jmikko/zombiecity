@@ -12,13 +12,13 @@ export function renderStepGuide(def: StepDef): string {
   const g = def.guide;
   if (!g) return `<div class="tut-step-desc">${formatInstructionKeys(esc(def.instruction))}</div>`;
   return `
+    <div class="tut-objective"><b>🎯 Your task:</b> ${formatInstructionKeys(esc(def.instruction))}</div>
     <div class="tut-guide-sections">
       <section><h5>🔎 What it is</h5><p>${esc(g.what)}</p></section>
       <section><h5>✅ Why build it</h5>${list(g.why)}</section>
       <section><h5>🛠️ How to build it</h5>${list(g.build)}</section>
       <section><h5>🎮 How to use it</h5>${list(g.use)}</section>
-    </div>
-    <div class="tut-objective"><b>🎯 Your task:</b> ${formatInstructionKeys(esc(def.instruction))}</div>`;
+    </div>`;
 }
 
 /** Supply and shortcut buttons for the base-infrastructure pages. */
