@@ -7,7 +7,7 @@ import { ITEMS } from '../../data/items_registry';
 import { addItem, countOf, removeItem, transferItem, type Container } from './inventory';
 import { startMedical } from './actions';
 import { viewLevel } from './actor';
-import { dist } from '../../core/vec';
+import { dist, normalize } from '../../core/vec';
 import { beginTrade, endTrade, executeTrade } from '../ai/npc_trade';
 import { insertBattery, wake } from './rest_and_light';
 import { startBuildCrate, frontTile } from './carpentry';
@@ -32,6 +32,7 @@ import { placeWireNode } from './wiring';
 import { cookDish } from './cooking';
 import { buryCorpse, burnCorpse } from './sanitation';
 import { setTutorialStep, advanceTutorialStep, prevTutorialStep } from '../tutorial';
+import { addMapNote, removeMapNote } from '../world/map_notes';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -89,32 +90,23 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'USE': {
       const def = ITEMS.get(cmd.itemId);
       if (!def || countOf(p.inventory.items, cmd.itemId) < 1) return;
-      if (def.food) {
-        eatItem(ctx, p, cmd.itemId);
-      } else if (def.repair) {
-        repairWeapon(ctx, p, cmd.itemId);
-      } else if (def.reading) {
-        startReading(ctx, p, cmd.itemId);
-      } else if (def.stressRelief) {
+      if (def.food) eatItem(ctx, p, cmd.itemId);
+      else if (def.repair) repairWeapon(ctx, p, cmd.itemId);
+      else if (def.reading) startReading(ctx, p, cmd.itemId);
+      else if (def.stressRelief) {
         removeItem(p.inventory.items, cmd.itemId, 1);
         p.vitals.stress = Math.max(0, p.vitals.stress - def.stressRelief);
         message(ctx, 'You smoked a cigarette. Calm washed over you.', 'good');
       } else if (cmd.itemId.startsWith('Trap')) {
         const trapMap: Record<string, any> = { TrapTripwire: 'TRIPWIRE', TrapSpikes: 'SPIKES', TrapBear: 'BEAR', TrapLurePost: 'LURE_POST' };
         if (trapMap[cmd.itemId]) startPlaceTrap(ctx, p, trapMap[cmd.itemId], cmd.itemId);
-      } else if (cmd.itemId === 'Battery') {
-        insertBattery(ctx, p);
-      } else if (cmd.itemId === 'Generator') {
-        placeGenerator(ctx, p);
-      } else if (cmd.itemId === 'EmergencyRadio') {
-        useRadio(ctx, p);
-      } else if (cmd.itemId === 'Trowel') {
-        startTill(ctx, p, frontTile(p));
-      } else if (cmd.itemId === 'WateringCan') {
-        waterPlot(ctx, p, frontTile(p));
-      } else if (cmd.itemId.startsWith('Seeds')) {
-        sowCrop(ctx, p, cmd.itemId.slice(5) as any, frontTile(p));
-      } else if (def.medical === 'PAINKILLERS') {
+      } else if (cmd.itemId === 'Battery') insertBattery(ctx, p);
+      else if (cmd.itemId === 'Generator') placeGenerator(ctx, p);
+      else if (cmd.itemId === 'EmergencyRadio') useRadio(ctx, p);
+      else if (cmd.itemId === 'Trowel') startTill(ctx, p, frontTile(p));
+      else if (cmd.itemId === 'WateringCan') waterPlot(ctx, p, frontTile(p));
+      else if (cmd.itemId.startsWith('Seeds')) sowCrop(ctx, p, cmd.itemId.slice(5) as any, frontTile(p));
+      else if (def.medical === 'PAINKILLERS') {
         removeItem(p.inventory.items, cmd.itemId, 1);
         p.body.painkillerTimer = 4 * 3600;
         message(ctx, 'You take painkillers.', 'good');
@@ -211,54 +203,28 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       return;
     }
     case 'TOGGLE_SIREN': {
-      const v = p.inVehicleId !== null
-        ? ctx.state.vehicles?.find((veh) => veh.id === p.inVehicleId)
-        : cmd.vehicleId !== undefined
-          ? ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId)
-          : null;
+      const vid = p.inVehicleId ?? cmd.vehicleId;
+      const v = vid !== undefined ? ctx.state.vehicles?.find((veh) => veh.id === vid) : null;
       if (v) toggleSiren(ctx, v);
       return;
     }
-    case 'HOTWIRE': {
-      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
-      if (v) startHotwire(ctx, p, v);
-      return;
-    }
-    case 'REFUEL_VEHICLE': {
-      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
-      if (v) refuelVehicle(ctx, p, v);
-      return;
-    }
-    case 'REPAIR_VEHICLE': {
-      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
-      if (v) repairVehiclePart(ctx, p, v, cmd.part);
-      return;
-    }
-    case 'INSTALL_ARMOR': {
-      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
-      if (v) (cmd.part === 'front' ? installFrontArmor : installWindowArmor)(ctx, p, v);
-      return;
-    }
-    case 'SIPHON_FUEL': {
-      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
-      if (v) siphonFuel(ctx, p, v);
-      return;
-    }
-    case 'JUMP_START': {
-      const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId);
-      if (v) jumpStartVehicle(ctx, p, v);
-      return;
-    }
+    case 'HOTWIRE': { const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId); if (v) startHotwire(ctx, p, v); return; }
+    case 'REFUEL_VEHICLE': { const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId); if (v) refuelVehicle(ctx, p, v); return; }
+    case 'REPAIR_VEHICLE': { const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId); if (v) repairVehiclePart(ctx, p, v, cmd.part); return; }
+    case 'INSTALL_ARMOR': { const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId); if (v) (cmd.part === 'front' ? installFrontArmor : installWindowArmor)(ctx, p, v); return; }
+    case 'SIPHON_FUEL': { const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId); if (v) siphonFuel(ctx, p, v); return; }
+    case 'JUMP_START': { const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId); if (v) jumpStartVehicle(ctx, p, v); return; }
     case 'FORAGE': startForage(ctx, p); return;
     case 'FISH': startFishing(ctx, p); return;
-    case 'BUTCHER': {
-      const a = ctx.state.animals?.find((it) => it.id === cmd.animalId);
-      if (a) startButcher(ctx, p, a);
-      return;
-    }
+    case 'BUTCHER': { const a = ctx.state.animals?.find((it) => it.id === cmd.animalId); if (a) startButcher(ctx, p, a); return; }
     case 'SPAWN_TUTORIAL_ZOMBIE': {
       const pos = { x: p.actor.pos.x + cmd.offset.x, y: p.actor.pos.y + cmd.offset.y, z: viewLevel(p.actor) };
       const z = spawnZombie(ctx.state, cmd.zombieType, pos, cmd.mode === 'DORMANT');
+      if (cmd.mode === 'DORMANT') {
+        const away = normalize(cmd.offset.x, cmd.offset.y);
+        z.actor.facing = { x: away.x || 0, y: away.y || -1 };
+        z.ai.timer = 99999;
+      }
       if (cmd.mode === 'PURSUE') {
         z.ai.mode = 'PURSUE';
         z.ai.target = { x: p.actor.pos.x, y: p.actor.pos.y, z: viewLevel(p.actor) };
@@ -281,19 +247,44 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'INSPECT_HEALTH':
       if (ctx.state.tutorial?.step === 'BANDAGE') advanceTutorialStep(ctx.state.tutorial);
       return;
-    case 'SET_TUTORIAL_STEP':
-      if (ctx.state.tutorial) setTutorialStep(ctx.state.tutorial, cmd.step);
+    case 'GRAB_CARPENTRY_KIT':
+    case 'TAKE_TUTORIAL_SUPPLIES': {
+      const it = p.inventory.items;
+      const cat = cmd.type === 'GRAB_CARPENTRY_KIT' ? 'CARPENTRY' : cmd.category;
+      const give = (id: string, n: number): void => { if (countOf(it, id) < n) addItem(it, id, n); };
+      if (cat === 'CARPENTRY') { give('Hammer', 1); give('Nails', 10); give('WoodenPlank', 4); message(ctx, 'Received Hammer, Nails, and Wooden Planks.', 'info'); }
+      else if (cat === 'PLUMBING') { give('PipeWrench', 1); give('CopperWire', 5); give('SolarPanel', 1); message(ctx, 'Received Pipe Wrench, Copper Wire, and Solar Panel.', 'info'); }
+      else if (cat === 'THROWABLES') { give('AlarmClock', 2); give('Firecracker', 5); give('Molotov', 2); message(ctx, 'Received Alarm Clock, Firecrackers, and Molotovs.', 'info'); }
+      else if (cat === 'WILDERNESS') { give('Trowel', 1); give('SeedsPotato', 5); give('WaterBottle', 2); give('TrapBear', 1); message(ctx, 'Received Trowel, Potato Seeds, Water, and Bear Trap.', 'info'); }
+      else if (cat === 'SANITATION') { give('Shovel', 1); give('Lighter', 1); give('Gasoline', 1); message(ctx, 'Received Shovel, Lighter, and Gasoline.', 'info'); }
+      else if (cat === 'RADIO') { give('EmergencyRadio', 1); give('Battery', 4); message(ctx, 'Received Emergency Radio and Batteries.', 'info'); }
       return;
-    case 'NEXT_TUTORIAL_STEP':
-      if (ctx.state.tutorial) advanceTutorialStep(ctx.state.tutorial);
+    }
+    case 'EQUIP_TUTORIAL_KNIFE':
+      if (countOf(p.inventory.items, 'HuntingKnife') < 1) addItem(p.inventory.items, 'HuntingKnife', 1);
+      p.equipped = 'HuntingKnife';
+      message(ctx, 'Equipped Hunting Knife for stealth execution.', 'info');
       return;
-    case 'PREV_TUTORIAL_STEP':
-      if (ctx.state.tutorial) prevTutorialStep(ctx.state.tutorial);
-      return;
+    case 'SET_TUTORIAL_STEP': if (ctx.state.tutorial) setTutorialStep(ctx.state.tutorial, cmd.step); return;
+    case 'NEXT_TUTORIAL_STEP': if (ctx.state.tutorial) advanceTutorialStep(ctx.state.tutorial); return;
+    case 'PREV_TUTORIAL_STEP': if (ctx.state.tutorial) prevTutorialStep(ctx.state.tutorial); return;
     case 'PLUMB_SINK': plumbSink(ctx, p); return;
     case 'PLACE_WIRE': placeWireNode(ctx, p, cmd.isSolar); return;
     case 'COOK_DISH': cookDish(ctx, p, cmd.recipeId); return;
     case 'BURY_CORPSE': buryCorpse(ctx, p, cmd.zombieId); return;
     case 'BURN_CORPSE': burnCorpse(ctx, p, cmd.zombieId); return;
+    case 'ADD_MAP_NOTE':
+      addMapNote(ctx.state, {
+        x: Math.round(cmd.note.x), y: Math.round(cmd.note.y),
+        text: cmd.note.text || 'Survivor Note',
+        icon: cmd.note.icon ?? 'NOTE',
+        color: cmd.note.color ?? '#f0c040',
+      });
+      message(ctx, 'Added map note.', 'info');
+      return;
+    case 'REMOVE_MAP_NOTE':
+      removeMapNote(ctx.state, cmd.noteId);
+      message(ctx, 'Removed map note.', 'info');
+      return;
   }
 }

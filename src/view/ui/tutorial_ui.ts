@@ -19,6 +19,10 @@ const TARGET_STEPS = new Set<TutorialStep>([
   'MELEE_COMBAT', 'SHOVE_STOMP', 'STEALTH_KILL', 'FIREARMS', 'THROWABLES',
 ]);
 
+const CARPENTRY_STEPS = new Set<TutorialStep>([
+  'BARRICADE', 'CRAFTING_BUILDING',
+]);
+
 export class TutorialRangeUi {
   readonly root: HTMLElement;
   private activeTab: 'GUIDE' | 'AUDIO' = 'GUIDE';
@@ -34,6 +38,7 @@ export class TutorialRangeUi {
     private readonly playVoice: (type: ZombieType, offset: { x: number; y: number }) => void,
     private readonly onExit: () => void,
     private readonly onOpenHealth?: () => void,
+    private readonly onOpenMap?: () => void,
   ) {
     this.root = el('div', 'tutorial-panel', parent);
     this.bindEvents();
@@ -98,25 +103,20 @@ export class TutorialRangeUi {
           this.onOpenHealth?.();
           this.send({ type: 'INSPECT_HEALTH' });
           break;
-        case 'spawn-target-btn':
-          this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: { x: -3, y: -3 }, mode: 'DORMANT' });
+        case 'open-map-btn':
+          this.onOpenMap?.();
           break;
-        case 'test-voice':
-          this.playVoice(this.selectedType, off);
-          break;
-        case 'spawn-dummy':
-          this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: off, mode: 'DORMANT' });
-          break;
-        case 'spawn-pursuer':
-          this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: off, mode: 'PURSUE' });
-          break;
-        case 'clear-zombies':
-          this.send({ type: 'CLEAR_TUTORIAL_ZOMBIES' });
-          break;
-        case 'exit':
-          this.hide();
-          this.onExit();
-          break;
+        case 'take-supplies': this.send({ type: 'TAKE_TUTORIAL_SUPPLIES', category: data.cat as any }); break;
+        case 'plumb-sink-btn': this.send({ type: 'PLUMB_SINK' }); break;
+        case 'place-wire-btn': this.send({ type: 'PLACE_WIRE' }); break;
+        case 'grab-carpentry-btn': this.send({ type: 'GRAB_CARPENTRY_KIT' }); break;
+        case 'equip-knife-btn': this.send({ type: 'EQUIP_TUTORIAL_KNIFE' }); break;
+        case 'spawn-target-btn': this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: { x: -3, y: -3 }, mode: 'DORMANT' }); break;
+        case 'test-voice': this.playVoice(this.selectedType, off); break;
+        case 'spawn-dummy': this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: off, mode: 'DORMANT' }); break;
+        case 'spawn-pursuer': this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: off, mode: 'PURSUE' }); break;
+        case 'clear-zombies': this.send({ type: 'CLEAR_TUTORIAL_ZOMBIES' }); break;
+        case 'exit': this.hide(); this.onExit(); break;
       }
     });
 
@@ -185,7 +185,14 @@ export class TutorialRangeUi {
         </div>
         ${tut?.step === 'STEALTH_LURE' ? `<div class="tut-whistle-row"><button data-action="whistle-btn" class="primary tut-whistle-btn">📣 Whistle / Whisper (Press X or Click)</button></div>` : ''}
         ${tut?.step === 'BANDAGE' ? `<div class="tut-whistle-row"><button data-action="open-health-btn" class="primary tut-whistle-btn">🩺 Open Health Diagram (Press H or Click)</button></div>` : ''}
+        ${tut?.step === 'STEALTH_KILL' ? `<div class="tut-whistle-row"><button data-action="equip-knife-btn" class="primary tut-whistle-btn">🔪 Equip Hunting Knife</button></div>` : ''}
         ${tut?.step && TARGET_STEPS.has(tut.step) ? `<div class="tut-whistle-row"><button data-action="spawn-target-btn" class="primary tut-whistle-btn">🧟 Spawn Test Zombie Target</button></div>` : ''}
+        ${tut?.step === 'THROWABLES' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="THROWABLES" class="primary tut-whistle-btn">⏰ Take Distractions & Molotovs</button></div>` : ''}
+        ${tut?.step && CARPENTRY_STEPS.has(tut.step) ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="CARPENTRY" class="primary tut-whistle-btn">🔨 Take Carpentry Supplies (Hammer, Nails, Planks)</button></div>` : ''}
+        ${tut?.step === 'PLUMBING_POWER' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="PLUMBING" class="primary tut-whistle-btn">⚡ Take Plumbing & Wire Supplies</button></div><div class="tut-quick-actions" style="margin-top: 6px;"><button data-action="plumb-sink-btn">🚰 Plumb Facing Sink</button><button data-action="place-wire-btn">🔌 Lay Copper Wire Node</button></div>` : ''}
+        ${tut?.step === 'WILDERNESS' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="WILDERNESS" class="primary tut-whistle-btn">🌾 Take Farming & Trapping Supplies</button></div>` : ''}
+        ${tut?.step === 'CORPSE_SANITATION' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="SANITATION" class="primary tut-whistle-btn">🧹 Take Sanitation Supplies (Shovel, Lighter)</button></div>` : ''}
+        ${tut?.step === 'MAP_RADIO' ? `<div class="tut-whistle-row"><button data-action="open-map-btn" class="primary tut-whistle-btn">🗺️ Open Training Map (Press M or Click)</button></div><div class="tut-whistle-row" style="margin-top:6px"><button data-action="take-supplies" data-cat="RADIO" class="tut-whistle-btn">📻 Take Emergency Radio & Batteries</button></div>` : ''}
         ${tut?.step && CHEST_STEPS.has(tut.step) ? `<div class="tut-chest-box">📦 <b>Supply Chest:</b> Walk up to the wooden crate on the central dais and press <kbd>F</kbd> to loot all weapons & supplies! Press <kbd>I</kbd> for inventory.</div>` : ''}
 
         <div class="tut-progress-wrap">

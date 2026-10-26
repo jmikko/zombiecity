@@ -97,7 +97,10 @@ export class TextureBank {
       }
     }
     for (const edge of ['N', 'W'] as const) {
-      for (let n = 1; n <= 4; n++) this.bake(`planks:${edge}:${n}`, wallFrame(edge), (g) => drawPlanks(g, edge, n), plankCode(edge, n));
+      for (let n = 1; n <= 4; n++) {
+        this.bake(`planks:${edge}:${n}:win`, wallFrame(edge), (g) => drawPlanks(g, edge, n, 'WINDOW'), plankCode(edge, n, false));
+        this.bake(`planks:${edge}:${n}:door`, wallFrame(edge), (g) => drawPlanks(g, edge, n, 'DOOR'), plankCode(edge, n, true));
+      }
     }
     // Slightly oversized black diamond that hides the storey below unexplored floor (no seams).
     this.bake('void', new Rectangle(-34, -1, 68, 34), (g) => g.poly([0, -1, 34, 16, 0, 33, -34, 16]).fill(0x000000));

@@ -26,6 +26,33 @@ export function createTutorialArsenal(): ItemStack[] {
   const loot: ItemStack[] = [];
   const added = new Set<string>();
 
+  // 1. Prime tutorial essentials right at the top of the chest:
+  // Carpentry (Hammer, Nails, Planks), Medical, Core weapons, and Tools
+  const priorityEssentials: [string, number][] = [
+    ['Hammer', 1],
+    ['Nails', 500],
+    ['WoodenPlank', 30],
+    ['Bandage', 10],
+    ['Disinfectant', 4],
+    ['Splint', 4],
+    ['Painkillers', 20],
+    ['BaseballBat', 1],
+    ['HuntingKnife', 1],
+    ['Pistol9mm', 1],
+    ['Ammo9mm', 500],
+    ['ShotgunPump', 1],
+    ['ShotgunShells', 250],
+    ['AlarmClock', 10],
+    ['Firecracker', 10],
+    ['Molotov', 10],
+    ['Flashlight', 1],
+    ['Battery', 10],
+  ];
+  for (const [id, count] of priorityEssentials) {
+    loot.push({ itemId: id, count });
+    added.add(id);
+  }
+
   const ammoAmounts: Record<string, number> = {
     Ammo9mm: 500,
     ShotgunShells: 250,
@@ -115,7 +142,7 @@ export function createTutorialArsenal(): ItemStack[] {
     ['DuctTape', 5],
     ['OilFilter', 2],
     ['EmergencyRadio', 1],
-    ['RabbitTrap', 2],
+    ['TrapBear', 2],
     ['Backpack', 1],
     ['LeatherJacket', 1],
     ['RiotHelmet', 1],

@@ -57,13 +57,13 @@ class Game {
     this.body = new BodyDiagramUi(ui, send);
     this.inv = new InventoryUi(ui, send);
     this.char = new CharacterUi(ui);
-    this.map = new WorldMapUi(ui);
+    this.map = new WorldMapUi(ui, send);
     this.journal = new JournalUi(ui, () => this.guide.toggle());
     this.guide = new CompendiumUi(ui);
     this.hints = new HintsUi(ui, () => this.prefs);
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
     this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
-    this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); });
+    this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); }, () => this.map.toggle(true));
     this.input.onHotkey = (code) => this.hotkey(code);
     const unlock = (): void => this.audio.unlock();
     window.addEventListener('keydown', unlock);

@@ -153,4 +153,16 @@ describe('character art rendering', () => {
       }
     }
   });
+
+  it('generates distinct texture codes for window and door barricade planks', async () => {
+    const { plankCode } = await import('../src/view/tex_codes');
+    for (const edge of ['N', 'W'] as const) {
+      for (let n = 1; n <= 4; n++) {
+        const winCode = plankCode(edge, n, false);
+        const doorCode = plankCode(edge, n, true);
+        expect(winCode).not.toBe(doorCode);
+        expect(plankCode(edge, n)).toBe(winCode);
+      }
+    }
+  });
 });

@@ -66,6 +66,12 @@ function onSound(ctx: SimContext, s: SoundEvent): void {
     const ai = z.ai;
     if ((ai.mode === 'PURSUE' || ai.mode === 'ATTACK' || ai.mode === 'SCREAM') && ai.lostTimer < 1) continue;
     if (ai.mode === 'INVESTIGATE_SOUND' && s.intensity < ai.heardIntensity * 0.5) continue;
+    if (s.sourceType === 'SNEAK_STEP') {
+      if (ai.mode === 'DORMANT') continue;
+      const toSourceX = s.origin.x - z.actor.pos.x;
+      const toSourceY = s.origin.y - z.actor.pos.y;
+      if (toSourceX * z.actor.facing.x + toSourceY * z.actor.facing.y < 0) continue;
+    }
     if (!hearsSound(ctx.state, z, s)) continue;
     const jx = ctx.state.rng.range(-0.8, 0.8);
     const jy = ctx.state.rng.range(-0.8, 0.8);

@@ -11,6 +11,7 @@ import { runEntry, runLanding } from '../src/sim/world/stairs';
 import { inRect } from '../src/sim/world/world_builder';
 import { TileFlags } from '../src/core/types';
 import { quietSim, placePlayer, run as runSim } from './helpers/sim_helpers';
+import { emptyIntent } from '../src/sim/intent';
 
 describe('Tutorial & Audio Training Range', () => {
   it('builds flat grass training ground with shelter and supplies', () => {
@@ -45,6 +46,48 @@ describe('Tutorial & Audio Training Range', () => {
         expect(lootMap.get(def.weapon.ammoItem)!).toBeGreaterThanOrEqual(100);
       }
     }
+    // Carpentry supplies are prioritized right at the top
+    expect(chest.loot[0]!.itemId).toBe('Hammer');
+    expect(chest.loot[1]!.itemId).toBe('Nails');
+    expect(chest.loot[2]!.itemId).toBe('WoodenPlank');
+  });
+
+  it('supplies carpentry kit via GRAB_CARPENTRY_KIT command', () => {
+    const sim = quietSim();
+    placePlayer(sim, 16, 16);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Hammer')).toBe(false);
+
+    sim.step({ ...emptyIntent(), commands: [{ type: 'GRAB_CARPENTRY_KIT' }] });
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Hammer')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Nails')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'WoodenPlank')).toBe(true);
+  });
+
+  it('supplies category supplies via TAKE_TUTORIAL_SUPPLIES command', () => {
+    const sim = quietSim();
+    placePlayer(sim, 16, 16);
+
+    // Plumbing supplies
+    sim.step({ ...emptyIntent(), commands: [{ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'PLUMBING' }] });
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'PipeWrench')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'CopperWire')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'SolarPanel')).toBe(true);
+
+    // Wilderness supplies
+    sim.step({ ...emptyIntent(), commands: [{ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'WILDERNESS' }] });
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Trowel')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'SeedsPotato')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'TrapBear')).toBe(true);
+
+    // Sanitation supplies
+    sim.step({ ...emptyIntent(), commands: [{ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'SANITATION' }] });
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Shovel')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Lighter')).toBe(true);
+
+    // Radio supplies
+    sim.step({ ...emptyIntent(), commands: [{ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'RADIO' }] });
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'EmergencyRadio')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Battery')).toBe(true);
   });
 
   it('creates clean game state with 0 default zombies or hordes', () => {
@@ -172,5 +215,23 @@ describe('Tutorial & Audio Training Range', () => {
     expect(sim.state.player.actor.pos.z).toBe(0);
     expect(sim.state.player.actor.stairRun).toBe(-1);
     expect(sim.state.player.actor.pos.y).toBeLessThanOrEqual(entry.y + 0.5);
+  });
+
+  it('adds and removes map notes via UI commands and advances MAP_RADIO step', () => {
+    const sim = quietSim({ map: 'tutorial' });
+    sim.state.tutorial!.step = 'MAP_RADIO';
+    expect(sim.state.mapNotes.length).toBe(0);
+
+    // Add note via command
+    sim.step({ ...emptyIntent(), commands: [{ type: 'ADD_MAP_NOTE', note: { x: 16, y: 16, text: 'Base Dais' } }] });
+    expect(sim.state.mapNotes.length).toBe(1);
+    expect(sim.state.mapNotes[0]!.text).toBe('Base Dais');
+    expect(sim.state.mapNotes[0]!.x).toBe(16);
+    expect(sim.state.tutorial!.step).toBe('SURVIVE');
+
+    // Remove note via command
+    const noteId = sim.state.mapNotes[0]!.id;
+    sim.step({ ...emptyIntent(), commands: [{ type: 'REMOVE_MAP_NOTE', noteId }] });
+    expect(sim.state.mapNotes.length).toBe(0);
   });
 });

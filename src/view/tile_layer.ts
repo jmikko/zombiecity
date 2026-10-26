@@ -225,7 +225,7 @@ export class TileLayer {
         this.put(O, this.bank.at(wallCode(re.edge, mat, STATE_INDEX[st], side, t)), re.u, re.v, z, tint, CUTAWAY_DOOR_ALPHA, depthWall(re.u, re.v, z, re.edge));
         if (barricadeHp(world, x, y, z, edge) > 0) {
           const n = Math.min(4, plankCount(world, { x, y, z, edge }));
-          this.put(O, this.bank.at(plankCode(re.edge, n)), re.u, re.v, z, tint, CUTAWAY_DOOR_ALPHA, depthPlanks(re.u, re.v, z));
+          this.put(O, this.bank.at(plankCode(re.edge, n, true)), re.u, re.v, z, tint, CUTAWAY_DOOR_ALPHA, depthPlanks(re.u, re.v, z));
         }
       }
       return;
@@ -234,7 +234,8 @@ export class TileLayer {
     if (v.sun.alpha > 0 && !above && v.angle === 0) this.wallShadow(world, v, x, y, z, edge, re.u, re.v);
     if (barricadeHp(world, x, y, z, edge) > 0) {
       const n = Math.min(4, plankCount(world, { x, y, z, edge }));
-      this.put(O, this.bank.at(plankCode(re.edge, n)), re.u, re.v, z, tint, alpha, depthPlanks(re.u, re.v, z));
+      const isDoor = s === 'DOOR';
+      this.put(O, this.bank.at(plankCode(re.edge, n, isDoor)), re.u, re.v, z, tint, alpha, depthPlanks(re.u, re.v, z));
     }
   }
 

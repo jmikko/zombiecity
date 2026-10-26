@@ -45,11 +45,13 @@ export function zombieCanSee(state: GameState, z: ZombieState, target: Human): b
   const dy = t.pos.y - a.pos.y;
   const d = Math.sqrt(dx * dx + dy * dy);
   const sneaking = t.stance === 'SNEAK';
-  const proximity = d <= (sneaking ? PROXIMITY_SENSE * 0.6 : PROXIMITY_SENSE);
+  const ang = angleTo(a.facing, dx, dy);
+  const behind = ang > Math.PI / 2;
+  const proximity = sneaking && behind ? false : d <= (sneaking ? PROXIMITY_SENSE * 0.6 : PROXIMITY_SENSE);
   if (!proximity) {
     if (d > zombieSightRange(state, z, target)) return false;
     const omni = ZOMBIES[z.type].lightSeeker && seesBeam(state, target);
-    if (!omni && angleTo(a.facing, dx, dy) > degToRad(ZOMBIES[z.type].sightConeDeg / 2)) return false;
+    if (!omni && ang > degToRad(ZOMBIES[z.type].sightConeDeg / 2)) return false;
   }
   return lineOfSight(state.world, a.pos.x, a.pos.y, t.pos.x, t.pos.y, viewLevel(a));
 }

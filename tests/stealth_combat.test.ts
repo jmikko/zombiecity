@@ -33,6 +33,31 @@ describe('Phase 21: Stealth & Tactical Combat', () => {
     expect(attackSound!.radius).toBe(2);
   });
 
+  it('allows moving up directly behind an unaware zombie while sneaking without triggering proximity detection', () => {
+    const sim = quietSim();
+    placePlayer(sim, 5, 4.2, 0);
+    sim.state.player.actor.stance = 'SNEAK';
+    give(sim, 'KitchenKnife');
+    run(sim, 1, { commands: [{ type: 'EQUIP', itemId: 'KitchenKnife' }] });
+
+    const z = addZombie(sim, 5, 5.5, 0, 'SHAMBLER', true);
+    z.actor.facing = { x: 0, y: 1 };
+    z.ai.mode = 'DORMANT';
+    z.ai.timer = 99999;
+
+    // Sneak south toward zombie's back
+    run(sim, 30, { moveY: 1, sneak: true, aimAt: { x: 5, y: 5.5 } });
+
+    const dist = Math.hypot(sim.state.player.actor.pos.x - z.actor.pos.x, sim.state.player.actor.pos.y - z.actor.pos.y);
+    expect(dist).toBeLessThan(0.9);
+    expect(z.ai.mode).toBe('DORMANT');
+    expect(z.ai.targetId).toBe(-1);
+
+    // Execute stealth kill
+    run(sim, 30, { sneak: true, attack: true });
+    expect(z.actor.dead).toBe(true);
+  });
+
   it('whistle and whisper lure emits acoustic events with appropriate radii', () => {
     const sim = quietSim();
     placePlayer(sim, 10, 10, 0);

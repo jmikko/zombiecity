@@ -181,22 +181,22 @@ export const STEP_DEFS: Record<TutorialStep, StepDef> = {
   BARRICADE: {
     title: 'Carpentry & Barricading',
     category: 'Carpentry',
-    instruction: 'Grab a hammer, nails, and planks from the Supply Chest (press F on crate). Face a window or door and press B to nail a plank.',
+    instruction: 'Grab a Hammer, Nails, and Wooden Planks from the Supply Chest (press F on crate) or click the button below. Face a window or door and press B to nail a plank.',
     hint: 'Each plank adds 25 HP. Two or more planks (>= 30 HP) completely block zombie vision through windows.',
     target: 1,
   },
   CRAFTING_BUILDING: {
     title: 'Crafting & Moving Furniture',
     category: 'Carpentry',
-    instruction: 'Open Inventory (I) to craft items (e.g. Spiked Bat, Splint), and press G to lift and reposition furniture.',
+    instruction: 'Open Inventory (I) to craft items (e.g. Spiked Bat, Splint, or Crate with hammer/nails/planks), and press G to lift and reposition furniture.',
     hint: 'You can lift crates, beds, and barricade doorways with heavy furniture to delay break-ins.',
     target: 1,
   },
   PLUMBING_POWER: {
     title: 'Plumbing & Electrical Grids',
     category: 'Base Building',
-    instruction: 'Plumb an indoor sink using a Pipe Wrench and roof rain barrel, or lay Copper Wire to link generators to grids.',
-    hint: 'Plumbing provides clean, infinite water indoors after city water shuts off. Wire nodes electrify fences.',
+    instruction: 'Grab plumbing & wire supplies below (or from chest). Face the kitchen counter inside the shelter to plumb the sink, or lay Copper Wire.',
+    hint: 'Plumbing connects sinks to overhead rain barrels for clean infinite water. Copper Wire links generators to electrical grids.',
     target: 1,
   },
   VEHICLES: {
@@ -230,7 +230,7 @@ export const STEP_DEFS: Record<TutorialStep, StepDef> = {
   MAP_RADIO: {
     title: 'Map Notes, Journal & Radio',
     category: 'Meta',
-    instruction: 'Press M to open the County Map and add custom notes. Press J for Journal and tune the radio at 06:00.',
+    instruction: 'Press M to open the Map and click to add custom notes. Press J for Journal and tune the radio at 06:00.',
     hint: 'The emergency radio broadcasts evacuation news, SOS survivor distress calls, and military supply air-drops.',
     target: 1,
   },

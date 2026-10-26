@@ -64,12 +64,15 @@ export function drawRailing(g: Graphics, edge: 'N' | 'W', color: number, trim: n
 }
 
 /** n barricade planks nailed across a window/door, with grain and nail heads. */
-export function drawPlanks(g: Graphics, edge: 'N' | 'W', n: number): void {
+export function drawPlanks(g: Graphics, edge: 'N' | 'W', n: number, kind: 'WINDOW' | 'DOOR' = 'WINDOW'): void {
   const at = edgeAt(edge);
   const nn = T + 0.05;
   const tones = [0x9a7444, 0x8d6a3e, 0xa47c4a, 0x7f5f38];
+  const heights = kind === 'WINDOW'
+    ? (n === 1 ? [53] : n === 2 ? [45, 62] : n === 3 ? [42, 53, 65] : [39, 48, 58, 68])
+    : (n === 1 ? [34] : n === 2 ? [24, 46] : n === 3 ? [18, 34, 50] : [15, 28, 42, 56]);
   for (let i = 0; i < n; i++) {
-    const h = 24 + i * 15;
+    const h = heights[i] ?? (34 + i * 14);
     const tilt = i % 2 === 0 ? 6 : -6;
     const wood = tones[i % tones.length] as number;
     const shadowQuad = [...at(0.04, h + tilt - 2.5, nn - 0.02), ...at(0.96, h - tilt - 2.5, nn - 0.02), ...at(0.96, h - tilt + 5.5, nn - 0.02), ...at(0.04, h + tilt + 5.5, nn - 0.02)];
