@@ -238,6 +238,17 @@ export const drawTractor: Draw = (g, d, p) => {
   g.ellipse(ex, ey - 14, 2.5, 1.2).fill(p(0x181818));
 };
 
+/** A car gutted by fire: the sedan shape in soot black, glass gone, rust showing through. */
+const drawBurnt: Draw = (g, d, p, angle = 0) => {
+  const charred: Paint = (c) => p(c === GLASS || c === GLASS_FRONT ? 0x141414 : shade(c, 0.45));
+  drawSedanBase(g, d, charred, angle);
+  const { body } = sedanGeometry(angle);
+  for (const [u, v] of [[0.25, 0.3], [0.6, 0.7], [0.8, 0.25]] as const) {
+    const [x, y] = topAt(body, u, v, 14);
+    g.ellipse(x, y, 5, 2.5).fill(p(RUST));
+  }
+};
+
 export const VEHICLE_DRAWS: Record<string, Draw> = {
   CAR: drawSedan,
   CAR_RED: drawSedan,
@@ -247,4 +258,5 @@ export const VEHICLE_DRAWS: Record<string, Draw> = {
   VAN: drawVan,
   TRUCK: drawTruck,
   TRACTOR: drawTractor,
+  BURNT_CAR: drawBurnt,
 };

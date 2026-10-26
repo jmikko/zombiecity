@@ -4,6 +4,9 @@ import type { VehicleState } from './vehicle';
 import { VEHICLES } from '../../data/vehicles_registry';
 import { damageZombie } from '../combat/damage';
 import { dist } from '../../core/vec';
+import type { WorldGrid } from '../world/chunk_manager';
+import { furnitureByKey, furnitureDef } from '../../data/furniture_registry';
+import { placeFurniture, removeFurniture } from '../world/world_builder';
 
 /**
  * Vehicle damage from ramming zombies, hitting obstacles, and low-speed zombie swarms.
@@ -119,5 +122,36 @@ export function burnVehicles(ctx: SimContext, dt: number): void {
       emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'BASH', -1, 25);
       if (v.driverId === s.player.actor.id || s.player.inVehicleId === v.id) message(ctx, 'The vehicle is burning through! Get out!', 'danger');
     }
+  }
+}
+
+/** Fire HP of a parked car prop. Molotov-grade fire takes 3/s, scaling with heat² (thermite guts one in ~5 s). */
+export const CAR_PROP_HP = 100;
+export const CAR_PROP_FIRE_DPS = 3;
+const BURNT_CAR = furnitureByKey('BURNT_CAR').id;
+
+/** A parked (non-drivable) car, van or truck prop that can still burn. */
+export function isCarProp(world: WorldGrid, x: number, y: number, z: number): boolean {
+  const d = furnitureDef(world.get('furnitureId', x, y, z));
+  return !!d?.vehicle && d.id !== BURNT_CAR;
+}
+
+/** Fire on a car prop's tile burns it down to a gutted wreck; whatever was in the trunk burns with it. */
+export function burnCarProps(ctx: SimContext, dt: number): void {
+  const s = ctx.state;
+  for (const f of s.fires) {
+    if (!isCarProp(s.world, f.x, f.y, f.z)) continue;
+    const k = `${f.x},${f.y},${f.z}`;
+    const hp = (s.furnitureHp[k] ?? CAR_PROP_HP) - CAR_PROP_FIRE_DPS * (f.heat ?? 1) ** 2 * dt;
+    if (hp > 0) { s.furnitureHp[k] = hp; continue; }
+    delete s.furnitureHp[k];
+    removeFurniture(s.world, f.x, f.y, f.z);
+    placeFurniture(s.world, f.x, f.y, f.z, BURNT_CAR);
+    s.containers = s.containers.filter((c) => c.x !== f.x || c.y !== f.y || c.z !== f.z);
+    const at = { x: f.x + 0.5, y: f.y + 0.5, z: f.z };
+    emitSound(ctx, at, 'BASH', -1, 25);
+    ctx.bus.emit('FURNITURE_CHANGED', { x: f.x, y: f.y, z: f.z, kind: 'BROKEN' });
+    const pa = s.player.actor.pos;
+    if (dist(pa.x, pa.y, at.x, at.y) < 20) message(ctx, 'The car goes up in flames and burns out.', 'info');
   }
 }

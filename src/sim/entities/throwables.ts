@@ -11,7 +11,7 @@ import { edgeBlocksMovement, edgeStructure, barricadeHp, tileWalkable } from '..
 import { smashWindow } from '../world/construction';
 import { damageZombie, killHumanIfDead, HUMAN_DAMAGE_SCALE } from '../combat/damage';
 import { clamp } from '../../core/vec';
-import { burnVehicles } from './vehicle_damage';
+import { burnCarProps, burnVehicles, isCarProp } from './vehicle_damage';
 
 /** Thrown distractions and fire: alarm clocks, firecrackers, Molotov cocktails. */
 
@@ -98,7 +98,8 @@ export function igniteArea(ctx: SimContext, cx: number, cy: number, z: number, h
   const lit: Fire[] = [];
   for (let y = cy - 1; y <= cy + 1; y++) {
     for (let x = cx - 1; x <= cx + 1; x++) {
-      if (!tileWalkable(s.world, x, y, z)) continue;
+      // Parked car props burn too, even though nobody can stand on them.
+      if (!tileWalkable(s.world, x, y, z) && !isCarProp(s.world, x, y, z)) continue;
       let f = s.fires.find((o) => o.x === x && o.y === y && o.z === z);
       if (f) {
         f.remaining = Math.max(f.remaining, duration);
@@ -170,6 +171,7 @@ export function updateHazards(ctx: SimContext, dt: number): void {
       killHumanIfDead(ctx, h, 'Burned to death');
     }
     burnVehicles(ctx, dt);
+    burnCarProps(ctx, dt);
   }
   for (const z of s.zombies) {
     if (z.actor.dead || z.burnTimer <= 0) continue;

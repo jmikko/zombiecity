@@ -6,6 +6,7 @@ import { igniteArea, updateHazards } from '../src/sim/entities/throwables';
 import { createVehicle } from '../src/sim/entities/vehicle';
 import { ITEMS } from '../src/data/items_registry';
 import type { NpcArchetype } from '../src/sim/game_state';
+import { furnitureDef } from '../src/data/furniture_registry';
 
 /** Average body hits (no headshots, no bleeding) it takes a weapon to kill a survivor. */
 function hitsToKill(weaponId: string, archetype: NpcArchetype = 'CAUTIOUS_NEUTRAL', trials = 40): number {
@@ -108,5 +109,37 @@ describe('fire against people and vehicles', () => {
     expect(thermite.parts.engine.condition).toBe(0);
     expect(thermite.parts.body.condition).toBe(0);
     expect(thermite.fuel).toBe(0);
+  });
+
+  it('a thermite grenade thrown onto a survivor kills them', () => {
+    const sim = quietSim();
+    placePlayer(sim, 2.5, 4.5);
+    const npc = createNpc(sim.state, { x: 8.5, y: 4.5, z: 0 }, 'CAUTIOUS_NEUTRAL');
+    give(sim, 'ThermiteGrenade');
+    sim.state.player.equipped = 'ThermiteGrenade';
+    run(sim, 1, { aim: true, attack: true, aimAt: { x: 8.5, y: 4.5 } });
+    run(sim, 10 * 60);
+    expect(npc.actor.dead).toBe(true);
+  });
+
+  it('thermite thrown onto a parked car prop guts it and burns the trunk; a Molotov only chars it', () => {
+    const throwAtCar = (item: string, seconds: number) => {
+      const sim = quietSim();
+      placePlayer(sim, 14.5, 25.5);
+      expect(furnitureDef(sim.state.world.get('furnitureId', 20, 25, 0))?.key).toBe('CAR');
+      sim.state.containers.push({ id: 9999, x: 20, y: 25, z: 0, name: 'Car Trunk', items: [{ itemId: 'Bandage', count: 1 }], searched: false });
+      give(sim, item);
+      sim.state.player.equipped = item;
+      run(sim, 1, { aim: true, attack: true, aimAt: { x: 20.5, y: 25.5 } });
+      expect(sim.state.fires.some((f) => f.x === 20 && f.y === 25)).toBe(true);
+      run(sim, seconds * 60);
+      return sim;
+    };
+    const thermite = throwAtCar('ThermiteGrenade', 8);
+    expect(furnitureDef(thermite.state.world.get('furnitureId', 20, 25, 0))?.key).toBe('BURNT_CAR');
+    expect(thermite.state.containers.some((c) => c.x === 20 && c.y === 25)).toBe(false);
+    const molotov = throwAtCar('Molotov', 12);
+    expect(furnitureDef(molotov.state.world.get('furnitureId', 20, 25, 0))?.key).toBe('CAR');
+    expect(molotov.state.furnitureHp['20,25,0']).toBeLessThan(80);
   });
 });
