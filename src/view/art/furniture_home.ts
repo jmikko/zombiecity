@@ -19,25 +19,70 @@ const counter: Draw = (g, d, p) => {
   boxE(g, ext(0.05, 0.95, 0.05, 0.95), 3, 0xcfc8b8, p, d.height - 3);
 };
 
-/** Counter with a steel basin and a tap at the back. */
+const SINK_CABINET = 0xe6e1d6;
+const STEEL = 0xbcc4ca;
+const CHROME = 0xe2e7eb;
+/** Worktop extents and the two recessed bowls on it (relative s, t ranges). */
+const SINK_TOP = ext(0.05, 0.95, 0.06, 0.95);
+const BOWLS: readonly [number, number][] = [[0.16, 0.48], [0.53, 0.84]];
+const BOWL_T: readonly [number, number] = [0.3, 0.82];
+const BOWL_DEPTH = 6;
+
+/** Kitchen sink: white base cabinet, tiled backsplash, stainless double basin and a gooseneck tap. */
 const sink: Draw = (g, d, p) => {
-  counter(g, d, p);
-  const top = ext(0.05, 0.95, 0.05, 0.95);
-  g.poly(topQuad(top, 0.22, 0.78, 0.3, 0.8, d.height)).fill(p(0xaab2b8)).stroke({ width: 1, color: p(0x6e767c) });
-  g.poly(topQuad(top, 0.28, 0.72, 0.36, 0.74, d.height)).fill(p(0x7c868c));
-  boxE(g, ext(0.47, 0.53, 0.14, 0.2), 7, 0xc8ccd0, p, d.height);
-  boxE(g, ext(0.47, 0.53, 0.2, 0.34), 1.5, 0xc8ccd0, p, d.height + 6);
+  const h = d.height;
+  const cab = ext(0.08, 0.92, 0.1, 0.92);
+  boxE(g, cab, h - 3, SINK_CABINET, p);
+  // Toe kick, two doors with chrome bar handles, plain side panel.
+  g.poly(wallQuad(faceS(cab), 0, 1, 0, 2.5)).fill(p(0x3a3632));
+  g.poly(wallQuad(faceE(cab), 0, 1, 0, 2.5)).fill(p(0x2c2926));
+  for (const [t0, t1, ht] of [[0.05, 0.48, 0.4], [0.52, 0.95, 0.6]] as const) {
+    panel(g, faceS(cab), t0, t1, 4, h - 6, shade(SINK_CABINET, S), p, 'none');
+    wallLine(g, faceS(cab), ht, h - 12, ht, h - 8).stroke({ width: 1.6, color: p(0x9aa2a8) });
+  }
+  panel(g, faceE(cab), 0.1, 0.9, 4, h - 6, shade(SINK_CABINET, E), p, 'none');
+  // Stainless worktop and a white tiled splashback against the wall.
+  boxE(g, SINK_TOP, 3, STEEL, p, h - 3);
+  const back = ext(0.05, 0.95, 0.06, 0.1);
+  boxE(g, back, 11, 0xf2f2ee, p, h);
+  const bs = faceS(back);
+  for (const th of [h + 4, h + 8]) wallLine(g, bs, 0, th, 1, th).stroke({ width: 0.6, color: p(0xb8bcbe) });
+  for (let k = 1; k < 6; k++) wallLine(g, bs, k / 6, h, k / 6, h + 11).stroke({ width: 0.6, color: p(0xb8bcbe) });
+  // Two recessed bowls: dark opening, lit back wall, floor with a drain.
+  for (const [s0, s1] of BOWLS) {
+    g.poly(topQuad(SINK_TOP, s0 - 0.02, s1 + 0.02, BOWL_T[0] - 0.03, BOWL_T[1] + 0.03, h)).fill(p(0xd4dade));
+    g.poly(topQuad(SINK_TOP, s0, s1, BOWL_T[0], BOWL_T[1], h)).fill(p(0x4e575c));
+    g.poly(topQuad(SINK_TOP, s0 + 0.03, s1 - 0.03, BOWL_T[0] + 0.14, BOWL_T[1] - 0.02, h - BOWL_DEPTH)).fill(p(0x8a949a));
+    const [dx, dy] = topAt(SINK_TOP, (s0 + s1) / 2, (BOWL_T[0] + BOWL_T[1]) / 2 + 0.08, h - BOWL_DEPTH);
+    g.ellipse(dx, dy, 2.2, 1.1).fill(p(0x2a2f32));
+  }
+  // Gooseneck tap between the bowls with a hot and a cold handle.
+  const [bx, by] = topAt(SINK_TOP, 0.505, 0.17, h);
+  const [sx, sy] = topAt(SINK_TOP, 0.505, 0.5, h + 9);
+  g.ellipse(bx, by, 2.6, 1.3).fill(p(0x8a9298));
+  g.moveTo(bx, by).lineTo(bx, by - 13).quadraticCurveTo(bx, by - 19, (bx + sx) / 2, by - 18).quadraticCurveTo(sx, by - 17, sx, sy)
+    .stroke({ width: 3, color: p(0x6e767c) });
+  g.moveTo(bx, by).lineTo(bx, by - 13).quadraticCurveTo(bx, by - 19, (bx + sx) / 2, by - 18).quadraticCurveTo(sx, by - 17, sx, sy)
+    .stroke({ width: 1.6, color: p(CHROME) });
+  for (const [hs, col] of [[0.4, 0xc0392b], [0.61, 0x2f6fb0]] as const) {
+    const [hx, hy] = topAt(SINK_TOP, hs, 0.17, h);
+    g.rect(hx - 1, hy - 5, 2, 5).fill(p(CHROME));
+    g.circle(hx, hy - 5.5, 1.6).fill(p(col));
+  }
+  // Dish soap by the splashback.
+  const [px, py] = topAt(SINK_TOP, 0.9, 0.2, h);
+  g.roundRect(px - 2, py - 8, 4, 8, 1).fill(p(0x5fb04a));
+  g.rect(px - 0.8, py - 10, 1.6, 2).fill(p(0xf0f0f0));
 };
 
-/** Plumbed sink: water in the basin and a copper feed pipe rising to the barrel upstairs. */
+/** Plumbed sink: water in the left bowl and a copper feed pipe rising to the barrel upstairs. */
 const sinkPlumbed: Draw = (g, d, p) => {
   sink(g, d, p);
-  const top = ext(0.05, 0.95, 0.05, 0.95);
-  g.poly(topQuad(top, 0.3, 0.7, 0.4, 0.72, d.height + 0.5)).fill({ color: p(0x4a8ec0), alpha: 0.85 });
-  const pipe = ext(0.62, 0.7, 0.06, 0.14);
+  const [s0, s1] = BOWLS[0]!;
+  g.poly(topQuad(SINK_TOP, s0 + 0.01, s1 - 0.01, BOWL_T[0] + 0.02, BOWL_T[1] - 0.01, d.height - 1.5)).fill({ color: p(0x4a8ec0), alpha: 0.85 });
+  const pipe = ext(0.72, 0.8, 0.02, 0.08);
   boxE(g, pipe, PLUMBED_PIPE_TOP - d.height, 0xb8733a, p, d.height);
-  boxE(g, ext(0.53, 0.7, 0.08, 0.13), 2, 0xb8733a, p, d.height + 5);
-  for (const h of [d.height + 26, d.height + 52]) boxE(g, ext(0.6, 0.72, 0.04, 0.16), 2.5, 0x8a5428, p, h);
+  for (const h of [d.height + 26, d.height + 52]) boxE(g, ext(0.7, 0.82, 0.0, 0.1), 2.5, 0x8a5428, p, h);
   const [vx, vy] = faceS(pipe)(0.5, d.height + 16);
   g.circle(vx, vy, 3).fill(p(0xc03a2a)).stroke({ width: 0.8, color: p(0x6a1e14) });
 };

@@ -8,7 +8,7 @@ export const INFRA_STEP_DEFS: Record<InfraStep, StepDef> = {
     title: 'Plumbing — Running Water',
     category: 'Base Building',
     instruction: 'Take the supplies and walk East into the shelter to the kitchen sink on the North wall. Its rain barrel stands right above it on the top floor. Click [🚰 Plumb Facing Sink] (a copper pipe appears on the wall), then click [🫗 Fill Bottles at Sink].',
-    hint: 'The tutorial barrel starts full and the tutorial mains never shut off. Out in the county a tap runs dry on day 4–8, and a barrel fills only while it rains, and only where rain can reach it.',
+    hint: 'The city water is already off here, so the sink stays dry until you plumb it; the barrel upstairs starts full. Out in the county the taps run dry on day 4–8, and a barrel fills only while it rains, and only where rain can reach it.',
     target: 1,
     guide: {
       what: 'Every kitchen sink has a tap that runs clean water while the city water mains work. Once the mains shut off, a plumbed sink keeps running: a pipe connects it to a Rain Collector Barrel on the floor above, and gravity feeds the rainwater through the tap, clean and safe to drink.',
@@ -35,7 +35,7 @@ export const INFRA_STEP_DEFS: Record<InfraStep, StepDef> = {
     title: 'Generators — Portable Power',
     category: 'Base Building',
     instruction: 'Walk to the yellow Generator just North-West of the shelter\'s front door. With Gasoline in your inventory press F to pour it in (repeat until it is nearly full), then press F again to start it.',
-    hint: 'In this tutorial the city grid is still running, so the lights already work. The generator is here so you can practise fuelling and starting one before the power dies for real.',
+    hint: 'The city grid is already dead here, so lamps stay dark until a generator runs. Out in the county the power fails for good on day 3–6.',
     target: 1,
     guide: {
       what: 'A gasoline generator powers everything within 12 tiles of it: lamps, fridges, freezers and electric stoves work as if the city grid were still on.',

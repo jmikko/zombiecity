@@ -82,6 +82,9 @@ export function createGameState(opts: NewGameOptions): GameState {
   }
   if (opts.map === 'tutorial') {
     state.tutorial = createTutorial();
+    // The training ground is past the collapse: no city water or power, so plumbing and generators matter.
+    state.env.waterOffAt = 0;
+    state.env.powerOffAt = 0;
     const b = TUTORIAL_RAIN_BARREL;
     addBarrel(state, b.x, b.y, b.z, BARREL_CAPACITY);
     for (let i = 0; i < 5; i++) {

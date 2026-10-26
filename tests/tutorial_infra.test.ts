@@ -4,6 +4,8 @@ import { applyUiCommand } from '../src/sim/entities/ui_commands';
 import { furnitureUse, useFurniture } from '../src/sim/entities/utilities';
 import { countOf } from '../src/sim/entities/inventory';
 import { furnitureDef } from '../src/data/furniture_registry';
+import { waterSource } from '../src/sim/entities/food';
+import { mainsWater, gridPowered } from '../src/sim/world/environment';
 import { EventBus } from '../src/core/event_bus';
 import type { SimEvents } from '../src/sim/events';
 import type { TutorialStep } from '../src/sim/tutorial_steps';
@@ -90,5 +92,18 @@ describe('Tutorial base-infrastructure pages', () => {
     expect(tut.title).toBe(STEP_DEFS.PLUMBING_SINK.title);
     expect(tut.stepIndex).toBe(TUTORIAL_STEP_ORDER.indexOf('PLUMBING_SINK'));
     expect(tut.totalSteps).toBe(TUTORIAL_STEP_ORDER.length);
+  });
+});
+
+describe('tutorial utilities', () => {
+  it('starts with the city water and power off, so the sink is dry until it is plumbed', () => {
+    const state = createGameState({ seed: 42, map: 'tutorial', spawnZombies: false, spawnNpcs: false, hordes: 0 });
+    expect(mainsWater(state.env, state.clock.totalSeconds)).toBe(false);
+    expect(gridPowered(state.env, state.clock.totalSeconds)).toBe(false);
+    const a = state.player.actor;
+    a.pos = { x: 24.5, y: 13.5, z: 0 };
+    a.facing = { x: 0, y: -1 };
+    expect(waterSource(state, state.player)).toBeNull();
+    expect(furnitureUse(state, state.player, 24, 12, 0)?.label).toMatch(/kitchen sink \(dry/i);
   });
 });
