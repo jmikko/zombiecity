@@ -15,3 +15,8 @@ export const stairCode = (dir: number, k: number, t: number): number => 5_000_00
 export const railCode = (edge: Edge, mat: number, t: number): number => 6_000_000 + mat * 10 + e(edge) * 2 + t;
 export const plankCode = (edge: Edge, n: number, isDoor = false): number => 7_000_000 + e(edge) * 100 + (isDoor ? 10 : 0) + n;
 export const aoCode = (side: number): number => 8_000_000 + side;
+export const treeCode = (variant: number, phase: number, t: number): number => 9_000_000 + phase * 100 + variant * 2 + t;
+export const decorCode = (edge: Edge, variant: number): number => 9_810_000 + e(edge) * 10 + variant;
+export const glowCode = (edge: Edge): number => 9_800_000 + e(edge);
+export const coverCode = (kind: number, variant: number): number => 9_900_000 + kind * 10 + variant;
+export const bushCode =(variant: number, phase: number, t: number): number => 9_500_000 + phase * 100 + variant * 2 + t;

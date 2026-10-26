@@ -18,17 +18,45 @@ const OUT = 0x3a3a3a;
 const FAR = 0x8e8e8e;
 type Pt = [number, number, number];
 
+/** Scale a grey (tint mask) value; layers are tinted, so greys darken the actor's own colour. */
+const grey = (c: number, k: number): number => {
+  const v = Math.max(0, Math.min(255, Math.round((c & 0xff) * k)));
+  return (v << 16) | (v << 8) | v;
+};
+
+function path(c: GraphicsContext, pts: Pt[]): void {
+  c.moveTo(pts[0]![0], pts[0]![1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i]![0], pts[i]![1]);
+}
+
+/**
+ * Outlined limb shaded as a cylinder: darker flanks, lit centre line. Shading is
+ * symmetric because three of the eight facings are mirrored copies.
+ */
 function limb(c: GraphicsContext, pts: Pt[], w: number, color: number): void {
-  c.moveTo(pts[0]![0], pts[0]![1]);
-  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i]![0], pts[i]![1]);
+  path(c, pts);
   c.stroke({ width: w + 2, color: OUT, cap: 'round', join: 'round' });
-  c.moveTo(pts[0]![0], pts[0]![1]);
-  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i]![0], pts[i]![1]);
-  c.stroke({ width: w, color, cap: 'round', join: 'round' });
+  path(c, pts);
+  c.stroke({ width: w, color: grey(color, 0.84), cap: 'round', join: 'round' });
+  path(c, pts);
+  c.stroke({ width: w * 0.45, color, cap: 'round', join: 'round' });
 }
 
 function quad(c: GraphicsContext, pts: Pt[], color: number): void {
   c.poly(pts.flatMap((p) => [p[0], p[1]])).fill(color).stroke({ width: 1.2, color: OUT, join: 'round' });
+}
+
+/** Torso panel (shoulders → hips) with rounded-off flanks and a shadowed lower band. */
+function torso(c: GraphicsContext, pts: [Pt, Pt, Pt, Pt]): void {
+  const flat = pts.flatMap((p) => [p[0], p[1]]);
+  c.poly(flat).fill(0xffffff);
+  const mix = (a: Pt, b: Pt, t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const [tl, tr, br, bl] = pts;
+  for (const [a, b, d, e] of [[tl, tr, bl, br], [tr, tl, br, bl]] as const) {
+    c.poly([a[0], a[1], ...mix(a, b, 0.2), ...mix(d, e, 0.2), d[0], d[1]]).fill(0xdcdcdc);
+  }
+  c.poly([...mix(tl, bl, 0.68), ...mix(tr, br, 0.68), br[0], br[1], bl[0], bl[1]]).fill({ color: 0x000000, alpha: 0.14 });
+  c.poly(flat).stroke({ width: 1.2, color: OUT, join: 'round' });
 }
 
 export interface Look { build: Build; zombie: boolean; hair: number; stains: number; }
@@ -111,7 +139,7 @@ export class CharacterArt {
         };
         arm(sides[0]!);
         const hipUp = (p: Pt): Pt => [p[0], p[1] - 3, p[2]];
-        quad(c, [P.shL, P.shR, hipUp(P.hipR), hipUp(P.hipL)], 0xffffff);
+        torso(c, [P.shL, P.shR, hipUp(P.hipR), hipUp(P.hipL)]);
         if (look.zombie) {
           const r = artRng(look.stains * 7 + 3);
           const hl = hipUp(P.hipL);
@@ -134,7 +162,9 @@ export class CharacterArt {
         };
         hand(sides[0]!);
         limb(c, [P.neck, [P.neck[0], P.neck[1] - 2, 0]], 3.5, 0xe8e8e8);
-        c.circle(P.head[0], P.head[1], b.head).fill(0xffffff).stroke({ width: 1.3, color: OUT });
+        // Shaded underside: a darker disc with the lit part of the head on top of it.
+        c.circle(P.head[0], P.head[1], b.head).fill(0xcfcfcf).stroke({ width: 1.3, color: OUT });
+        c.circle(P.head[0], P.head[1] - b.head * 0.14, b.head * 0.84).fill(0xffffff);
         c.ellipse(P.head[0], P.head[1] + b.head * 0.55, b.head * 0.65, b.head * 0.35).fill(0xdedede);
         if (look.zombie) {
           c.ellipse(P.head[0], P.head[1] - 0.5, b.head * 0.65, b.head * 0.45).fill(0xcccccc);

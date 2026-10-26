@@ -37,7 +37,7 @@ describe('architecture rules', () => {
 
   it('pure view logic (art variants, animation, light maths, fx state) never imports pixi.js or the DOM', () => {
     const pure = [
-      'view/art/variants.ts', 'view/anim/pose.ts', 'view/anim/skeleton.ts', 'view/anim/looks.ts', 'view/light/light_math.ts',
+      'view/art/variants.ts', 'view/art/flora.ts', 'view/anim/pose.ts', 'view/anim/skeleton.ts', 'view/anim/looks.ts', 'view/light/light_math.ts',
       'view/fx/particles.ts', 'view/fx/fx_state.ts', 'view/fx/fx_events.ts', 'view/tex_codes.ts',
     ].map((f) => join(ROOT, f));
     const bad = pure.filter((f) => /from\s+['"]pixi\.js['"]|\b(window|document)\s*\./.test(readFileSync(f, 'utf8')));

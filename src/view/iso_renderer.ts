@@ -2,7 +2,7 @@ import { Application, Container, UPDATE_PRIORITY } from 'pixi.js';
 import type { Vec2 } from '../core/types';
 import { TileFlags } from '../core/types';
 import { screenToWorld } from '../core/iso_math';
-import { ambientLight } from '../core/clock';
+import { ambientLight, getTimeOfDay } from '../core/clock';
 import type { Simulation } from '../sim/sim_loop';
 import { viewLevel } from '../sim/entities/actor';
 import { flashlightActive, BEAM_CONE_DEG, BEAM_RANGE, FLASHLIGHT_LIGHT } from '../sim/entities/rest_and_light';
@@ -20,8 +20,10 @@ import { makeSorted } from './depth_sorter';
 import { voidColor } from './lighting_mask';
 import { LightMap, bakeLightDiamond } from './light/light_map';
 import { ShadowBank, sunBucket } from './light/shadows';
-import { flickerFactor, gradeColor, sunShadow, visibleTint, type LightRig, type PointLight } from './light/light_math';
+import { flickerFactor, gradeColor, lampLevel, sunShadow, visibleTint, type LightRig, type PointLight } from './light/light_math';
+import { poweredLookup, powerSignature } from './light/power_lookup';
 import { FrameStats } from './frame_stats';
+import { seasonPhase } from './art/flora';
 import { FxLayer, type FxLevel } from './fx/fx_layer';
 import { WeatherLayer } from './fx/weather_layer';
 import { AtmosphereLayer } from './atmosphere_layer';
@@ -64,7 +66,7 @@ export class IsoRenderer {
   private muzzleFlash: { x: number; y: number; z: number; t: number } | null = null;
   zoom = 1;
   viewAngle: ViewAngle = 0;
-  cut: Cutaway = { active: false, level: 0, buildingId: 0, px: 0, py: 0, pu: 0, pv: 0, nearBuildingId: 0 };
+  cut: Cutaway = { active: false, level: 0, buildingId: 0, px: 0, py: 0, pu: 0, pv: 0, nearBuildingId: 0, occluders: [] };
 
   get viewAngleName(): string {
     return VIEW_ANGLE_NAMES[this.viewAngle];
@@ -178,6 +180,7 @@ export class IsoRenderer {
     }
     return {
       ambient,
+      lamp: lampLevel(ambient),
       grade: gradeColor(hour, ambient),
       eye: { x: bx, y: by, z: lvl, fx, fy },
       range: visionRange(light, traitBonus(p.skills, 'sightBonus')),
@@ -221,6 +224,7 @@ export class IsoRenderer {
     this.flicker = on ? flickerFactor(s.player.flashlightCharge, Math.random()) : 1;
     const rig = this.rig(sim, ambient, hour, lvl);
     const sun = sunShadow(hour, ambient);
+    const phase = seasonPhase(getTimeOfDay(s.clock).day);
     const margin = 96;
     const minSX = (0 - this.camera.x) / this.zoom - margin;
     const maxSX = (w - this.camera.x) / this.zoom + margin;
@@ -228,15 +232,16 @@ export class IsoRenderer {
     const maxSY = (h - this.camera.y) / this.zoom + margin;
     const key = [
       sim.worldVersion, this.viewAngle, Math.floor(minSX / 128), Math.floor(minSY / 64), Math.floor(maxSX / 128), Math.floor(maxSY / 64),
-      this.cut.active, this.cut.level, this.cut.buildingId, Math.round(ambient * 40), Math.floor(hour * 4),
-      Math.floor(a.pos.x * 2), Math.floor(a.pos.y * 2),
+      this.cut.active, this.cut.level, this.cut.buildingId, this.cut.occluders.join(','), Math.round(ambient * 40), Math.floor(hour * 4), phase,
+      Math.floor(a.pos.x * 2), Math.floor(a.pos.y * 2), rig.lamp ? powerSignature(s) : '',
       on ? `${Math.round(Math.atan2(a.facing.y, a.facing.x) * 12)}:${this.flicker.toFixed(2)}` : 'off',
     ].join('|');
+    const powered = poweredLookup(s, rig.lamp ?? 0);
     if (key !== this.rebuildKey) {
       this.rebuildKey = key;
       this.stats.beginRebuild();
       this.tiles.rebuild(s.world, {
-        cut: this.cut, rig, sun, sunBucket: sunBucket(hour), angle: this.viewAngle,
+        cut: this.cut, rig, sun, sunBucket: sunBucket(hour), angle: this.viewAngle, phase, powered,
         minSX: minSX - 128, maxSX: maxSX + 128, minSY: minSY - 64, maxSY: maxSY + 64,
       });
       this.stats.endRebuild();
@@ -244,8 +249,11 @@ export class IsoRenderer {
     }
     const w0 = s.world;
     const lightAt = (x: number, y: number, z: number): number => {
-      const interior = w0.has(Math.floor(x), Math.floor(y), Math.round(z), TileFlags.INTERIOR_TILE);
-      return visibleTint(rig, x, y, Math.round(z), interior);
+      const tx = Math.floor(x);
+      const ty = Math.floor(y);
+      const tz = Math.round(z);
+      const interior = w0.has(tx, ty, tz, TileFlags.INTERIOR_TILE);
+      return visibleTint(rig, x, y, tz, interior, interior && powered(tx, ty, tz));
     };
     this.actors.update(sim, lvl, sun, lightAt, this.viewAngle);
     this.fx.update(sim, dt, this.cut, this.tileVersion, lightAt, this.viewAngle);

@@ -6,6 +6,10 @@ import { diamond, uv, uvPoly, type Paint } from './iso_draw';
 
 type Rnd = () => number;
 
+/** Floor textures are baked into this frame: the tile diamond plus a 1 px bleed (2 px sideways). */
+export const FLOOR_FRAME = { x: -34, y: -1, w: 68, h: 34 } as const;
+const FLOOR_BLEED = [0, -1, 34, 16, 0, 33, -34, 16];
+
 function speckle(g: Graphics, r: Rnd, n: number, color: number, p: Paint, alpha: number, size = 1.2): void {
   for (let i = 0; i < n; i++) {
     const [x, y] = uv(0.05 + r() * 0.9, 0.05 + r() * 0.9);
@@ -67,7 +71,9 @@ export function drawFloor(g: Graphics, id: number, variant: number, p: Paint): v
   const style = FLOOR_STYLES[id] ?? { color: 0x777777, accent: 0x666666 };
   const { color, accent } = style;
   const r = artRng(id * 977 + variant * 131 + 7);
-  g.poly(diamond()).fill(p(color));
+  // Base colour bleeds 1 px past the diamond so neighbours overlap instead of
+  // leaving anti-aliased seams that read as a dark tile grid.
+  g.poly(FLOOR_BLEED).fill(p(color));
 
   switch (id) {
     case FloorMat.GRASS: {
@@ -106,9 +112,12 @@ export function drawFloor(g: Graphics, id: number, variant: number, p: Paint): v
       speckle(g, r, 28, shade(color, 1.25), p, 0.35, 1.2);
       speckle(g, r, 16, shade(color, 0.72), p, 0.45, 1.3);
       if (id === FloorMat.ROAD_LINE) {
-        g.poly(uvPoly([0.38, 0.38, 0.62, 0.38, 0.62, 0.62, 0.38, 0.62])).fill({ color: p(accent), alpha: 0.9 });
-        g.poly(uvPoly([0.38, 0.38, 0.62, 0.38, 0.62, 0.42, 0.38, 0.42])).fill({ color: p(shade(accent, 1.2)), alpha: 0.5 });
-        if (variant === 1) speckle(g, r, 8, color, p, 0.85, 2);
+        // variant >> 1 = camera axis the dash runs along (0 = u, 1 = v); variant & 1 = worn paint.
+        const dash = (a0: number, a1: number, b0: number, b1: number): number[] =>
+          variant >> 1 ? uvPoly([b0, a0, b1, a0, b1, a1, b0, a1]) : uvPoly([a0, b0, a1, b0, a1, b1, a0, b1]);
+        g.poly(dash(0.08, 0.92, 0.45, 0.55)).fill({ color: p(accent), alpha: 0.88 });
+        g.poly(dash(0.08, 0.92, 0.45, 0.475)).fill({ color: p(shade(accent, 1.2)), alpha: 0.45 });
+        if (variant & 1) speckle(g, r, 10, color, p, 0.85, 2);
         return;
       }
       if (variant === 1) crack(g, r, 0x1a1b1e, p, 0.75);

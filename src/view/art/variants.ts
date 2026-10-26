@@ -25,13 +25,38 @@ export function mix32(h: number): number {
 export const FLOOR_VARIANTS: Readonly<Record<number, number>> = {
   [FloorMat.GRASS]: 6, [FloorMat.ASPHALT]: 7, [FloorMat.SIDEWALK]: 3, [FloorMat.WOOD]: 3,
   [FloorMat.TILE]: 2, [FloorMat.CARPET]: 2, [FloorMat.LINOLEUM]: 2, [FloorMat.CONCRETE]: 3,
-  [FloorMat.ROOF]: 1, [FloorMat.STAIRS]: 1, [FloorMat.DIRT]: 3, [FloorMat.ROAD_LINE]: 2,
+  [FloorMat.ROOF]: 1, [FloorMat.STAIRS]: 1, [FloorMat.DIRT]: 3, [FloorMat.ROAD_LINE]: 4,
   [FloorMat.WATER]: 3, [FloorMat.SAND]: 2, [FloorMat.FOREST]: 4, [FloorMat.FIELD]: 2, [FloorMat.GRAVEL]: 2,
   [FloorMat.BRIDGE]: 1, [FloorMat.HELIPAD]: 1, [FloorMat.PLOWED]: 2,
 };
 
 export function floorVariantCount(id: number): number {
   return FLOOR_VARIANTS[id] ?? 1;
+}
+
+/**
+ * World axis a dashed road line runs along (0 = x, 1 = y): roads are long and
+ * narrow, so the axis with more paved tiles within 5 tiles is the road's.
+ */
+export function roadLineAxis(paved: (dx: number, dy: number) => boolean): 0 | 1 {
+  let ax = 0;
+  let ay = 0;
+  for (let d = 1; d <= 5; d++) {
+    if (paved(d, 0)) ax++;
+    if (paved(-d, 0)) ax++;
+    if (paved(0, d)) ay++;
+    if (paved(0, -d)) ay++;
+  }
+  return ax >= ay ? 0 : 1;
+}
+
+/** Number of baked interior wall decorations (paintings, clock, poster, shelf, mirror). */
+export const WALL_DECOR_VARIANTS = 7;
+
+/** Decoration hung on the interior face of a solid wall edge, or -1 (about one wall in five). */
+export function wallDecorOf(x: number, y: number, edge: 'N' | 'W'): number {
+  const h = mix32(tileHash(x, y) + (edge === 'N' ? 0xdec0 : 0xdec1));
+  return h % 100 < 20 ? (h >>> 8) % WALL_DECOR_VARIANTS : -1;
 }
 
 /** Deterministic variant index in [0, n) for tile (x, y). */

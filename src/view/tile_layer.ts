@@ -6,17 +6,19 @@ import { edgeStructure, barricadeHp, EDGE_MASKS } from '../sim/world/tile_flags'
 import { plankCount } from '../sim/world/construction';
 import { stairProgress, findRunAt, type StairRun } from '../sim/world/stairs';
 import { WallMat, FloorMat, isLowWall as isLowMaterial } from '../data/materials';
-import { furnitureDef } from '../data/furniture_registry';
+import { furnitureByKey, furnitureDef } from '../data/furniture_registry';
+import { BUSH_HEIGHT, COVER_VARIANTS, bushVariantOf, groundCoverOf, treeHalfWidthPx, treeHeightPx, treeVariantOf } from './art/flora';
 import type { TextureBank, TexEntry, WallState } from './textures';
 import { visibilityOf, bestSeen, type TileVisibility } from './lighting_mask';
-import { isCut, isLowWall, occludesViewer, FADE_ALPHA, CUTAWAY_DOOR_ALPHA, type Cutaway } from './cutaway';
+import { isCut, isLowWall, occludesViewer, tallOccludes, FADE_ALPHA, CUTAWAY_DOOR_ALPHA, type Cutaway } from './cutaway';
 import { depthFloor, depthStairs, depthWall, depthPlanks, depthFurniture } from './depth_sorter';
-import { floorVariantCount, roofPalette, variantOf } from './art/variants';
+import { floorVariantCount, roofPalette, variantOf, wallDecorOf } from './art/variants';
+import { roadLineVariant, stairAlpha, sunPool } from './tile_rules';
 import { ROOF_PALETTES } from './art/roof_art';
 import { SpritePool } from './sprite_pool';
-import { aoCode, floorCode, furnCode, lowCode, plankCode, railCode, stairCode, wallCode } from './tex_codes';
+import { aoCode, coverCode, decorCode, floorCode, furnCode, glowCode, lowCode, plankCode, railCode, stairCode, wallCode } from './tex_codes';
 import { BuildingScan, RoofCache, forEachInView, type ViewRect } from './tile_scan';
-import { aboveLight, toTint, visibleTint, FOG_BRIGHTNESS, type LightRig } from './light/light_math';
+import { aboveLight, sunlitTint, toTint, visibleTint, FOG_BRIGHTNESS, type LightRig } from './light/light_math';
 import { shadowScreen, type ShadowBank, type Sun } from './light/shadows';
 import type { LightMap } from './light/light_map';
 import { rotateEdge, tileToCamera, rotateVector, vehicleAngle, stairCameraDir, STAIR_DIR_INDEX, type ViewAngle } from './view_rotation';
@@ -29,13 +31,21 @@ export interface TileView extends ViewRect {
   sun: Sun;
   sunBucket: number;
   angle: ViewAngle;
+  /** Half-season (see art/flora.seasonPhase) for tree and bush foliage. */
+  phase: number;
+  /** Does the building on this tile have power (lamps lit)? Only asked at night. */
+  powered: (x: number, y: number, z: number) => boolean;
 }
+
+const TREE_FADE_ALPHA = 0.32;
 
 const FOG_TINT = toTint([FOG_BRIGHTNESS * 0.92, FOG_BRIGHTNESS * 1.04, FOG_BRIGHTNESS * 1.18]);
 const N_EDGE = TileFlags.WALL_NORTH | TileFlags.WINDOW_NORTH | TileFlags.DOOR_NORTH;
 const W_EDGE = TileFlags.WALL_WEST | TileFlags.WINDOW_WEST | TileFlags.DOOR_WEST;
 const STATE_INDEX: Record<WallState, number> = { solid: 0, window: 1, window_open: 2, window_broken: 3, door: 4, door_open: 5, door_broken: 6 };
 const Z_FLOOR = 0;
+const Z_COVER = 0.5;
+const NATURAL_GROUND = new Set<number>([FloorMat.GRASS, FloorMat.FOREST, FloorMat.DIRT, FloorMat.FIELD, FloorMat.PLOWED]);
 const Z_AO = 1;
 const Z_SHADOW = 2;
 
@@ -47,6 +57,8 @@ export class TileLayer {
   private roofTex = new Map<number, TexEntry>();
   private roofWorld: WorldGrid | null = null;
   private aboveTint = 0;
+  private readonly treeId = furnitureByKey('TREE').id;
+  private readonly bushId = furnitureByKey('BUSH').id;
 
   constructor(private levels: LevelNodes[], private bank: TextureBank, private shadows: ShadowBank) {
     this.ground = levels.map((l) => new SpritePool(l.ground));
@@ -69,8 +81,8 @@ export class TileLayer {
     for (const l of this.levels) l.light.end(v.minSX, v.minSY, v.maxSX, v.maxSY);
   }
 
-  private tintOf(v: TileView, vis: TileVisibility, x: number, y: number, z: number, interior: boolean): number {
-    if (vis === 'VISIBLE') return visibleTint(v.rig, x, y, z, interior);
+  private tintOf(v: TileView, vis: TileVisibility, x: number, y: number, z: number, interior: boolean, lamp = false): number {
+    if (vis === 'VISIBLE') return visibleTint(v.rig, x, y, z, interior, lamp);
     return vis === 'FOG' ? FOG_TINT : this.aboveTint;
   }
 
@@ -118,36 +130,44 @@ export class TileLayer {
     const ownCut = above && isCut(world, c, x, y, z);
     const vis = above ? this.scan.above(world, x, y, z) : visibilityOf(seen, false);
     const cam = tileToCamera(x, y, v.angle);
-    const fade = (isWall: boolean): number => (occludesViewer(c, cam.u, cam.v, z, isWall) ? FADE_ALPHA : 1);
+    const occluder = above && c.occluders.length > 0 && c.occluders.includes(world.get('buildingId', x, y, z));
+    const fade = (isWall: boolean): number => (occluder || occludesViewer(c, cam.u, cam.v, z, isWall) ? FADE_ALPHA : 1);
     if (vis === 'UNSEEN' && z > 0 && z === c.level && (f & TileFlags.SOLID_FLOOR)) {
       this.put(G, this.bank.get('void'), cam.u, cam.v, z, 0xffffff, 1, Z_FLOOR);
     }
     if (!ownCut && vis !== 'UNSEEN') {
-      const tint = this.tintOf(v, vis, x + 0.5, y + 0.5, z, interior);
+      const lamp = interior && !!v.rig.lamp && v.powered(x, y, z);
+      const tint = this.tintOf(v, vis, x + 0.5, y + 0.5, z, interior, lamp);
       const t = vis === 'FOG' ? 1 : 0;
       if (f & TileFlags.STAIRS_UP) {
         const run = world.stairs[findRunAt(world, x, y, z)] as StairRun | undefined;
         const k = run ? Math.min(2, Math.max(0, Math.floor(stairProgress(run, x + 0.5, y + 0.5) * 3))) : 0;
         const camDir = run ? stairCameraDir(run.dir, v.angle) : 'N';
         const di = STAIR_DIR_INDEX[camDir];
-        this.put(O, this.bank.at(stairCode(di, k, t)), cam.u, cam.v, z, tint, fade(false), depthStairs(cam.u, cam.v, z));
+        this.put(O, this.bank.at(stairCode(di, k, t)), cam.u, cam.v, z, tint, stairAlpha(world, c, cam.u, cam.v, z, k), depthStairs(cam.u, cam.v, z));
       } else if (f & TileFlags.ROOF) {
         this.put(O, this.roofAt(world, x, y, z, t, v.angle), cam.u, cam.v, z, tint, above ? fade(false) : 1, depthFloor(cam.u, cam.v, z));
       } else if (f & TileFlags.SOLID_FLOOR) {
         const id = world.get('floorId', x, y, z);
-        const e = this.bank.at(floorCode(id, variantOf(x, y, floorVariantCount(id)), t));
+        const e = this.bank.at(floorCode(id, id === FloorMat.ROAD_LINE ? roadLineVariant(world, x, y, z, v.angle) : variantOf(x, y, floorVariantCount(id)), t));
         const alpha = above ? fade(false) : 1;
         if (alpha < 1) {
           this.put(G, e, cam.u, cam.v, z, tint, alpha, Z_FLOOR);
         } else {
           this.put(G, e, cam.u, cam.v, z, 0xffffff, 1, Z_FLOOR);
           const p = worldToScreen(cam.u, cam.v, z);
-          this.levels[z]!.light.add(p.x, p.y, tint);
+          const pool = interior && vis === 'VISIBLE' && v.sun.alpha > 0 ? sunPool(world, x, y, z, v.sun.dx, v.sun.dy) * (v.sun.alpha / 0.32) : 0;
+          this.levels[z]!.light.add(p.x, p.y, pool > 0 ? sunlitTint(tint, pool * 0.6) : tint);
+          if (pool > 0) this.put(G, this.bank.get('sunpatch'), cam.u, cam.v, z, 0xffffff, Math.min(1, pool * 1.1), Z_COVER);
+          const cv = interior || id === FloorMat.WATER ? -1 : groundCoverOf(v.phase, NATURAL_GROUND.has(id), x, y, id === FloorMat.ASPHALT || id === FloorMat.ROAD_LINE);
+          if (cv >= 0) this.put(G, this.bank.at(coverCode(Math.floor(cv / COVER_VARIANTS), cv % COVER_VARIANTS)), cam.u, cam.v, z, 0xffffff, 1, Z_COVER);
         }
         this.occlusion(world, f, x, y, cam.u, cam.v, z, alpha, v.angle);
       }
       const fid = world.get('furnitureId', x, y, z);
-      if (fid > 0) {
+      if (fid === this.treeId || fid === this.bushId) {
+        this.flora(world, v, x, y, z, cam.u, cam.v, fid === this.treeId, tint, t);
+      } else if (fid > 0) {
         let fAngle = v.angle;
         const def = furnitureDef(fid);
         if (def?.vehicle) {
@@ -163,6 +183,22 @@ export class TileLayer {
     }
     if (f & N_EDGE) this.edge(world, v, x, y, z, 'N', above, seen, fade(true));
     if (f & W_EDGE) this.edge(world, v, x, y, z, 'W', above, seen, fade(true));
+  }
+
+  /** Trees and bushes: species by tile, foliage by season; trees fade while their crown hides the player. */
+  private flora(world: WorldGrid, v: TileView, x: number, y: number, z: number, u: number, vc: number, isTree: boolean, tint: number, t: number): void {
+    const tone = t === 1 ? 'fog' : 'normal';
+    const O = this.objects[z]!;
+    if (!isTree) {
+      this.put(O, this.bank.bush(bushVariantOf(x, y), v.phase, tone), u, vc, z, tint, 1, depthFurniture(u, vc, z));
+      if (v.sun.alpha > 0) this.blobShadow(v, u, vc, z, BUSH_HEIGHT / 40);
+      return;
+    }
+    const variant = treeVariantOf(x, y, world.get('floorId', x, y, z) === FloorMat.FOREST);
+    const h = treeHeightPx(variant);
+    const alpha = tallOccludes(v.cut, u, vc, z, h, treeHalfWidthPx(variant)) ? TREE_FADE_ALPHA : 1;
+    this.put(O, this.bank.tree(variant, v.phase, tone), u, vc, z, tint, alpha, depthFurniture(u, vc, z));
+    if (v.sun.alpha > 0) this.blobShadow(v, u, vc, z, h / 48);
   }
 
   private blobShadow(v: TileView, u: number, vc: number, z: number, heightTiles: number): void {
@@ -208,16 +244,19 @@ export class TileLayer {
     if (s === 'WINDOW') st = f & m.broken ? 'window_broken' : f & m.open ? 'window_open' : 'window';
     if (s === 'DOOR') st = f & m.broken ? 'door_broken' : f & m.open ? 'door_open' : 'door';
     const mat = world.get(edge === 'N' ? 'northId' : 'westId', x, y, z) || WallMat.SIDING;
-    const interior = (f & TileFlags.INTERIOR_TILE) !== 0 || world.has(nx, ny, z, TileFlags.INTERIOR_TILE);
-    const tint = this.tintOf(v, vis, edge === 'N' ? x + 0.5 : x, edge === 'N' ? y : y + 0.5, z, interior);
-    const t = vis === 'FOG' ? 1 : 0;
+    const inSelf = (f & TileFlags.INTERIOR_TILE) !== 0;
+    const interior = inSelf || world.has(nx, ny, z, TileFlags.INTERIOR_TILE);
     const re = rotateEdge(x, y, edge, v.angle);
+    const side = (world.flags(re.faceX, re.faceY, z) & TileFlags.INTERIOR_TILE) !== 0 ? 1 : 0;
+    const lit = interior && !!v.rig.lamp && v.powered(inSelf ? x : nx, inSelf ? y : ny, z);
+    // Only a face looking into the lit room takes lamp light; exterior faces glow through windows only.
+    const tint = this.tintOf(v, vis, edge === 'N' ? x + 0.5 : x, edge === 'N' ? y : y + 0.5, z, interior, lit && side === 1);
+    const t = vis === 'FOG' ? 1 : 0;
     if (isLowMaterial(mat)) {
       if (world.has(x, y, z, TileFlags.STAIRS_UP) || world.has(nx, ny, z, TileFlags.STAIRS_UP)) return;
       this.put(O, this.bank.at(railCode(re.edge, mat, t)), re.u, re.v, z, tint, alpha, depthWall(re.u, re.v, z, re.edge));
       return;
     }
-    const side = (world.flags(re.faceX, re.faceY, z) & TileFlags.INTERIOR_TILE) !== 0 ? 1 : 0;
     const backX = re.faceX === x && re.faceY === y ? nx : x;
     const backY = re.faceX === x && re.faceY === y ? ny : y;
     if (isLowWall(world, v.cut, re.u, re.v, z, re.edge, re.faceX, re.faceY, backX, backY)) {
@@ -233,6 +272,10 @@ export class TileLayer {
       return;
     }
     this.put(O, this.bank.at(wallCode(re.edge, mat, STATE_INDEX[st], side, t)), re.u, re.v, z, tint, alpha, depthWall(re.u, re.v, z, re.edge));
+    const decor = s === 'WALL' && side === 1 ? wallDecorOf(x, y, edge) : -1;
+    if (decor >= 0) this.put(O, this.bank.at(decorCode(re.edge, decor)), re.u, re.v, z, tint, alpha, depthWall(re.u, re.v, z, re.edge) + 0.4);
+    // Lamp-lit rooms glow through their windows at night, seen from outside.
+    if (lit && s === 'WINDOW' && side === 0) this.put(O, this.bank.at(glowCode(re.edge)), re.u, re.v, z, 0xffffff, alpha * v.rig.lamp!, depthWall(re.u, re.v, z, re.edge) + 0.5);
     if (v.sun.alpha > 0 && !above && v.angle === 0) this.wallShadow(world, v, x, y, z, edge, re.u, re.v);
     if (barricadeHp(world, x, y, z, edge) > 0) {
       const n = Math.min(4, plankCount(world, { x, y, z, edge }));

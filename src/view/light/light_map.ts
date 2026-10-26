@@ -1,4 +1,4 @@
-import { Container, Graphics, RenderTexture, Sprite, type Renderer, type Texture } from 'pixi.js';
+import { BlurFilter, Container, Graphics, RenderTexture, Sprite, type Renderer, type Texture } from 'pixi.js';
 
 /**
  * Low-resolution light map for one storey's ground plane. Each lit floor tile
@@ -22,6 +22,9 @@ export class LightMap {
     this.sprite.blendMode = 'multiply';
     this.sprite.visible = false;
     this.root.addChild(this.inner);
+    // A small blur at 1/8 scale (~12 screen px) turns per-tile light steps into soft gradients:
+    // vision edges, flashlight cones and lamp-lit rooms lose their staircase outline.
+    this.inner.filters = [new BlurFilter({ strength: 1.5, quality: 2 })];
   }
 
   /** Bytes held by the render target. */

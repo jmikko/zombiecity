@@ -1,6 +1,6 @@
 import { TileFlags } from '../core/types';
 import type { WorldGrid } from '../sim/world/chunk_manager';
-import { worldToCamera, type ViewAngle } from './view_rotation';
+import { cameraToWorld, worldToCamera, type ViewAngle } from './view_rotation';
 
 /**
  * Multi-floor cutaway: while the viewer stands on an INTERIOR_TILE at floor L,
@@ -21,6 +21,8 @@ export interface Cutaway {
   pu: number;
   pv: number;
   nearBuildingId: number;
+  /** Buildings whose roofs / upper storeys hide the viewer: faded as a whole. */
+  occluders: number[];
 }
 
 export function computeCutaway(world: WorldGrid, px: number, py: number, level: number, angle: ViewAngle = 0): Cutaway {
@@ -38,14 +40,46 @@ export function computeCutaway(world: WorldGrid, px: number, py: number, level: 
     }
   }
   const cam = worldToCamera(px, py, angle);
-  return { active: interior, level, buildingId, px, py, pu: cam.u, pv: cam.v, nearBuildingId };
+  const c: Cutaway = { active: interior, level, buildingId, px, py, pu: cam.u, pv: cam.v, nearBuildingId, occluders: [] };
+  c.occluders = screenOccluders(world, c, angle);
+  return c;
 }
 
-/** Is tile (x, y, z) culled? `nx, ny` optionally names the other tile sharing an edge. */
+/**
+ * Buildings whose roof or upper storeys cover the viewer on screen. Samples the
+ * screen column through the viewer's body: at storey z (dz above the viewer) a
+ * tile k steps toward the camera overlaps the viewer when k ≈ 3·dz (−2.5 … +2,
+ * the upper bound allowing for hip-roof height). The building the viewer is
+ * inside is cut away instead.
+ */
+export function screenOccluders(world: WorldGrid, c: Cutaway, angle: ViewAngle): number[] {
+  const out: number[] = [];
+  for (let z = c.level + 1; z < world.levels; z++) {
+    const dz = z - c.level;
+    for (let k = 3 * dz - 2.5; k <= 3 * dz + 2; k += 0.5) {
+      for (const s of [-0.25, 0, 0.25]) {
+        const w = cameraToWorld(c.pu + k + s, c.pv + k - s, angle);
+        const tx = Math.floor(w.x);
+        const ty = Math.floor(w.y);
+        if (world.flags(tx, ty, z) === 0) continue;
+        const b = world.get('buildingId', tx, ty, z);
+        if (b !== 0 && b !== c.buildingId && !out.includes(b)) out.push(b);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Is tile (x, y, z) culled? `nx, ny` optionally names the other tile sharing an edge.
+ * Inside a building only that building is cut (whole storeys, clean edges); neighbouring
+ * buildings that cover the viewer fade as a whole via `occluders` instead of being holed
+ * by a radius. The radius is only the fallback for interiors without a building id.
+ */
 export function isCut(world: WorldGrid, c: Cutaway, x: number, y: number, z: number, nx = x, ny = y): boolean {
   if (!c.active || z <= c.level) return false;
   const b = c.buildingId;
-  if (b !== 0 && (world.get('buildingId', x, y, z) === b || world.get('buildingId', nx, ny, z) === b)) return true;
+  if (b !== 0) return world.get('buildingId', x, y, z) === b || world.get('buildingId', nx, ny, z) === b;
   const dx = x + 0.5 - c.px;
   const dy = y + 0.5 - c.py;
   return dx * dx + dy * dy < CUT_RADIUS * CUT_RADIUS;
@@ -63,6 +97,18 @@ export function occludesViewer(c: Cutaway, u: number, v: number, z: number, isWa
   const rise = (z - c.level) * 6;
   if (z === c.level) return isWall && d > 0.6 && d < 6;
   return d > rise - 2.8 && d < rise + 6;
+}
+
+/**
+ * Does a tall sprite (a tree) standing on camera tile (u, v, z) cover the viewer on screen?
+ * It spans heightPx up from the tile centre and halfWidthPx sideways; the viewer is ~60 px tall.
+ */
+export function tallOccludes(c: Cutaway, u: number, v: number, z: number, heightPx: number, halfWidthPx: number): boolean {
+  if (z > c.level) return false;
+  const side = Math.abs(u - v - (c.pu - c.pv)) * 32;
+  if (side > halfWidthPx + 14) return false;
+  const below = (u + v + 1 - (c.pu + c.pv)) * 16 + (c.level - z) * 96;
+  return below > 4 && below - heightPx < -8 && below - heightPx * 0.25 > -60;
 }
 
 /**

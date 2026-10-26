@@ -73,8 +73,18 @@ export interface PointLight {
   intensity: number;
 }
 
+/** Warm incandescent lamp light of powered interiors. */
+const LAMP: Rgb = [0.95, 0.8, 0.58];
+
+/** How strongly lamps show (0 by day → 1 at night): powered rooms glow once daylight fades. */
+export function lampLevel(ambient: number): number {
+  return smoothstep(0.62, 0.3, ambient);
+}
+
 export interface LightRig {
   ambient: number;
+  /** lampLevel(ambient); 0 skips lamp work entirely. */
+  lamp?: number;
   grade: Rgb;
   eye: { x: number; y: number; z: number; fx: number; fy: number };
   range: number;
@@ -87,18 +97,19 @@ export interface LightRig {
 const scratch: Rgb = [0, 0, 0];
 
 /** Light of a VISIBLE tile centre at (x, y, z): graded daylight, soft cone edge, warm beam. */
-export function visibleLight(rig: LightRig, x: number, y: number, z: number, interior: boolean): Rgb {
-  visibleInto(rig, x, y, z, interior);
+export function visibleLight(rig: LightRig, x: number, y: number, z: number, interior: boolean, lamp = false): Rgb {
+  visibleInto(rig, x, y, z, interior, lamp);
   return [scratch[0], scratch[1], scratch[2]];
 }
 
 /** Allocation-free variant of visibleLight returning a packed 0xRRGGBB tint (hot rebuild loop). */
-export function visibleTint(rig: LightRig, x: number, y: number, z: number, interior: boolean): number {
-  visibleInto(rig, x, y, z, interior);
+export function visibleTint(rig: LightRig, x: number, y: number, z: number, interior: boolean, lamp = false): number {
+  visibleInto(rig, x, y, z, interior, lamp);
   return toTint(scratch);
 }
 
-function visibleInto(rig: LightRig, x: number, y: number, z: number, interior: boolean): void {
+/** `lamp` = a powered interior: at night it takes warm lamp light instead of the blue gloom. */
+function visibleInto(rig: LightRig, x: number, y: number, z: number, interior: boolean, lamp: boolean): void {
   const e = rig.eye;
   const f = z === e.z ? visionFalloff(x - e.x, y - e.y, e.fx, e.fy, rig.range, rig.coneHalf, rig.awareness) : 1;
   const lit = litBrightness(rig.ambient, interior);
@@ -106,6 +117,8 @@ function visibleInto(rig: LightRig, x: number, y: number, z: number, interior: b
   scratch[0] = rig.grade[0] * b;
   scratch[1] = rig.grade[1] * b;
   scratch[2] = rig.grade[2] * b;
+  const lk = lamp && rig.lamp ? rig.lamp * (0.45 + 0.55 * f) : 0;
+  if (lk > 0) for (let i = 0; i < 3; i++) scratch[i] = scratch[i]! + (Math.max(scratch[i]!, LAMP[i]!) - scratch[i]!) * lk;
   const bm = rig.beam;
   if (bm && bm.z === z) {
     const k = beamFalloff(x - bm.x, y - bm.y, bm.fx, bm.fy, bm.range, bm.half) * bm.intensity * 0.98;
@@ -135,6 +148,12 @@ function visibleInto(rig: LightRig, x: number, y: number, z: number, interior: b
 export function aboveLight(rig: LightRig): Rgb {
   const b = litBrightness(rig.ambient, false) * 0.92;
   return [rig.grade[0] * b, rig.grade[1] * b, rig.grade[2] * b];
+}
+
+/** Blend a packed tint toward warm sunlight by k (0..1): daylight pooling under sunny windows. */
+export function sunlitTint(tint: number, k: number): number {
+  const ch = (v: number, target: number): number => Math.round(v + (target - v) * k);
+  return (ch((tint >> 16) & 0xff, 255) << 16) | (ch((tint >> 8) & 0xff, 242) << 8) | ch(tint & 0xff, 214);
 }
 
 export function toTint(c: Rgb): number {

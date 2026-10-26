@@ -2,15 +2,21 @@ import { Graphics, Rectangle, type Renderer, type Texture } from 'pixi.js';
 import { FLOOR_STYLES, WALL_STYLES, isLowWall } from '../data/materials';
 import { FURNITURE } from '../data/furniture_registry';
 import { FLOOR_HEIGHT_PX } from '../core/iso_math';
-import { floorVariantCount, roofKey, type RoofShape } from './art/variants';
-import { paintFor, type Tone } from './art/iso_draw';
-import { drawAo, drawFloor } from './art/floor_art';
-import { drawLowWall, drawPlanks, drawRailing, drawStairBlock, drawWall, wallFrame, WALL_STATES } from './art/wall_art';
+import { floorVariantCount, roofKey, WALL_DECOR_VARIANTS, type RoofShape } from './art/variants';
+import { edgeAt, paintFor, type Paint, type Tone } from './art/iso_draw';
+import { shade } from './color';
+import { drawAo, drawFloor, FLOOR_FRAME } from './art/floor_art';
+import { drawLowWall, drawPlanks, drawRailing, drawStairBlock, drawWall, wallFrame, T, WALL_STATES } from './art/wall_art';
+import { drawWindowGlow } from './art/wall_detail';
+import { drawWallDecor } from './art/wall_decor';
 import { drawRoof, roofFrame } from './art/roof_art';
 import { drawFurniture, furnitureFrame } from './art/furniture_art';
 import type { Side } from './art/wall_detail';
 import { STAIR_DIRS, type ViewAngle } from './view_rotation';
-import { aoCode, floorCode, furnCode, lowCode, plankCode, railCode, stairCode, wallCode } from './tex_codes';
+import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode } from './tex_codes';
+import { bushFrame, drawBush, drawTree, treeFrame } from './art/tree_art';
+import { drawCover } from './art/ground_cover';
+import { COVER_LEAVES, COVER_PATCHY_SNOW, COVER_SNOW, COVER_VARIANTS } from './art/flora';
 
 export type { WallState } from './art/wall_art';
 export type { Tone } from './art/iso_draw';
@@ -24,6 +30,8 @@ export type { Tone } from './art/iso_draw';
 export interface TexEntry { texture: Texture; ox: number; oy: number; }
 
 const H = FLOOR_HEIGHT_PX;
+/** Foliage is far darker than walls, so its fog tone is lifted to stay readable as a silhouette. */
+const floraPaint = (tone: Tone): Paint => (tone === 'fog' ? (c) => paintFor('fog')(shade(c, 1.7)) : paintFor(tone));
 const RES = 2;
 const TONES: Tone[] = ['normal', 'fog'];
 const SIDES: Side[] = ['out', 'in'];
@@ -68,7 +76,8 @@ export class TextureBank {
       const p = paintFor(tone);
       const t = tone === 'fog' ? 1 : 0;
       for (const id of Object.keys(FLOOR_STYLES).map(Number)) {
-        for (let k = 0; k < floorVariantCount(id); k++) this.bake(`floor:${id}:${k}:${tone}`, new Rectangle(-32, 0, 64, 32), (g) => drawFloor(g, id, k, p), floorCode(id, k, t));
+        const ff = new Rectangle(FLOOR_FRAME.x, FLOOR_FRAME.y, FLOOR_FRAME.w, FLOOR_FRAME.h);
+        for (let k = 0; k < floorVariantCount(id); k++) this.bake(`floor:${id}:${k}:${tone}`, ff, (g) => drawFloor(g, id, k, p), floorCode(id, k, t));
       }
       for (const mat of Object.keys(WALL_STYLES).map(Number)) {
         for (const edge of ['N', 'W'] as const) {
@@ -87,7 +96,8 @@ export class TextureBank {
           }
         }
       }
-      for (const def of FURNITURE.values()) for (let ang = 0; ang < 4; ang++) this.bake(`furn:${def.id}:${ang}:${tone}`, furnitureFrame(def), (g) => drawFurniture(g, def, p, ang as ViewAngle), furnCode(def.id, t, ang));
+      // Trees and bushes come from tree()/bush() (species + season), not the furniture bake.
+      for (const def of FURNITURE.values()) if (def.key !== 'TREE' && def.key !== 'BUSH') for (let ang = 0; ang < 4; ang++) this.bake(`furn:${def.id}:${ang}:${tone}`, furnitureFrame(def), (g) => drawFurniture(g, def, p, ang as ViewAngle), furnCode(def.id, t, ang));
       for (let di = 0; di < STAIR_DIRS.length; di++) {
         const dir = STAIR_DIRS[di]!;
         for (let k = 0; k < 3; k++) {
@@ -97,17 +107,41 @@ export class TextureBank {
       }
     }
     for (const edge of ['N', 'W'] as const) {
+      this.bake(`glow:${edge}`, wallFrame(edge), (g) => drawWindowGlow(g, edgeAt(edge), T + 0.005), glowCode(edge));
+      for (let k = 0; k < WALL_DECOR_VARIANTS; k++) this.bake(`decor:${edge}:${k}`, wallFrame(edge), (g) => drawWallDecor(g, edgeAt(edge), T + 0.006, k), decorCode(edge, k));
       for (let n = 1; n <= 4; n++) {
         this.bake(`planks:${edge}:${n}:win`, wallFrame(edge), (g) => drawPlanks(g, edge, n, 'WINDOW'), plankCode(edge, n, false));
         this.bake(`planks:${edge}:${n}:door`, wallFrame(edge), (g) => drawPlanks(g, edge, n, 'DOOR'), plankCode(edge, n, true));
       }
     }
+    for (const kind of [COVER_SNOW, COVER_PATCHY_SNOW, COVER_LEAVES] as const) {
+      for (let k = 0; k < COVER_VARIANTS; k++) {
+        this.bake(`cover:${kind}:${k}`, new Rectangle(FLOOR_FRAME.x, FLOOR_FRAME.y, FLOOR_FRAME.w, FLOOR_FRAME.h), (g) => drawCover(g, kind, k), coverCode(kind, k));
+      }
+    }
+    // Soft warm glow laid on sunlit floor by windows (the multiply light map can only darken).
+    this.bake('sunpatch', new Rectangle(-40, -4, 80, 40), (g) => {
+      for (let i = 0; i < 6; i++) g.ellipse(0, 16, 36 - i * 5, 18 - i * 2.5).fill({ color: 0xfff1cc, alpha: 0.12 });
+    });
     // Slightly oversized black diamond that hides the storey below unexplored floor (no seams).
     this.bake('void', new Rectangle(-34, -1, 68, 34), (g) => g.poly([0, -1, 34, 16, 0, 33, -34, 16]).fill(0x000000));
     // Ambient occlusion per 4-bit mask of solid sides (1 = N, 2 = W, 4 = S, 8 = E).
     for (let m = 1; m < 16; m++) {
       this.bake(`ao:${m}`, new Rectangle(-32, 0, 64, 32), (g) => (['N', 'W', 'S', 'E'] as const).forEach((side, i) => { if (m & (1 << i)) drawAo(g, side); }), aoCode(m));
     }
+  }
+
+  /** Lazily baked tree for a half-season phase (only the current season's set is ever resident). */
+  tree(variant: number, phase: number, tone: Tone): TexEntry {
+    const t = tone === 'fog' ? 1 : 0;
+    return this.codes.get(treeCode(variant, phase, t))
+      ?? this.bake(`tree:${variant}:${phase}:${tone}`, treeFrame(variant), (g) => drawTree(g, variant, phase, floraPaint(tone)), treeCode(variant, phase, t));
+  }
+
+  bush(variant: number, phase: number, tone: Tone): TexEntry {
+    const t = tone === 'fog' ? 1 : 0;
+    return this.codes.get(bushCode(variant, phase, t))
+      ?? this.bake(`bush:${variant}:${phase}:${tone}`, bushFrame(), (g) => drawBush(g, variant, phase, floraPaint(tone)), bushCode(variant, phase, t));
   }
 
   /** Lazily baked hip-roof tile. */

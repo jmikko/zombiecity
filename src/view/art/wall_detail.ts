@@ -223,3 +223,18 @@ export function drawDoor(g: Graphics, at: EdgeAt, st: 'door' | 'door_open' | 'do
     g.poly(wallQuad(at, 0.5, 0.75, 0, 2.5, n + 0.18)).fill(p(shade(wood, 0.95)));
   }
 }
+
+/**
+ * Lamp light filling a window pane, seen from outside at night, with a faint
+ * warm halo on the wall around it. Baked once per edge; drawn over the wall
+ * with alpha = lamp level, so muntins are re-darkened generically.
+ */
+export function drawWindowGlow(g: Graphics, at: EdgeAt, n: number): void {
+  const [t0, t1, h0, h1] = WIN;
+  const mid = (h0 + h1) / 2;
+  for (let i = 3; i >= 1; i--) g.poly(wallQuad(at, t0 - 0.035 * i, t1 + 0.035 * i, h0 - 4 * i, h1 + 4 * i, n)).fill({ color: 0xffb860, alpha: 0.06 });
+  g.poly(wallQuad(at, t0 + 0.01, t1 - 0.01, h0 + 1, h1 - 1, n)).fill({ color: 0xffc46a, alpha: 0.95 });
+  g.poly(wallQuad(at, t0 + 0.06, t1 - 0.06, h0 + 4, h1 - 8, n)).fill({ color: 0xffe4ae, alpha: 0.85 });
+  wallLine(g, at, 0.5, h0, 0.5, h1, n).stroke({ width: 1.5, color: 0x000000, alpha: 0.4 });
+  wallLine(g, at, t0, mid, t1, mid, n).stroke({ width: 1.5, color: 0x000000, alpha: 0.4 });
+}

@@ -121,7 +121,7 @@ project-root/
     └── view/
         ├── iso_renderer.ts         # Application, camera, zoom, shake, per-storey containers, rebuild scheduling
         ├── textures.ts  tex_codes.ts  color.ts  # Baked texture bank (normal + fog tone) + numeric lookup codes
-        ├── tile_layer.ts  tile_scan.ts  sprite_pool.ts  # Pooled architecture sprites; discovery; roof cache
+        ├── tile_layer.ts  tile_scan.ts  sprite_pool.ts  tile_rules.ts  # Pooled architecture sprites; discovery; roof cache; stair fade, road dashes, sun pools
         ├── actor_layer.ts          # Layered procedural characters (shared GraphicsContexts, tinted)
         ├── depth_sorter.ts         # zIndex keys for each storey's sorted object layer
         ├── cutaway.ts              # Multi-floor cutaway + occluder fading
@@ -133,12 +133,16 @@ project-root/
         ├── input.ts  input_gamepad.ts            # Keyboard/mouse & Gamepad → PlayerIntent (rebindable keys)
         ├── prefs.ts  storage.ts    # Player prefs + key bindings (localStorage); IndexedDB save slots, records
         ├── art/                    # Procedural art baked to textures / contexts (Phase 8)
-        │   ├── variants.ts         # PURE: tile hash, variants, art RNG, hip-roof heights
+        │   ├── variants.ts         # PURE: tile hash, variants, art RNG, hip-roof heights, road-line axis
+        │   ├── flora.ts            # PURE: tree species/size per tile, season phases, foliage palettes, ground cover
+        │   ├── tree_art.ts  ground_cover.ts   # Seasonal trees & bushes (lazy, per season); snow / leaf overlays
         │   ├── iso_draw.ts  floor_art.ts  wall_art.ts  wall_detail.ts  roof_art.ts
         │   ├── furniture_art.ts  furniture_kit.ts  furniture_home.ts  furniture_misc.ts
+        │   ├── furniture_vehicles.ts  vehicle_kit.ts   # Cars from tapered prisms (glass cabins, sloped screens)
+        │   ├── wall_decor.ts       # Paintings, clock, poster, shelf, mirror on interior walls
         │   └── character_art.ts  weapon_art.ts
         ├── anim/                   # PURE: pose.ts (8 dirs, pose/frame choice), skeleton.ts, looks.ts
-        ├── light/                  # light_math.ts (PURE), light_map.ts, shadows.ts
+        ├── light/                  # light_math.ts (PURE), light_map.ts (blurred), shadows.ts, power_lookup.ts
         ├── fx/                     # particles.ts, fx_state.ts, fx_events.ts (PURE); fx_layer.ts,
         │                           #   fx_textures.ts, weather_layer.ts
         ├── audio/                  # Procedural Web Audio (no asset files)
@@ -220,7 +224,8 @@ never blocks vision (glass). Any barricade (> 0 HP) blocks movement; barricade
   exits onto the landing at z+1. Run tiles carry `STAIRS_UP`; tiles above carry `STAIRS_DOWN`
   (no floor). Runs are enclosed by railings; elevation `pos.z = z + progress` is continuous.
 - **Cutaway:** while the viewer stands on an `INTERIOR_TILE` at floor L, every tile/wall above L
-  belonging to the same `buildingId`, or within 6 tiles, is culled. Upper geometry that would
+  belonging to the same `buildingId` is culled (within 6 tiles only for interiors without a
+  building id); other buildings whose roof or upper storeys cover the viewer fade as a whole. Upper geometry that would
   cover the player on screen is faded to α = 0.28. Indoors, the walls of the viewer’s building
   that stand between the player and the camera render as low stubs (PZ-style wall cutaway);
   outdoors, walls covering the player fade. Unexplored floor on the viewer’s storey renders
@@ -403,7 +408,17 @@ enforced by `tests/architecture.test.ts` and unit-tested in `tests/view_*.test.t
   **Weather:** F4 cycles clear → rain → fog → storm (view-only, slowly varying intensity).
 - **Budget:** F2 shows view ms (update + Pixi submit), rebuild ms, texture MB, sprite/frame counts.
   Target ≤ 4 ms view, ≤ 2 ms rebuild on a mid-range laptop, < 64 MB textures, WebGPU + WebGL.
-**Tests:** `view_art`, `view_anim`, `view_light`, `view_fx`, `architecture`.
+- **Later additions:** floor textures bleed 1 px past the diamond (no seam grid); trees are 6 species
+  (oak, maple, birch, pine, spruce, snag) chosen per tile (conifer-heavy on forest floor), 130–205 px
+  tall, with foliage for 8 half-seasons (day 1 = early autumn; bare and snowy in winter) and fade while
+  their crown covers the player; outdoor ground gets fallen leaves (autumn) and snow (winter; roads
+  stay slushy); road dashes follow the road axis; a building whose roof/upper storeys cover the player
+  fades as a whole; characters have cylinder-shaded limbs and shaded torsos/heads. At night powered
+  interiors take warm lamp light and their windows glow from outside (power memoised per building);
+  the light map is blurred (soft cone/vision edges); sunlight pools inside sun-facing windows;
+  ~1 interior wall in 5 carries decor (paintings, clock, poster, shelf, mirror); stairs fade while
+  they hide the player.
+**Tests:** `view_art`, `view_anim`, `view_light`, `view_fx`, `view_flora`, `view_night_interiors`, `architecture`.
 
 ### PHASE 9 — Survival Depth, New Buildings, New Enemies & Survivors
 **Items (56 total).** Every item is obtainable (test-enforced).
