@@ -121,10 +121,18 @@ export class SoundBank {
     src.buffer = buf;
     src.playbackRate.value = 0.97 + Math.random() * 0.06;
 
-    // Ensure gunshots have full, thunderous cinematic punch
+    // Ensure gunshots and combat impacts have full, satisfying punch
     if (name === 'gunshot' || name === 'shotgun') {
       const g = ctx.createGain();
       g.gain.value = name === 'shotgun' ? 3.8 : 3.2;
+      src.connect(g).connect(out);
+    } else if (name === 'hit') {
+      const g = ctx.createGain();
+      g.gain.value = 1.6;
+      src.connect(g).connect(out);
+    } else if (name === 'glass') {
+      const g = ctx.createGain();
+      g.gain.value = 1.4;
       src.connect(g).connect(out);
     } else {
       src.connect(out);

@@ -70,9 +70,10 @@ export function applyGamepad(
     intent.vehicle = true;
   }
 
-  // DPAD_UP or LSTICK -> Siren / Horn
+  // DPAD_UP or LSTICK -> Siren / Horn / Whistle
   if (pad.buttons[GAMEPAD_BUTTONS.DPAD_UP] || pad.buttons[GAMEPAD_BUTTONS.LSTICK]) {
     intent.siren = true;
+    intent.whistle = true;
   }
 
   // B -> Shove

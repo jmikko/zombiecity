@@ -24,6 +24,7 @@ import type { AnimalState } from './entities/animals';
 import { createDefaultFactions, type FactionState } from './ai/factions';
 import type { MapNote, MapNoiseRecord } from './world/map_notes';
 import type { WireNode } from './entities/wiring';
+import type { TutorialState } from './tutorial';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -243,6 +244,7 @@ export interface GameState {
   wireNodes: WireNode[];
   activeSos: SosMission | null;
   undergroundRegions: UndergroundRegion[];
+  tutorial: TutorialState | null;
 }
 
 export const SAVE_VERSION = 19;
@@ -265,7 +267,7 @@ export function emptyStateShell(seed: number, mapKind: MapKind, world: WorldGrid
     stream: null, env: createEnv(new Rng(seed ^ 0x51ed27), false), stats: createStats(0, 0), campaign: null,
     scentTrail: [], chunkHeat: {}, traps: [], crops: [], vehicles: [], animals: [], factions: createDefaultFactions(),
     mapNotes: [], noiseHistory: [], lootedBuildings: [], plumbedSinks: [], wireNodes: [],
-    activeSos: null, undergroundRegions: [],
+    activeSos: null, undergroundRegions: [], tutorial: null,
   };
 }
 

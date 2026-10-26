@@ -1,5 +1,5 @@
 import type { SimContext } from '../context';
-import { message } from '../context';
+import { message, emitSound } from '../context';
 import type { PlayerState } from '../game_state';
 import { allocId } from '../game_state';
 import type { UiCommand } from '../intent';
@@ -31,6 +31,7 @@ import { plumbSink } from './plumbing';
 import { placeWireNode } from './wiring';
 import { cookDish } from './cooking';
 import { buryCorpse, burnCorpse } from './sanitation';
+import { setTutorialStep, advanceTutorialStep, prevTutorialStep } from '../tutorial';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -248,12 +249,8 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       if (v) jumpStartVehicle(ctx, p, v);
       return;
     }
-    case 'FORAGE':
-      startForage(ctx, p);
-      return;
-    case 'FISH':
-      startFishing(ctx, p);
-      return;
+    case 'FORAGE': startForage(ctx, p); return;
+    case 'FISH': startFishing(ctx, p); return;
     case 'BUTCHER': {
       const a = ctx.state.animals?.find((it) => it.id === cmd.animalId);
       if (a) startButcher(ctx, p, a);
@@ -273,20 +270,30 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       ctx.state.zombies = [];
       message(ctx, 'Cleared all training zombies.', 'info');
       return;
-    case 'PLUMB_SINK':
-      plumbSink(ctx, p);
+    case 'WHISTLE': {
+      if (!p.action && !p.inVehicleId) {
+        const sneaking = p.actor.stance === 'SNEAK';
+        emitSound(ctx, p.actor.pos, sneaking ? 'WHISPER' : 'WHISTLE', p.actor.id);
+        message(ctx, sneaking ? '*psst!* (whispered)' : '*whistle!*', 'info');
+      }
       return;
-    case 'PLACE_WIRE':
-      placeWireNode(ctx, p, cmd.isSolar);
+    }
+    case 'INSPECT_HEALTH':
+      if (ctx.state.tutorial?.step === 'BANDAGE') advanceTutorialStep(ctx.state.tutorial);
       return;
-    case 'COOK_DISH':
-      cookDish(ctx, p, cmd.recipeId);
+    case 'SET_TUTORIAL_STEP':
+      if (ctx.state.tutorial) setTutorialStep(ctx.state.tutorial, cmd.step);
       return;
-    case 'BURY_CORPSE':
-      buryCorpse(ctx, p, cmd.zombieId);
+    case 'NEXT_TUTORIAL_STEP':
+      if (ctx.state.tutorial) advanceTutorialStep(ctx.state.tutorial);
       return;
-    case 'BURN_CORPSE':
-      burnCorpse(ctx, p, cmd.zombieId);
+    case 'PREV_TUTORIAL_STEP':
+      if (ctx.state.tutorial) prevTutorialStep(ctx.state.tutorial);
       return;
+    case 'PLUMB_SINK': plumbSink(ctx, p); return;
+    case 'PLACE_WIRE': placeWireNode(ctx, p, cmd.isSolar); return;
+    case 'COOK_DISH': cookDish(ctx, p, cmd.recipeId); return;
+    case 'BURY_CORPSE': buryCorpse(ctx, p, cmd.zombieId); return;
+    case 'BURN_CORPSE': burnCorpse(ctx, p, cmd.zombieId); return;
   }
 }

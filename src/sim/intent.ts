@@ -8,6 +8,7 @@ import type { CropSeed } from './entities/farming';
 import type { ZombieType } from '../data/zombies_registry';
 import type { RecipeId } from './entities/crafting';
 import type { CookingRecipeId } from './entities/cooking';
+import type { TutorialStep } from './tutorial';
 
 /**
  * Device-independent player input for one sim tick. The view layer translates
@@ -80,6 +81,11 @@ export type UiCommand =
   | { type: 'BUTCHER'; animalId: number }
   | { type: 'SPAWN_TUTORIAL_ZOMBIE'; zombieType: ZombieType; offset: Vec2; mode: 'DORMANT' | 'PURSUE' }
   | { type: 'CLEAR_TUTORIAL_ZOMBIES' }
+  | { type: 'WHISTLE' }
+  | { type: 'INSPECT_HEALTH' }
+  | { type: 'SET_TUTORIAL_STEP'; step: TutorialStep }
+  | { type: 'NEXT_TUTORIAL_STEP' }
+  | { type: 'PREV_TUTORIAL_STEP' }
   | { type: 'PLUMB_SINK' }
   | { type: 'PLACE_WIRE'; isSolar?: boolean }
   | { type: 'COOK_DISH'; recipeId: CookingRecipeId }

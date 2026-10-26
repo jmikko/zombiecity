@@ -3,17 +3,19 @@ import { FloorMat, WallMat } from '../../data/materials';
 import { furnitureByKey } from '../../data/furniture_registry';
 import { ITEMS } from '../../data/items_registry';
 import type { ItemStack } from '../entities/inventory';
+import { TileFlags } from '../../core/types';
+import { carveStairRun } from './stairs';
 import {
-  paintGround, paintInterior, wallRect, setOpening, placeFurniture, type Rect,
+  paintGround, paintInterior, paintRoof, wallRect, setOpening, placeFurniture, type Rect,
 } from './world_builder';
 import type { MapResult } from './map_types';
 
 /**
- * Tutorial & Sound Training Range: a flat, open grass field with directional
- * distance markers, a central training dais, a small acoustic test shelter,
- * and a supply chest for weapons/first aid.
+ * Tutorial & Training Range: a flat, open grass field with directional
+ * distance markers, a central training dais, a two-storey acoustic test shelter,
+ * a farming plot, base infrastructure, and a supply chest for weapons/first aid.
  */
-export const TUTORIAL_SHELTER: Rect = { x0: 23, y0: 13, x1: 27, y1: 17 };
+export const TUTORIAL_SHELTER: Rect = { x0: 22, y0: 12, x1: 29, y1: 19 };
 export const TUTORIAL_SHELTER_ID = 1;
 
 /**
@@ -84,7 +86,7 @@ export function createTutorialArsenal(): ItemStack[] {
     }
   }
 
-  // 5. Medical and survival essentials
+  // 5. Medical, tools, base building, farming and survival essentials
   const utilities: [string, number][] = [
     ['Bandage', 10],
     ['Disinfectant', 4],
@@ -93,7 +95,30 @@ export function createTutorialArsenal(): ItemStack[] {
     ['Painkillers', 20],
     ['Flashlight', 1],
     ['Battery', 10],
-    ['WoodenPlank', 20],
+    ['Hammer', 1],
+    ['WoodenPlank', 30],
+    ['PipeWrench', 1],
+    ['CopperWire', 10],
+    ['SolarPanel', 2],
+    ['Trowel', 1],
+    ['Shovel', 1],
+    ['SeedsPotato', 10],
+    ['SeedsCarrot', 10],
+    ['SeedsCabbage', 10],
+    ['WaterBottle', 5],
+    ['CannedBeans', 5],
+    ['Apple', 5],
+    ['Lighter', 2],
+    ['SiphonHose', 1],
+    ['JumperCables', 1],
+    ['ScrapMetal', 10],
+    ['DuctTape', 5],
+    ['OilFilter', 2],
+    ['EmergencyRadio', 1],
+    ['RabbitTrap', 2],
+    ['Backpack', 1],
+    ['LeatherJacket', 1],
+    ['RiotHelmet', 1],
     ['CarKey', 5],
   ];
   for (const [id, count] of utilities) {
@@ -116,22 +141,55 @@ export function buildTutorialMap(): MapResult {
 
   // Directional guide paths extending North, South, East, West
   paintGround(world, { x0: 16, y0: 6, x1: 17, y1: 14 }, FloorMat.GRAVEL);  // North (Ahead)
-  paintGround(world, { x0: 16, y0: 19, x1: 17, y1: 27 }, FloorMat.GRAVEL); // South (Behind)
+  paintGround(world, { x0: 16, y0: 19, x1: 17, y1: 21 }, FloorMat.GRAVEL); // South (Behind)
   paintGround(world, { x0: 6, y0: 16, x1: 14, y1: 17 }, FloorMat.GRAVEL);  // West (Left)
-  paintGround(world, { x0: 19, y0: 16, x1: 27, y1: 17 }, FloorMat.GRAVEL); // East (Right)
+  paintGround(world, { x0: 19, y0: 15, x1: 22, y1: 17 }, FloorMat.GRAVEL); // East (Right, directly to front door)
 
-  // Acoustic test shelter: allows testing wall & closed-door lowpass sound occlusion
+  // Farming demonstration patch North of the shelter
+  paintGround(world, { x0: 23, y0: 8, x1: 28, y1: 11 }, FloorMat.DIRT);
+
+  // Shelter building (Ground floor z = 0)
   const s = TUTORIAL_SHELTER;
   const id = TUTORIAL_SHELTER_ID;
   paintInterior(world, s, 0, FloorMat.WOOD, id);
   wallRect(world, s, 0, WallMat.LOG);
-  setOpening(world, { x: 24, y: 13, z: 0, edge: 'N' }, 'DOOR', WallMat.LOG);
-  setOpening(world, { x: 23, y: 15, z: 0, edge: 'W' }, 'WINDOW', WallMat.LOG);
+  setOpening(world, { x: 22, y: 15, z: 0, edge: 'W' }, 'DOOR', WallMat.LOG);
+  setOpening(world, { x: 22, y: 13, z: 0, edge: 'W' }, 'WINDOW', WallMat.LOG);
+  setOpening(world, { x: 22, y: 17, z: 0, edge: 'W' }, 'WINDOW', WallMat.LOG);
+  setOpening(world, { x: 25, y: 12, z: 0, edge: 'N' }, 'WINDOW', WallMat.LOG);
+  setOpening(world, { x: 25, y: 19, z: 0, edge: 'N' }, 'WINDOW', WallMat.LOG);
+
+  // Ground floor furnishing: counter with sink against north wall, bookshelf against south wall
+  placeFurniture(world, 24, 12, 0, furnitureByKey('COUNTER').id);
+  placeFurniture(world, 23, 18, 0, furnitureByKey('BOOKSHELF').id);
+
+  // Stairs ascending south to z = 1 along the east wall
+  carveStairRun(world, { x: 28, y: 14, z: 0, dir: 'S', length: 3 });
+  for (const t of [13, 14, 15, 16, 17, 18]) {
+    world.addFlags(28, t, 0, TileFlags.INTERIOR_TILE);
+    world.addFlags(28, t, 1, TileFlags.INTERIOR_TILE);
+  }
+
+  // Shelter building (Second floor z = 1)
+  paintInterior(world, s, 1, FloorMat.CARPET, id);
+  wallRect(world, s, 1, WallMat.LOG);
+  setOpening(world, { x: 22, y: 15, z: 1, edge: 'W' }, 'WINDOW', WallMat.LOG);
+  setOpening(world, { x: 25, y: 12, z: 1, edge: 'N' }, 'WINDOW', WallMat.LOG);
+  setOpening(world, { x: 25, y: 19, z: 1, edge: 'N' }, 'WINDOW', WallMat.LOG);
+  placeFurniture(world, 23, 14, 1, furnitureByKey('BED').id);
+  placeFurniture(world, 24, 12, 1, furnitureByKey('RAIN_BARREL').id);
+
+  // Roof slab at z = 2
+  paintRoof(world, s, 2, FloorMat.ROOF, id);
+
+  // Outside base infrastructure: Generator and Workbench
+  placeFurniture(world, 20, 13, 0, furnitureByKey('GENERATOR').id);
+  placeFurniture(world, 20, 17, 0, furnitureByKey('WORKBENCH').id);
 
   // Parking lot with all vehicles parked and ready for test driving
   paintGround(world, { x0: 4, y0: 21, x1: 28, y1: 28 }, FloorMat.ASPHALT);
 
-  // Supply crate / chest with equipment for combat practice and tutorial survival
+  // Supply crate / chest with all equipment on the dais
   placeFurniture(world, 15, 15, 0, furnitureByKey('CRATE').id);
 
   return {
@@ -139,7 +197,7 @@ export function buildTutorialMap(): MapResult {
     buildings: [{
       id,
       rect: s,
-      floors: 1,
+      floors: 2,
       kind: 'RESIDENTIAL_SMALL',
     }],
     playerSpawn: { x: 16, y: 16, z: 0 },
@@ -158,6 +216,8 @@ export function buildTutorialMap(): MapResult {
       { type: 'ARMY_TRUCK', x: 24.5, y: 24.5, angle: -Math.PI / 2, key: true, fuelFraction: 1.0 },
     ],
     zombieSpawns: [],
-    npcSpawns: [],
+    npcSpawns: [
+      { x: 17, y: 15, z: 0, archetype: 'FRIENDLY_TRADER' },
+    ],
   };
 }

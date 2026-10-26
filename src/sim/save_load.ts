@@ -153,6 +153,7 @@ function migrate(saved: SavedState): void {
   if (saved.version === 18) {
     saved.activeSos ??= null;
     saved.undergroundRegions ??= [];
+    saved.tutorial ??= null;
     saved.version = 19;
   }
 }

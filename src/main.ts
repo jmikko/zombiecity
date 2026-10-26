@@ -63,7 +63,7 @@ class Game {
     this.hints = new HintsUi(ui, () => this.prefs);
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
     this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
-    this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle());
+    this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); });
     this.input.onHotkey = (code) => this.hotkey(code);
     const unlock = (): void => this.audio.unlock();
     window.addEventListener('keydown', unlock);
@@ -181,7 +181,7 @@ class Game {
     if (code === this.prefs.bindings.rotateLeft || code === 'KeyQ') { this.rotateView(-1); return true; }
     if (code === this.prefs.bindings.rotateRight || code === 'KeyE') { this.rotateView(1); return true; }
     switch (actionFor(this.prefs, code)) {
-      case 'health': this.body.toggle(); return true;
+      case 'health': this.body.toggle(); if (this.body.open) this.input.command({ type: 'INSPECT_HEALTH' }); return true;
       case 'inventory': if (this.inv.open) this.inv.close(); else this.inv.show(null); return true;
       case 'character': this.char.toggle(); return true;
       case 'map': this.map.toggle(); this.mapRefresh = 0; return true;
@@ -244,6 +244,7 @@ class Game {
       this.char.update(sim);
       this.journal.update(sim);
       this.hints.update(sim, UI_INTERVAL);
+      this.tutorialRange.update(sim);
       this.mapRefresh -= UI_INTERVAL;
       const obj = campaignObjective(sim.state);
       this.map.markers = obj?.marker ? [{ ...obj.marker, label: obj.title, color: '#e8c050' }] : [];

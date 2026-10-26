@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTutorialMap } from '../src/sim/world/tutorial_map';
+import { buildTutorialMap, TUTORIAL_SHELTER } from '../src/sim/world/tutorial_map';
 import { createGameState } from '../src/sim/spawn';
 import { applyUiCommand } from '../src/sim/entities/ui_commands';
 import { EventBus } from '../src/core/event_bus';
@@ -7,6 +7,10 @@ import type { SimEvents } from '../src/sim/events';
 import { FloorMat } from '../src/data/materials';
 import { ITEMS } from '../src/data/items_registry';
 import { isVehicleUnlocked } from '../src/sim/entities/vehicle';
+import { runEntry, runLanding } from '../src/sim/world/stairs';
+import { inRect } from '../src/sim/world/world_builder';
+import { TileFlags } from '../src/core/types';
+import { quietSim, placePlayer, run as runSim } from './helpers/sim_helpers';
 
 describe('Tutorial & Audio Training Range', () => {
   it('builds flat grass training ground with shelter and supplies', () => {
@@ -121,5 +125,52 @@ describe('Tutorial & Audio Training Range', () => {
     // Clear all training zombies
     applyUiCommand(ctx, { type: 'CLEAR_TUTORIAL_ZOMBIES' });
     expect(state.zombies.length).toBe(0);
+  });
+
+  it('provides accessible stairs in the shelter that climb to z = 1 and descend back down', () => {
+    const res = buildTutorialMap();
+    const world = res.world;
+    const shelter = res.buildings[0]!;
+    expect(shelter.floors).toBe(2);
+
+    // Verify shelter front door faces the path from the central dais
+    expect(world.has(22, 15, 0, TileFlags.DOOR_WEST)).toBe(true);
+
+    // Verify stairs index exists in shelter
+    expect(world.stairs.length).toBeGreaterThan(0);
+    const run = world.stairs[0]!;
+    expect(run.dir).toBe('S');
+    expect(run.length).toBe(3);
+
+    // Entry tile at z=0 is inside the shelter and passable
+    const entry = runEntry(run);
+    expect(inRect(TUTORIAL_SHELTER, entry.x, entry.y)).toBe(true);
+    expect(world.has(entry.x, entry.y, 0, TileFlags.INTERIOR_TILE)).toBe(true);
+    expect(world.has(entry.x, entry.y, 0, TileFlags.BLOCKS_MOVEMENT)).toBe(false);
+
+    // Landing tile at z=1 is inside the shelter and passable with room to walk
+    const landing = runLanding(run);
+    expect(inRect(TUTORIAL_SHELTER, landing.x, landing.y)).toBe(true);
+    expect(world.has(landing.x, landing.y, 1, TileFlags.INTERIOR_TILE)).toBe(true);
+    expect(world.has(landing.x, landing.y, 1, TileFlags.BLOCKS_MOVEMENT)).toBe(false);
+
+    // Test player walking up and down stairs in tutorial map
+    const sim = quietSim({ map: 'tutorial' });
+    placePlayer(sim, entry.x + 0.5, entry.y + 0.5, 0);
+    expect(sim.state.player.actor.level).toBe(0);
+
+    // Walk South into the stairs
+    runSim(sim, 120, { moveX: 0, moveY: 1 });
+    expect(sim.state.player.actor.level).toBe(1);
+    expect(sim.state.player.actor.pos.z).toBe(1);
+    expect(sim.state.player.actor.stairRun).toBe(-1);
+    expect(sim.state.player.actor.pos.y).toBeGreaterThan(landing.y);
+
+    // Walk North back down the stairs
+    runSim(sim, 120, { moveX: 0, moveY: -1 });
+    expect(sim.state.player.actor.level).toBe(0);
+    expect(sim.state.player.actor.pos.z).toBe(0);
+    expect(sim.state.player.actor.stairRun).toBe(-1);
+    expect(sim.state.player.actor.pos.y).toBeLessThanOrEqual(entry.y + 0.5);
   });
 });

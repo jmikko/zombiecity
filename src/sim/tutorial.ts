@@ -1,120 +1,248 @@
 import type { GameState } from './game_state';
+import type { SimContext } from './context';
+import { countOf } from './entities/inventory';
+import { TileFlags } from '../core/types';
+import {
+  type TutorialStep,
+  type TutorialCategory,
+  STEP_DEFS,
+  TUTORIAL_STEP_ORDER,
+} from './tutorial_steps';
 
-export type TutorialStep = 'SNEAK' | 'LOOT' | 'BANDAGE' | 'BARRICADE' | 'SURVIVE' | 'COMPLETED';
+export type { TutorialStep, TutorialCategory };
+export { TUTORIAL_STEP_ORDER };
 
 export interface TutorialState {
   step: TutorialStep;
   progress: number;
   target: number;
   title: string;
+  category: TutorialCategory;
   instruction: string;
+  hint: string;
   completed: boolean;
+  stepIndex: number;
+  totalSteps: number;
+  maxStepIndex: number;
+  reviewing: boolean;
+  baselineKills: number;
 }
 
-const STEP_INFO: Record<TutorialStep, { title: string; instruction: string; target: number }> = {
-  SNEAK: {
-    title: 'Silent Movement',
-    instruction: 'Press C to enter sneak stance and move silently for 2 seconds.',
-    target: 2.0,
-  },
-  LOOT: {
-    title: 'Scavenge Supplies',
-    instruction: 'Approach a kitchen counter or container and search it (hold F).',
-    target: 1,
-  },
-  BANDAGE: {
-    title: 'Treat Wounds',
-    instruction: 'Open Health (H) to inspect your body and apply a bandage to stop bleeding.',
-    target: 1,
-  },
-  BARRICADE: {
-    title: 'Secure the Windows',
-    instruction: 'Equip your hammer, face a ground-floor window, and press B to nail a plank.',
-    target: 1,
-  },
-  SURVIVE: {
-    title: 'Survive the Night',
-    instruction: 'Defend against incoming zombies using melee strikes or shoving (Space).',
-    target: 20.0,
-  },
-  COMPLETED: {
-    title: 'Night Survived',
-    instruction: 'Tutorial complete! You are ready to brave the apocalypse.',
-    target: 1,
-  },
-};
-
 export function createTutorial(): TutorialState {
+  const first = TUTORIAL_STEP_ORDER[0] ?? 'SNEAK';
+  const def = STEP_DEFS[first];
   return {
-    step: 'SNEAK',
+    step: first,
     progress: 0,
-    target: STEP_INFO.SNEAK.target,
-    title: STEP_INFO.SNEAK.title,
-    instruction: STEP_INFO.SNEAK.instruction,
+    target: def.target,
+    title: def.title,
+    category: def.category,
+    instruction: def.instruction,
+    hint: def.hint,
     completed: false,
+    stepIndex: 0,
+    totalSteps: TUTORIAL_STEP_ORDER.length,
+    maxStepIndex: 0,
+    reviewing: false,
+    baselineKills: -1,
   };
 }
 
-export function advanceTutorialStep(t: TutorialState, next: TutorialStep): void {
+export function setTutorialStep(t: TutorialState, next: TutorialStep): void {
+  const def = STEP_DEFS[next];
   t.step = next;
   t.progress = 0;
-  t.target = STEP_INFO[next].target;
-  t.title = STEP_INFO[next].title;
-  t.instruction = STEP_INFO[next].instruction;
+  t.target = def.target;
+  t.title = def.title;
+  t.category = def.category;
+  t.instruction = def.instruction;
+  t.hint = def.hint;
+  const idx = Math.max(0, TUTORIAL_STEP_ORDER.indexOf(next));
+  t.stepIndex = idx;
+  const maxIdx = Math.max(t.maxStepIndex ?? 0, idx);
+  t.maxStepIndex = maxIdx;
+  t.reviewing = idx < maxIdx;
+  t.baselineKills = -1;
   if (next === 'COMPLETED') {
     t.completed = true;
-    t.progress = 1;
+    t.progress = def.target;
   }
 }
 
+export function advanceTutorialStep(t: TutorialState, next?: TutorialStep, kills?: number): void {
+  if (next) {
+    setTutorialStep(t, next);
+    if (kills !== undefined) t.baselineKills = kills;
+    return;
+  }
+  const curIdx = TUTORIAL_STEP_ORDER.indexOf(t.step);
+  const nextIdx = Math.min(TUTORIAL_STEP_ORDER.length - 1, curIdx + 1);
+  const nextStep = TUTORIAL_STEP_ORDER[nextIdx] ?? 'COMPLETED';
+  t.maxStepIndex = Math.max(t.maxStepIndex ?? 0, nextIdx);
+  setTutorialStep(t, nextStep);
+  t.reviewing = nextIdx < (t.maxStepIndex ?? 0);
+  if (kills !== undefined) t.baselineKills = kills;
+}
+
+export function prevTutorialStep(t: TutorialState): void {
+  const curIdx = TUTORIAL_STEP_ORDER.indexOf(t.step);
+  const prevIdx = Math.max(0, curIdx - 1);
+  const prevStep = TUTORIAL_STEP_ORDER[prevIdx] ?? 'SNEAK';
+  t.maxStepIndex = Math.max(t.maxStepIndex ?? 0, curIdx);
+  setTutorialStep(t, prevStep);
+  t.reviewing = true;
+}
+
+export function onTutorialWhistle(t: TutorialState): void {
+  if (t.step === 'STEALTH_LURE' && !t.completed) {
+    t.progress += 1;
+    if (t.progress >= t.target) {
+      advanceTutorialStep(t);
+    }
+  }
+}
+
+export function attachTutorial(ctx: SimContext): void {
+  ctx.bus.on('SOUND_EMITTED', (s) => {
+    const tut = ctx.state.tutorial;
+    if (!tut || tut.completed) return;
+    if (s.sourceId === ctx.state.player.actor.id && (s.sourceType === 'WHISTLE' || s.sourceType === 'WHISPER')) {
+      onTutorialWhistle(tut);
+    }
+  });
+}
+
+function hasOpenOpening(state: GameState): boolean {
+  for (const b of state.buildings) {
+    for (let y = b.rect.y0; y <= b.rect.y1; y++) {
+      for (let x = b.rect.x0; x <= b.rect.x1; x++) {
+        const fl = state.world.flags(x, y, 0);
+        if ((fl & (TileFlags.OPEN_NORTH | TileFlags.OPEN_WEST | TileFlags.BROKEN_NORTH | TileFlags.BROKEN_WEST)) !== 0) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function hasBarricade(state: GameState): boolean {
+  for (const b of state.buildings) {
+    for (let y = b.rect.y0; y <= b.rect.y1; y++) {
+      for (let x = b.rect.x0; x <= b.rect.x1; x++) {
+        if (state.world.get('barricadeN', x, y, 0) > 0 || state.world.get('barricadeW', x, y, 0) > 0) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 export function stepTutorial(t: TutorialState, state: GameState, dt: number): void {
-  if (t.completed || t.step === 'COMPLETED') return;
+  if (t.completed || t.step === 'COMPLETED' || t.reviewing) return;
+  if (t.baselineKills < 0) t.baselineKills = state.stats.kills;
   const p = state.player;
+  const advance = (next?: TutorialStep) => advanceTutorialStep(t, next, state.stats.kills);
 
   switch (t.step) {
     case 'SNEAK':
-      if (p.actor.stance === 'SNEAK' && (Math.abs(p.actor.vel.x) > 0.1 || Math.abs(p.actor.vel.y) > 0.1)) {
+      if (p.actor.stance === 'SNEAK' && (Math.abs(p.actor.vel.x) > 0.05 || Math.abs(p.actor.vel.y) > 0.05)) {
         t.progress += dt;
-        if (t.progress >= t.target) advanceTutorialStep(t, 'LOOT');
+        if (t.progress >= t.target) advance();
+      }
+      break;
+
+    case 'STEALTH_LURE':
+      if (t.progress >= t.target) advance();
+      break;
+
+    case 'CAMERA_VISION':
+      if (p.actor.stance === 'AIM_STANCE' || p.flashlightOn) {
+        t.progress += dt;
+        if (t.progress >= t.target) advance();
       }
       break;
 
     case 'LOOT':
-      // Progresses if any container has been searched
-      if (state.containers.some((c) => c.searched)) {
-        advanceTutorialStep(t, 'BANDAGE');
-      }
+      if (state.containers.some((c) => c.searched)) advance();
+      break;
+
+    case 'DOORS_WINDOWS':
+      if (hasOpenOpening(state)) advance();
+      break;
+
+    case 'STAIRS_CUTAWAY':
+      if (p.actor.pos.z >= 0.8 || p.actor.level >= 1) advance();
+      break;
+
+    case 'INVENTORY_GEAR':
+      if (p.equipped !== null || Object.keys(p.worn).length > 0) advance();
+      break;
+
+    case 'VITALS_REST':
+      if (p.sleeping || p.vitals.hunger < 100 || p.vitals.thirst < 100) advance();
       break;
 
     case 'BANDAGE':
-      // Progresses if any wound is bandaged
-      if (p.body.regions.some((r) => r.wounds.some((w) => w.isBandaged))) {
-        advanceTutorialStep(t, 'BARRICADE');
-      }
+      if (p.body.regions.some((r) => r.wounds.some((w) => w.isBandaged || w.isDisinfected || w.isSplinted))) advance();
+      break;
+
+    case 'MELEE_COMBAT':
+      if (p.combat.cooldown > 0 || state.stats.kills > t.baselineKills || state.zombies.some((z) => !z.actor.dead && z.hp < z.maxHp)) advance();
+      break;
+
+    case 'SHOVE_STOMP':
+      if (p.combat.shoveCooldown > 0 || state.zombies.some((z) => !z.actor.dead && z.ai.mode === 'PRONE')) advance();
+      break;
+
+    case 'STEALTH_KILL':
+      if (state.stats.kills > t.baselineKills || (p.equipped && p.actor.stance === 'SNEAK' && p.combat.cooldown > 0)) advance();
+      break;
+
+    case 'FIREARMS':
+      if (p.loadedAmmo < 15 || p.action?.kind === 'RELOAD' || state.stats.kills > t.baselineKills) advance();
+      break;
+
+    case 'THROWABLES':
+      if (state.noiseMakers.length > 0 || state.fires.length > 0) advance();
       break;
 
     case 'BARRICADE':
-      // Progresses if any edge has barricade > 0
-      for (const b of state.buildings) {
-        for (let y = b.rect.y0; y <= b.rect.y1; y++) {
-          for (let x = b.rect.x0; x <= b.rect.x1; x++) {
-            if (
-              state.world.get('barricadeN', x, y, 0) > 0 ||
-              state.world.get('barricadeW', x, y, 0) > 0
-            ) {
-              advanceTutorialStep(t, 'SURVIVE');
-              return;
-            }
-          }
-        }
-      }
+      if (hasBarricade(state)) advance();
+      break;
+
+    case 'CRAFTING_BUILDING':
+      if (p.carrying !== null || countOf(p.inventory.items, 'SpikedBat') > 0 || countOf(p.inventory.items, 'Splint') > 0 || countOf(p.inventory.items, 'SuppressedPistol') > 0) advance();
+      break;
+
+    case 'PLUMBING_POWER':
+      if (state.plumbedSinks.length > 0 || state.wireNodes.length > 0 || state.env.generators.length > 0) advance();
+      break;
+
+    case 'VEHICLES':
+      if (p.inVehicleId !== null || state.vehicles.some((v) => v.engineOn || Math.abs(v.speed) > 0.1 || v.sirenOn)) advance();
+      break;
+
+    case 'WILDERNESS':
+      if (state.crops.length > 0 || state.traps.length > 0) advance();
+      break;
+
+    case 'CORPSE_SANITATION':
+      if (state.zombies.some((z) => z.burnTimer > 0) || t.progress >= 1) advance();
+      break;
+
+    case 'SURVIVORS':
+      if (state.npcs.some((n) => n.companion || n.brain.mode === 'TRADE')) advance();
+      break;
+
+    case 'MAP_RADIO':
+      if (state.mapNotes.length > 0 || countOf(p.inventory.items, 'EmergencyRadio') > 0) advance();
       break;
 
     case 'SURVIVE':
       t.progress += dt;
-      if (t.progress >= t.target || (state.zombies.length > 0 && state.zombies.every((z) => z.actor.dead))) {
-        advanceTutorialStep(t, 'COMPLETED');
-      }
+      if (t.progress >= t.target || (state.zombies.length > 0 && state.zombies.every((z) => z.actor.dead))) advance('COMPLETED');
       break;
   }
 }

@@ -88,10 +88,7 @@ export class InputController {
   }
 
   private take(a: ActionId): boolean {
-    const code = this.bindings[a];
-    const had = this.latched.has(code);
-    this.latched.delete(code);
-    return had;
+    return this.latched.has(this.bindings[a]);
   }
 
   /** Build the intent for one sim tick; `aimAt` is computed by the caller. */

@@ -229,7 +229,7 @@ export class CompendiumUi {
       <div class="comp-protocols">
         <div class="protocol-card">
           <h3>⚔️ Tactical Combat & Defense</h3>
-          <p><b>Melee:</b> RMB enters aim stance (slows pace, narrows view, settles strikes). LMB swings. Attacks cost endurance (heavier weapons exhaust faster).</p>
+          <p><b>Melee:</b> Right Mouse Button enters aim stance (slows pace, narrows view, settles strikes). Left-Click swings. Attacks cost endurance (heavier weapons exhaust faster).</p>
           <p><b>Knockdown & Ground Stomp:</b> Press <kbd>Space</kbd> within 1.25 tiles to shove zombies. When prone, press <kbd>Space</kbd> over their head for a lethal 3.0× Head Stomp.</p>
           <p><b>Gunfire Acoustics:</b> 9mm shots carry 80 tiles; Shotguns carry 120 tiles. Gunfire pulls off-screen hordes to the nearest street within 30 seconds.</p>
         </div>

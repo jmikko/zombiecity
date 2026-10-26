@@ -38,6 +38,16 @@ describe('vision cone & shadowcasting', () => {
     expect(has(world, fromWall, 13, 16, 0)).toBe(false);    // solid wall (13,18) in the way
   });
 
+  it('peering through a window reveals much more of the room', () => {
+    const { world } = buildTestMap();
+    // Standing outside by the east window (18, 16, 'W'), facing NW into the house
+    const v = computeFov(world, 18.5, 17.5, 0, { x: -0.707, y: -0.707 }, 18);
+    expect(has(world, v, 17, 14, 0)).toBe(true); // bookshelf
+    expect(has(world, v, 12, 17, 0)).toBe(true); // sofa
+    expect(has(world, v, 10, 17, 0)).toBe(true); // far corner
+    expect(has(world, v, 16, 12, 0)).toBe(false); // kitchen behind interior wall
+  });
+
   it('a closed door hides the room behind it; opening reveals it', () => {
     const { world } = buildTestMap();
     const eye = { x: 13.5, y: 15.5 };                        // living room, looking north at door (13,14)

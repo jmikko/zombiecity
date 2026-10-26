@@ -8,6 +8,7 @@ import { furnitureDef } from '../data/furniture_registry';
 import { createPlayer, createNpc, spawnZombie } from './spawn_entities';
 import { createHorde } from './ai/meta_director';
 import { createVehicle } from './entities/vehicle';
+import { createTutorial } from './tutorial';
 import { EventBus } from '../core/event_bus';
 import type { SimEvents } from './events';
 import type { ZombieType } from '../data/zombies_registry';
@@ -79,6 +80,7 @@ export function createGameState(opts: NewGameOptions): GameState {
     }
   }
   if (opts.map === 'tutorial') {
+    state.tutorial = createTutorial();
     for (let i = 0; i < 5; i++) {
       state.player.inventory.items.push({ itemId: 'CarKey', count: 1 });
     }
