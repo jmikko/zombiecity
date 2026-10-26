@@ -3,6 +3,7 @@ import { createGameState } from '../src/sim/spawn';
 import { applyUiCommand } from '../src/sim/entities/ui_commands';
 import { furnitureUse, useFurniture } from '../src/sim/entities/utilities';
 import { countOf } from '../src/sim/entities/inventory';
+import { furnitureDef } from '../src/data/furniture_registry';
 import { EventBus } from '../src/core/event_bus';
 import type { SimEvents } from '../src/sim/events';
 import type { TutorialStep } from '../src/sim/tutorial_steps';
@@ -35,13 +36,23 @@ describe('Tutorial base-infrastructure pages', () => {
     applyUiCommand(ctx, { type: 'TAKE_TUTORIAL_SUPPLIES', category: 'PLUMBING' });
     p.actor.pos = { x: 24.5, y: 13.4, z: 0 };
     p.actor.facing = { x: 0, y: -1 };
+    const tut = ctx.state.tutorial!;
+    setTutorialStep(tut, 'PLUMBING_SINK');
     applyUiCommand(ctx, { type: 'PLUMB_SINK' });
     expect(ctx.state.plumbedSinks).toEqual(['24,12,0']);
+    expect(furnitureDef(ctx.state.world.get('furnitureId', 24, 12, 0))?.key).toBe('SINK_PLUMBED');
+
+    // Plumbing alone is half the page: it stays open so the bottles can be filled
+    stepTutorial(tut, ctx.state, 0.1);
+    expect(tut.step).toBe('PLUMBING_SINK');
+    expect(tut.progress).toBe(0.5);
 
     const water = countOf(p.inventory.items, 'WaterBottle');
     applyUiCommand(ctx, { type: 'FILL_BOTTLES' });
     expect(countOf(p.inventory.items, 'EmptyBottle')).toBe(0);
     expect(countOf(p.inventory.items, 'WaterBottle')).toBe(water + 2);
+    stepTutorial(tut, ctx.state, 0.1);
+    expect(tut.step).toBe('GENERATOR_POWER');
   });
 
   it('fuels and starts the yard generator, completing the generator page', () => {

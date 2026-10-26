@@ -84,7 +84,11 @@ export function furnitureUse(state: GameState, h: Human, x: number, y: number, z
     const lit = state.env.campfires.some((c) => c.x === x && c.y === y && c.z === z);
     return lit ? null : { key, tile, label: 'Light the campfire (plank + lighter)' };
   }
-  if (key === 'RAIN_BARREL') return { key, tile, label: `Rain barrel (${Math.floor(barrelWater(state.env, tileKey(x, y, z)))} bottles of water)` };
+  if (key === 'RAIN_BARREL') {
+    const k = tileKey(x, y, z);
+    const note = state.env.barrels[k]?.dry ? ', no rain reaches it here' : '';
+    return { key, tile, label: `Rain barrel (${Math.floor(barrelWater(state.env, k))} bottles of water${note})` };
+  }
   if (key === 'RADIO_CONSOLE') return { key, tile, label: 'Use the radio console' };
   return null;
 }

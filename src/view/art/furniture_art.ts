@@ -3,7 +3,7 @@ import type { FurnitureDef } from '../../data/furniture_registry';
 import type { ViewAngle } from '../view_rotation';
 import { box, type Paint } from './iso_draw';
 import { ext, footShadow } from './furniture_kit';
-import { HOME_DRAWS } from './furniture_home';
+import { HOME_DRAWS, PLUMBED_PIPE_TOP } from './furniture_home';
 import { MISC_DRAWS } from './furniture_misc';
 import { RURAL_DRAWS } from './furniture_rural';
 import { VEHICLE_DRAWS } from './furniture_vehicles';
@@ -14,7 +14,8 @@ export function furnitureFrame(def: FurnitureDef): Rectangle {
   if (def.vehicle) {
     return new Rectangle(-68, -def.height - 28, 136, def.height + 76);
   }
-  return new Rectangle(-36, -def.height - 40, 72, def.height + 80);
+  const top = def.key === 'SINK_PLUMBED' ? PLUMBED_PIPE_TOP + 8 : def.height + 40;
+  return new Rectangle(-36, -top, 72, top + 40);
 }
 
 /** Registry keys with a dedicated silhouette (the rest fall back to a plain box). */

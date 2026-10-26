@@ -97,6 +97,9 @@ export type WaterSource = 'TAP' | 'NATURAL' | 'BARREL' | 'PLUMBED_SINK';
 export function waterSource(state: GameState, h: Human): WaterSource | null {
   const a = h.actor;
   const z = viewLevel(a);
+  // While the mains run any kitchen tap works; a plumbed sink falls back to its barrel only after the shut-off.
+  const mains = mainsWater(state.env, state.clock.totalSeconds);
+  if (mains && (nearFurniture(state, h, 'SINK') || nearFurniture(state, h, 'SINK_PLUMBED'))) return 'TAP';
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       const sx = Math.floor(a.pos.x) + dx;
@@ -108,7 +111,7 @@ export function waterSource(state: GameState, h: Human): WaterSource | null {
     }
   }
   const toilet = nearFurniture(state, h, 'TOILET');
-  if (toilet && (mainsWater(state.env, state.clock.totalSeconds) || tankReserve(state, toilet.x, toilet.y, toilet.z) > 0)) return 'TAP';
+  if (toilet && (mains || tankReserve(state, toilet.x, toilet.y, toilet.z) > 0)) return 'TAP';
   const barrel = nearFurniture(state, h, 'RAIN_BARREL');
   if (barrel && barrelWater(state.env, tileKey(barrel.x, barrel.y, barrel.z)) >= 1) return 'BARREL';
   if (viewLevel(a) !== 0) return null;
@@ -122,12 +125,12 @@ export function waterSource(state: GameState, h: Human): WaterSource | null {
   return null;
 }
 
-/** Refill every Empty Bottle: clean from a plumbed sink or toilet tank, tainted from barrels, rivers and lakes. */
+/** Refill every Empty Bottle: clean from a tap, plumbed sink or toilet tank, tainted from barrels, rivers and lakes. */
 export function fillBottles(ctx: SimContext, h: Human): boolean {
   let n = countOf(h.inventory.items, 'EmptyBottle');
   if (n === 0) return false;
   const src = waterSource(ctx.state, h);
-  if (!src) { message(ctx, 'Find a plumbed sink, toilet tank, rain barrel with water, or open water to fill bottles.', 'warn'); return false; }
+  if (!src) { message(ctx, 'Find a running tap, a plumbed sink, a toilet tank, a rain barrel with water, or open water to fill bottles.', 'warn'); return false; }
   const s = ctx.state;
   if (src === 'PLUMBED_SINK') {
     const a = h.actor;
@@ -156,7 +159,7 @@ export function fillBottles(ctx: SimContext, h: Human): boolean {
   takeItem(h.inventory.items, 'EmptyBottle', n);
   const isClean = src === 'TAP' || src === 'PLUMBED_SINK';
   addItem(h.inventory.items, isClean ? 'WaterBottle' : 'TaintedWater', n);
-  const where = src === 'PLUMBED_SINK' ? 'the plumbed sink' : src === 'TAP' ? 'the toilet tank' : src === 'BARREL' ? 'the rain barrel' : 'the water';
+  const where = src === 'PLUMBED_SINK' ? 'the plumbed sink' : src === 'TAP' ? (mainsWater(s.env, s.clock.totalSeconds) ? 'the tap' : 'the toilet tank') : src === 'BARREL' ? 'the rain barrel' : 'the water';
   message(ctx, `You fill ${n} bottle${n > 1 ? 's' : ''} from ${where}.${isClean ? '' : ' Boil it before drinking.'}`, isClean ? 'good' : 'info');
   return true;
 }

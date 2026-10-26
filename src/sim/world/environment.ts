@@ -6,6 +6,8 @@ import type { GameState } from '../game_state';
 import { removeFurniture } from './world_builder';
 import { furnitureDef } from '../../data/furniture_registry';
 import { seasonBaseTemperature } from './seasons';
+import type { WorldGrid } from './chunk_manager';
+import { TileFlags } from '../../core/types';
 
 /**
  * The living world: utility shut-offs, weather and temperature, plus the
@@ -16,7 +18,8 @@ import { seasonBaseTemperature } from './seasons';
 
 export interface GeneratorState { x: number; y: number; z: number; fuel: number; on: boolean; noise: number; }
 export interface Campfire { x: number; y: number; z: number; remaining: number; }     // game seconds of fuel left
-export interface Barrel { level: number; at: number; }                                 // water at rain mark `at`
+/** Water at rain mark `at`; a `dry` barrel has neither open sky nor a roof gutter above it, so rain never reaches it. */
+export interface Barrel { level: number; at: number; dry?: boolean; }
 
 export interface WeatherState {
   rain: number;            // 0..1 current intensity
@@ -103,16 +106,34 @@ export function weatherHearingMult(env: EnvState): number {
   return 1 - 0.35 * env.weather.rain;
 }
 
+/**
+ * Rain reaches a barrel standing under open sky, or on a top storey where the roof
+ * gutters drain into it. Under another storey's floor (or underground) it stays dry.
+ */
+export function barrelCatchesRain(world: WorldGrid, x: number, y: number, z: number): boolean {
+  const above = world.flags(x, y, z + 1);
+  if (above & TileFlags.ROOF) return true;
+  return (above & TileFlags.SOLID_FLOOR) === 0 && !world.has(x, y, z, TileFlags.INTERIOR_TILE);
+}
+
+/** Register a rain barrel at a tile, deciding once whether rain can reach it there. */
+export function addBarrel(state: GameState, x: number, y: number, z: number, level: number): void {
+  const dry = !barrelCatchesRain(state.world, x, y, z);
+  state.env.barrels[tileKey(x, y, z)] = { level, at: state.env.weather.rainTotal, ...(dry ? { dry } : {}) };
+}
+
 export function barrelWater(env: EnvState, key: string): number {
   const b = env.barrels[key];
   if (!b) return 0;
-  return Math.min(BARREL_CAPACITY, b.level + (env.weather.rainTotal - b.at) * BARREL_FILL_PER_RAIN);
+  const rain = b.dry ? 0 : (env.weather.rainTotal - b.at) * BARREL_FILL_PER_RAIN;
+  return Math.min(BARREL_CAPACITY, b.level + rain);
 }
 
 export function drawBarrel(env: EnvState, key: string, n: number): number {
   const have = Math.floor(barrelWater(env, key));
   const take = Math.min(have, n);
-  env.barrels[key] = { level: barrelWater(env, key) - take, at: env.weather.rainTotal };
+  const b = env.barrels[key];
+  env.barrels[key] = { level: barrelWater(env, key) - take, at: env.weather.rainTotal, ...(b?.dry ? { dry: true } : {}) };
   return take;
 }
 

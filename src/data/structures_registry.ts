@@ -113,7 +113,7 @@ export const STRUCTURES: Record<StructureId, StructureDef> = {
     ],
     requiresTool: 'Hammer',
     furnitureKey: 'RAIN_BARREL',
-    description: 'Captures rain runoff into fresh water (holds 20 bottles).',
+    description: 'Collects rain (up to 10 bottles) under open sky, or on a top floor fed by the roof gutters. Boil the water, or plumb a sink below it.',
   },
   WORKBENCH: {
     id: 'WORKBENCH',

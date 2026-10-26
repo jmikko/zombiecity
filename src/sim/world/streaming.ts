@@ -9,6 +9,7 @@ import { ZOMBIES } from '../../data/zombies_registry';
 import { countyPlan, SECTOR_CHUNKS, SECTOR_SIZE } from './county/county_plan';
 import { generateSector, type SectorResult } from './county/sector_gen';
 import { difficultyOf } from '../settings';
+import { addBarrel } from './environment';
 import { createNpc, spawnZombie } from '../spawn_entities';
 import { investigate } from '../ai/zombie_fsm';
 import { isNode } from '../ai/pathfinder';
@@ -71,7 +72,7 @@ export function adoptSector(state: GameState, res: SectorResult): void {
   }
   for (const f of res.features) {
     if (f.key === 'GENERATOR') state.env.generators.push({ x: f.x, y: f.y, z: f.z, fuel: 0, on: false, noise: 0 });
-    if (f.key === 'RAIN_BARREL') state.env.barrels[`${f.x},${f.y},${f.z}`] = { level: 4, at: state.env.weather.rainTotal };
+    if (f.key === 'RAIN_BARREL') addBarrel(state, f.x, f.y, f.z, 4);
   }
   for (const n of res.npcSpawns) createNpc(state, { x: n.x, y: n.y, z: n.z }, n.archetype as NpcArchetype).groupId = n.groupId ?? 0;
 }

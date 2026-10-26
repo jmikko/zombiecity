@@ -19,6 +19,32 @@ const counter: Draw = (g, d, p) => {
   boxE(g, ext(0.05, 0.95, 0.05, 0.95), 3, 0xcfc8b8, p, d.height - 3);
 };
 
+/** Counter with a steel basin and a tap at the back. */
+const sink: Draw = (g, d, p) => {
+  counter(g, d, p);
+  const top = ext(0.05, 0.95, 0.05, 0.95);
+  g.poly(topQuad(top, 0.22, 0.78, 0.3, 0.8, d.height)).fill(p(0xaab2b8)).stroke({ width: 1, color: p(0x6e767c) });
+  g.poly(topQuad(top, 0.28, 0.72, 0.36, 0.74, d.height)).fill(p(0x7c868c));
+  boxE(g, ext(0.47, 0.53, 0.14, 0.2), 7, 0xc8ccd0, p, d.height);
+  boxE(g, ext(0.47, 0.53, 0.2, 0.34), 1.5, 0xc8ccd0, p, d.height + 6);
+};
+
+/** Plumbed sink: water in the basin and a copper feed pipe rising to the barrel upstairs. */
+const sinkPlumbed: Draw = (g, d, p) => {
+  sink(g, d, p);
+  const top = ext(0.05, 0.95, 0.05, 0.95);
+  g.poly(topQuad(top, 0.3, 0.7, 0.4, 0.72, d.height + 0.5)).fill({ color: p(0x4a8ec0), alpha: 0.85 });
+  const pipe = ext(0.62, 0.7, 0.06, 0.14);
+  boxE(g, pipe, PLUMBED_PIPE_TOP - d.height, 0xb8733a, p, d.height);
+  boxE(g, ext(0.53, 0.7, 0.08, 0.13), 2, 0xb8733a, p, d.height + 5);
+  for (const h of [d.height + 26, d.height + 52]) boxE(g, ext(0.6, 0.72, 0.04, 0.16), 2.5, 0x8a5428, p, h);
+  const [vx, vy] = faceS(pipe)(0.5, d.height + 16);
+  g.circle(vx, vy, 3).fill(p(0xc03a2a)).stroke({ width: 0.8, color: p(0x6a1e14) });
+};
+
+/** Pixel height the plumbed sink's feed pipe reaches (just under the storey above). */
+export const PLUMBED_PIPE_TOP = 92;
+
 const fridge: Draw = (g, d, p) => {
   const e = ext(0.14, 0.86, 0.14, 0.86);
   boxE(g, e, d.height, d.color, p);
@@ -168,7 +194,7 @@ const desk: Draw = (g, d, p) => {
 };
 
 export const HOME_DRAWS: Record<string, Draw> = {
-  COUNTER: counter, FRIDGE: fridge, STOVE: stove, TABLE: table, SOFA: sofa, TV_STAND: tvStand,
+  COUNTER: counter, SINK: sink, SINK_PLUMBED: sinkPlumbed, FRIDGE: fridge, STOVE: stove, TABLE: table, SOFA: sofa, TV_STAND: tvStand,
   BOOKSHELF: bookshelf, BED: bed, DRESSER: dresser, WARDROBE: wardrobe, TOILET: toilet,
   MED_CABINET: medCabinet, FREEZER: freezer, DESK: desk,
 };

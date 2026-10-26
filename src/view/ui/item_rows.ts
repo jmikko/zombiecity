@@ -87,7 +87,7 @@ export function playerItemButtons(p: PlayerState, st: ItemStack, c: ItemContext)
       : st.itemId === 'Trowel' ? 'Till soil' : 'Use';
     out.push(btn('use', lbl, st.itemId));
   }
-  if (st.itemId === 'EmptyBottle') out.push(btn('fill', 'Fill', st.itemId, 1, c.toilet, c.toilet ? '' : 'Stand by a toilet, rain barrel or open water'));
+  if (st.itemId === 'EmptyBottle') out.push(btn('fill', 'Fill', st.itemId, 1, c.toilet, c.toilet ? '' : 'Stand by a sink, toilet, rain barrel or open water'));
   if (d?.wear?.tearable) out.push(btn('tear', 'Tear', st.itemId));
   out.push(c.reach ? btn('put', 'Put', st.itemId, st.count) : btn('drop', 'Drop', st.itemId, st.count));
   return out.join('');

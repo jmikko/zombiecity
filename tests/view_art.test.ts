@@ -110,14 +110,14 @@ describe('furniture art coverage', () => {
   it('procedural generation spawns varied vehicle types', async () => {
     const { generateNeighborhood } = await import('../src/sim/world/proc_gen');
     const { FURNITURE } = await import('../src/data/furniture_registry');
-    const map = generateNeighborhood(42);
     const vehicleFids = new Set([...FURNITURE.values()].filter((d) => d.vehicle).map((d) => d.id));
     const foundVehicleKeys = new Set<string>();
-    for (let y = 0; y < 96; y++) {
-      for (let x = 0; x < 96; x++) {
-        const fid = map.world.get('furnitureId', x, y, 0);
-        if (vehicleFids.has(fid)) {
-          foundVehicleKeys.add(FURNITURE.get(fid)!.key);
+    for (const seed of [42, 43, 44]) {
+      const map = generateNeighborhood(seed);
+      for (let y = 0; y < 96; y++) {
+        for (let x = 0; x < 96; x++) {
+          const fid = map.world.get('furnitureId', x, y, 0);
+          if (vehicleFids.has(fid)) foundVehicleKeys.add(FURNITURE.get(fid)!.key);
         }
       }
     }

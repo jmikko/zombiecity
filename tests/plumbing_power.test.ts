@@ -16,36 +16,56 @@ describe('Phase 22: Base Infrastructure (Plumbing & Electrical Grids)', () => {
     placePlayer(sim, 10, 10, 0);
     sim.state.player.actor.facing = { x: 1, y: 0 }; // facing (11, 10, 0)
 
-    // Place a kitchen counter on floor 0
-    const counterDef = furnitureByKey('COUNTER');
-    sim.state.world.set('furnitureId', 11, 10, 0, counterDef.id);
-
-    // Try plumbing without a rain barrel above
+    // A rain barrel directly above on floor 1, a plain counter below: counters have no tap
+    sim.state.world.set('furnitureId', 11, 10, 1, furnitureByKey('RAIN_BARREL').id);
+    sim.state.env.barrels['11,10,1'] = { level: 10, at: 0 };
+    sim.state.world.set('furnitureId', 11, 10, 0, furnitureByKey('COUNTER').id);
     give(sim, 'PipeWrench', 1);
     expect(plumbSink(sim, sim.state.player)).toBe(false);
 
-    // Add a rain barrel directly above on floor 1
-    const barrelDef = furnitureByKey('RAIN_BARREL');
-    sim.state.world.set('furnitureId', 11, 10, 1, barrelDef.id);
-    sim.state.env.barrels['11,10,1'] = { level: 10, at: 0 };
-
-    // Now plumb with PipeWrench
+    // A kitchen sink below the barrel can be plumbed, and turns into the plumbed sink
+    sim.state.world.set('furnitureId', 11, 10, 0, furnitureByKey('SINK').id);
     expect(plumbSink(sim, sim.state.player)).toBe(true);
     expect(isPlumbedSink(sim.state, 11, 10, 0)).toBe(true);
+    expect(sim.state.world.get('furnitureId', 11, 10, 0)).toBe(furnitureByKey('SINK_PLUMBED').id);
+  });
+
+  it('generated kitchens come with a kitchen sink', async () => {
+    const { generateNeighborhood } = await import('../src/sim/world/proc_gen');
+    const map = generateNeighborhood(42);
+    const sinkId = furnitureByKey('SINK').id;
+    let sinks = 0;
+    for (let z = 0; z < 2; z++) for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) if (map.world.get('furnitureId', x, y, z) === sinkId) sinks++;
+    expect(sinks).toBeGreaterThanOrEqual(5);
+  });
+
+  it('a sink cannot be plumbed without a barrel above it', () => {
+    const sim = quietSim();
+    placePlayer(sim, 10, 10, 0);
+    sim.state.player.actor.facing = { x: 1, y: 0 };
+    sim.state.world.set('furnitureId', 11, 10, 0, furnitureByKey('SINK').id);
+    give(sim, 'PipeWrench', 1);
+    expect(plumbSink(sim, sim.state.player)).toBe(false);
+    expect(sim.state.plumbedSinks).toEqual([]);
   });
 
   it('plumbed sink supplies clean filtered WaterBottles drawing from the barrel above', () => {
     const sim = quietSim();
     placePlayer(sim, 10, 10, 0);
 
-    // Counter on (11, 10, 0), barrel on (11, 10, 1)
-    sim.state.world.set('furnitureId', 11, 10, 0, furnitureByKey('COUNTER').id);
+    // Plumbed sink on (11, 10, 0), barrel on (11, 10, 1)
+    sim.state.world.set('furnitureId', 11, 10, 0, furnitureByKey('SINK_PLUMBED').id);
     sim.state.world.set('furnitureId', 11, 10, 1, furnitureByKey('RAIN_BARREL').id);
     sim.state.env.barrels['11,10,1'] = { level: 5, at: 0 };
     sim.state.plumbedSinks.push('11,10,0');
 
-    // Fill bottles
+    // While the mains run the tap is used and the barrel is spared
     give(sim, 'EmptyBottle', 2);
+    expect(waterSource(sim.state, sim.state.player)).toBe('TAP');
+
+    // After the shut-off the sink draws from the barrel
+    sim.state.env.waterOffAt = 0;
+    sim.state.clock.totalSeconds = 1000;
     expect(waterSource(sim.state, sim.state.player)).toBe('PLUMBED_SINK');
 
     const filled = fillBottles(sim, sim.state.player);

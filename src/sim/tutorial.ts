@@ -232,7 +232,11 @@ export function stepTutorial(t: TutorialState, state: GameState, dt: number): vo
       break;
 
     case 'PLUMBING_SINK':
-      if (state.plumbedSinks.length > 0) advance();
+      // Half done once a sink is plumbed; done once the empty bottles have been filled.
+      if (state.plumbedSinks.length > 0) {
+        t.progress = Math.max(t.progress, 0.5);
+        if (countOf(p.inventory.items, 'EmptyBottle') === 0) advance();
+      }
       break;
 
     case 'GENERATOR_POWER':

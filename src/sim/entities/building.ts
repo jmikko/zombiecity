@@ -11,7 +11,7 @@ import { placeFurniture } from '../world/world_builder';
 import { furnitureByKey } from '../../data/furniture_registry';
 import { STRUCTURES, type StructureId } from '../../data/structures_registry';
 import { canPlaceAt, frontTile } from './carpentry';
-import { tileKey } from '../world/environment';
+import { addBarrel } from '../world/environment';
 
 export interface BuildTarget {
   edge?: EdgeRef;
@@ -118,7 +118,7 @@ export function finishBuildStructure(
     placeFurniture(ctx.state.world, t.x, t.y, t.z, fDef.id);
 
     if (id === 'RAIN_COLLECTOR') {
-      ctx.state.env.barrels[tileKey(t.x, t.y, t.z)] = { level: 0, at: ctx.state.env.weather.rainTotal };
+      addBarrel(ctx.state, t.x, t.y, t.z, 0);
     } else if (fDef.container) {
       ctx.state.containers.push({
         id: allocId(ctx.state),

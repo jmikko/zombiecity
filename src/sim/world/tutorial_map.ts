@@ -188,8 +188,8 @@ export function buildTutorialMap(): MapResult {
   setOpening(world, { x: 25, y: 12, z: 0, edge: 'N' }, 'WINDOW', WallMat.LOG);
   setOpening(world, { x: 25, y: 19, z: 0, edge: 'N' }, 'WINDOW', WallMat.LOG);
 
-  // Ground floor furnishing: counter with sink against north wall, bookshelf against south wall
-  placeFurniture(world, 24, 12, 0, furnitureByKey('COUNTER').id);
+  // Ground floor furnishing: kitchen sink against the north wall (under the barrel), bookshelf against the south wall
+  placeFurniture(world, 24, 12, 0, furnitureByKey('SINK').id);
   placeFurniture(world, 23, 18, 0, furnitureByKey('BOOKSHELF').id);
 
   // Stairs ascending south to z = 1 along the east wall
