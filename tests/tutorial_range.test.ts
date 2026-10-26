@@ -177,6 +177,19 @@ describe('Tutorial & Audio Training Range', () => {
     expect(state.zombies.length).toBe(0);
   });
 
+  it('stocks the supply chest only with registered items, so taking every stack works', () => {
+    const state = createGameState({ seed: 42, map: 'tutorial', mode: 'SANDBOX' });
+    const ctx = { state, bus: new EventBus<SimEvents>() };
+    const chest = state.containers.find((c) => c.name === 'Supply Chest')!;
+    expect(chest.items.filter((s) => !ITEMS.has(s.itemId)).map((s) => s.itemId)).toEqual([]);
+    chest.searched = true;
+    state.player.actor.pos = { x: chest.x + 0.5, y: chest.y + 1.5, z: chest.z };
+    for (const s of [...chest.items]) {
+      expect(() => applyUiCommand(ctx, { type: 'TAKE', containerId: chest.id, itemId: s.itemId, count: s.count })).not.toThrow();
+    }
+    expect(chest.items.length).toBe(0);
+  });
+
   it('spawns a recruitable friendly survivor near the player on demand', () => {
     const state = createGameState({ seed: 42, map: 'tutorial', mode: 'SANDBOX' });
     const ctx = { state, bus: new EventBus<SimEvents>() };
