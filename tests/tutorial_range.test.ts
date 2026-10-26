@@ -177,6 +177,19 @@ describe('Tutorial & Audio Training Range', () => {
     expect(state.zombies.length).toBe(0);
   });
 
+  it('spawns a recruitable friendly survivor near the player on demand', () => {
+    const state = createGameState({ seed: 42, map: 'tutorial', mode: 'SANDBOX' });
+    const ctx = { state, bus: new EventBus<SimEvents>() };
+    const before = state.npcs.length;
+    applyUiCommand(ctx, { type: 'SPAWN_TUTORIAL_SURVIVOR' });
+    expect(state.npcs.length).toBe(before + 1);
+    const npc = state.npcs[state.npcs.length - 1]!;
+    expect(npc.archetype).toBe('CAUTIOUS_NEUTRAL');
+    expect(npc.hostile).toBe(false);
+    const p = state.player.actor.pos;
+    expect(Math.hypot(npc.actor.pos.x - p.x, npc.actor.pos.y - p.y)).toBeLessThan(5);
+  });
+
   it('provides accessible stairs in the shelter that climb to z = 1 and descend back down', () => {
     const res = buildTutorialMap();
     const world = res.world;

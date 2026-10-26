@@ -17,6 +17,8 @@ import type { MapResult } from './map_types';
  */
 export const TUTORIAL_SHELTER: Rect = { x0: 22, y0: 12, x1: 29, y1: 19 };
 export const TUTORIAL_SHELTER_ID = 1;
+/** Upstairs rain barrel directly above the ground-floor counter (the plumbing lesson's water supply). */
+export const TUTORIAL_RAIN_BARREL = { x: 24, y: 12, z: 1 };
 
 /**
  * Generates all firearms, melee weapons, throwables, abundant ammunition,
@@ -204,7 +206,8 @@ export function buildTutorialMap(): MapResult {
   setOpening(world, { x: 25, y: 12, z: 1, edge: 'N' }, 'WINDOW', WallMat.LOG);
   setOpening(world, { x: 25, y: 19, z: 1, edge: 'N' }, 'WINDOW', WallMat.LOG);
   placeFurniture(world, 23, 14, 1, furnitureByKey('BED').id);
-  placeFurniture(world, 24, 12, 1, furnitureByKey('RAIN_BARREL').id);
+  const barrel = TUTORIAL_RAIN_BARREL;
+  placeFurniture(world, barrel.x, barrel.y, barrel.z, furnitureByKey('RAIN_BARREL').id);
 
   // Roof slab at z = 2
   paintRoof(world, s, 2, FloorMat.ROOF, id);

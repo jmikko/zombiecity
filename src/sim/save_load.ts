@@ -7,6 +7,7 @@ import { createEnv } from './world/environment';
 import { createStats } from './stats';
 import { SKILL_IDS } from '../data/skills_registry';
 import { createDefaultFactions } from './ai/factions';
+import { normalizeTutorial } from './tutorial';
 
 /**
  * Lossless (de)serialization of the complete headless GameState: the
@@ -165,6 +166,7 @@ export function deserializeGameState(json: string): GameState {
   const { world, rngState, ...rest } = saved;
   const rng = new Rng(0);
   rng.state = rngState >>> 0;
+  if (rest.tutorial) normalizeTutorial(rest.tutorial);
   const grid = WorldGrid.fromData(world);
   grid.reindexStairs(stairFootprint);
   return { ...rest, world: grid, rng };

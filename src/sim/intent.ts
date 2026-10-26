@@ -84,6 +84,7 @@ export type UiCommand =
   | { type: 'BUTCHER'; animalId: number }
   | { type: 'SPAWN_TUTORIAL_ZOMBIE'; zombieType: ZombieType; offset: Vec2; mode: 'DORMANT' | 'PURSUE' }
   | { type: 'CLEAR_TUTORIAL_ZOMBIES' }
+  | { type: 'SPAWN_TUTORIAL_SURVIVOR' }
   | { type: 'WHISTLE' }
   | { type: 'INSPECT_HEALTH' }
   | { type: 'GRAB_CARPENTRY_KIT' }

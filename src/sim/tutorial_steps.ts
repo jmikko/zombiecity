@@ -1,3 +1,5 @@
+import { INFRA_STEP_DEFS, type InfraStep } from './tutorial_infra';
+
 export type TutorialStep =
   | 'SNEAK'
   | 'STEALTH_LURE'
@@ -15,7 +17,7 @@ export type TutorialStep =
   | 'THROWABLES'
   | 'BARRICADE'
   | 'CRAFTING_BUILDING'
-  | 'PLUMBING_POWER'
+  | InfraStep
   | 'VEHICLES'
   | 'WILDERNESS'
   | 'CORPSE_SANITATION'
@@ -44,12 +46,21 @@ export type TutorialCategory =
   | 'Challenge'
   | 'Mastery';
 
+/** Long-form explanation shown on a page: what the system is, why build it, how to build and use it. */
+export interface StepGuide {
+  what: string;
+  why: string[];
+  build: string[];
+  use: string[];
+}
+
 export interface StepDef {
   title: string;
   category: TutorialCategory;
   instruction: string;
   hint: string;
   target: number;
+  guide?: StepGuide;
 }
 
 export const TUTORIAL_STEP_ORDER: TutorialStep[] = [
@@ -69,7 +80,10 @@ export const TUTORIAL_STEP_ORDER: TutorialStep[] = [
   'THROWABLES',
   'BARRICADE',
   'CRAFTING_BUILDING',
-  'PLUMBING_POWER',
+  'PLUMBING_SINK',
+  'GENERATOR_POWER',
+  'SOLAR_POWER',
+  'WIRE_GRID',
   'VEHICLES',
   'WILDERNESS',
   'CORPSE_SANITATION',
@@ -192,13 +206,7 @@ export const STEP_DEFS: Record<TutorialStep, StepDef> = {
     hint: 'You can lift crates, beds, and barricade doorways with heavy furniture to delay break-ins.',
     target: 1,
   },
-  PLUMBING_POWER: {
-    title: 'Plumbing & Electrical Grids',
-    category: 'Base Building',
-    instruction: 'Choose either method to complete this step:\n• Lay Wire (Instant): Click [🔌 Lay Copper Wire Node] to place electrical grid wiring!\n• Plumb Sink: Walk East into the shelter, stand by the North counter (under the upstairs rain barrel), and click [🚰 Plumb Facing Sink].',
-    hint: 'Copper Wire links generators and solar panels to appliances up to 8 tiles away. Plumbing connects sinks to overhead rain barrels for endless clean water.',
-    target: 1,
-  },
+  ...INFRA_STEP_DEFS,
   VEHICLES: {
     title: 'Vehicles, Driving & Logistics',
     category: 'Vehicles',

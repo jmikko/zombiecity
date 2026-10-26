@@ -1,7 +1,8 @@
 import type { GameState, MapKind, NpcArchetype } from './game_state';
 import { emptyStateShell, allocId } from './game_state';
 import { buildTestMap } from './world/test_map';
-import { buildTutorialMap } from './world/tutorial_map';
+import { buildTutorialMap, TUTORIAL_RAIN_BARREL } from './world/tutorial_map';
+import { BARREL_CAPACITY, tileKey } from './world/environment';
 import { generateNeighborhood } from './world/proc_gen';
 import type { MapResult } from './world/map_types';
 import { furnitureDef } from '../data/furniture_registry';
@@ -81,6 +82,8 @@ export function createGameState(opts: NewGameOptions): GameState {
   }
   if (opts.map === 'tutorial') {
     state.tutorial = createTutorial();
+    const b = TUTORIAL_RAIN_BARREL;
+    state.env.barrels[tileKey(b.x, b.y, b.z)] = { level: BARREL_CAPACITY, at: state.env.weather.rainTotal };
     for (let i = 0; i < 5; i++) {
       state.player.inventory.items.push({ itemId: 'CarKey', count: 1 });
     }

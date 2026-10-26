@@ -7,12 +7,14 @@ import { TUTORIAL_STEP_ORDER } from '../../sim/tutorial';
 import { STEP_DEFS } from '../../sim/tutorial_steps';
 import { el, esc, onAction } from './dom';
 import {
-  TRAINING_DIRECTIONS, ZOMBIE_TIPS, CATEGORY_ICONS, formatInstructionKeys,
+  TRAINING_DIRECTIONS, ZOMBIE_TIPS, CATEGORY_ICONS,
 } from './tutorial_topics';
+import { renderStepGuide, renderInfraActions } from './tutorial_guide';
 
 const CHEST_STEPS = new Set<TutorialStep>([
   'LOOT', 'INVENTORY_GEAR', 'BANDAGE', 'MELEE_COMBAT', 'STEALTH_KILL', 'FIREARMS', 'THROWABLES',
-  'BARRICADE', 'CRAFTING_BUILDING', 'PLUMBING_POWER', 'WILDERNESS', 'CORPSE_SANITATION',
+  'BARRICADE', 'CRAFTING_BUILDING', 'PLUMBING_SINK', 'GENERATOR_POWER', 'SOLAR_POWER', 'WIRE_GRID',
+  'WILDERNESS', 'CORPSE_SANITATION',
 ]);
 
 const TARGET_STEPS = new Set<TutorialStep>([
@@ -112,8 +114,13 @@ export class TutorialRangeUi {
           this.send({ type: 'PLUMB_SINK' });
           break;
         case 'place-wire-btn':
+        case 'place-solar-btn':
           this.send({ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'PLUMBING' });
-          this.send({ type: 'PLACE_WIRE' });
+          this.send({ type: 'PLACE_WIRE', isSolar: action === 'place-solar-btn' });
+          break;
+        case 'fill-bottles-btn':
+          this.send({ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'PLUMBING' });
+          this.send({ type: 'FILL_BOTTLES' });
           break;
         case 'grab-carpentry-btn': this.send({ type: 'GRAB_CARPENTRY_KIT' }); break;
         case 'equip-knife-btn': this.send({ type: 'EQUIP_TUTORIAL_KNIFE' }); break;
@@ -122,6 +129,7 @@ export class TutorialRangeUi {
         case 'spawn-dummy': this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: off, mode: 'DORMANT' }); break;
         case 'spawn-pursuer': this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: off, mode: 'PURSUE' }); break;
         case 'clear-zombies': this.send({ type: 'CLEAR_TUTORIAL_ZOMBIES' }); break;
+        case 'spawn-survivor': this.send({ type: 'SPAWN_TUTORIAL_SURVIVOR' }); break;
         case 'exit': this.hide(); this.onExit(); break;
       }
     });
@@ -184,7 +192,7 @@ export class TutorialRangeUi {
           <span class="tut-counter">${isReview ? '📖 Reviewing ' : ''}Step ${stepIdx + 1} of ${totalSteps}</span>
         </div>
         <h4 class="tut-step-title">${esc(stepDef.title)}</h4>
-        <div class="tut-step-desc">${formatInstructionKeys(esc(stepDef.instruction))}</div>
+        ${renderStepGuide(stepDef)}
         <div class="tut-tip-box">
           <span class="tut-tip-label">💡 Survival Pro Tip:</span>
           <span>${esc(stepDef.hint)}</span>
@@ -195,7 +203,7 @@ export class TutorialRangeUi {
         ${tut?.step && TARGET_STEPS.has(tut.step) ? `<div class="tut-whistle-row"><button data-action="spawn-target-btn" class="primary tut-whistle-btn">🧟 Spawn Test Zombie Target</button></div>` : ''}
         ${tut?.step === 'THROWABLES' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="THROWABLES" class="primary tut-whistle-btn">⏰ Take Distractions & Molotovs</button></div>` : ''}
         ${tut?.step && CARPENTRY_STEPS.has(tut.step) ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="CARPENTRY" class="primary tut-whistle-btn">🔨 Take Carpentry Supplies (Hammer, Nails, Planks)</button></div>` : ''}
-        ${tut?.step === 'PLUMBING_POWER' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="PLUMBING" class="primary tut-whistle-btn">⚡ Take Plumbing & Wire Supplies</button></div><div class="tut-quick-actions" style="margin-top: 6px;"><button data-action="plumb-sink-btn">🚰 Plumb Facing Sink</button><button data-action="place-wire-btn">🔌 Lay Copper Wire Node</button></div>` : ''}
+        ${tut ? renderInfraActions(tut.step) : ''}
         ${tut?.step === 'WILDERNESS' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="WILDERNESS" class="primary tut-whistle-btn">🌾 Take Farming & Trapping Supplies</button></div>` : ''}
         ${tut?.step === 'CORPSE_SANITATION' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="SANITATION" class="primary tut-whistle-btn">🧹 Take Sanitation Supplies (Shovel, Lighter)</button></div>` : ''}
         ${tut?.step === 'MAP_RADIO' ? `<div class="tut-whistle-row"><button data-action="open-map-btn" class="primary tut-whistle-btn">🗺️ Open Training Map (Press M or Click)</button></div><div class="tut-whistle-row" style="margin-top:6px"><button data-action="take-supplies" data-cat="RADIO" class="tut-whistle-btn">📻 Take Emergency Radio & Batteries</button></div>` : ''}
@@ -220,6 +228,7 @@ export class TutorialRangeUi {
       <div class="tut-quick-actions">
         <button data-action="spawn-dummy">🧟 Spawn Test Zombie</button>
         <button data-action="clear-zombies">🧹 Clear Zombies</button>
+        <button data-action="spawn-survivor" style="grid-column: 1 / -1">🤝 Spawn Friendly Survivor</button>
       </div>
     `;
 

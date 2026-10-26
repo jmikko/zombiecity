@@ -11,7 +11,7 @@ import { emptyIntent } from '../src/sim/intent';
 
 describe('Comprehensive Game Tutorial Covering All Aspects', () => {
   it('covers all major gameplay domains in STEP_DEFS and TUTORIAL_STEP_ORDER', () => {
-    expect(TUTORIAL_STEP_ORDER.length).toBe(24);
+    expect(TUTORIAL_STEP_ORDER.length).toBe(27);
     for (const step of TUTORIAL_STEP_ORDER) {
       const def = STEP_DEFS[step];
       expect(def).toBeDefined();
@@ -196,10 +196,19 @@ describe('Comprehensive Game Tutorial Covering All Aspects', () => {
     // Crafting & building
     p.inventory.items.push({ itemId: 'SpikedBat', count: 1 });
     stepTutorial(tut, sim.state, 0.1);
-    expect(tut.step).toBe('PLUMBING_POWER');
+    expect(tut.step).toBe('PLUMBING_SINK');
 
-    // Plumbing & electrical
+    // Plumbing, generator, solar and wiring pages
     sim.state.plumbedSinks.push('14,12,0');
+    stepTutorial(tut, sim.state, 0.1);
+    expect(tut.step).toBe('GENERATOR_POWER');
+    sim.state.env.generators.push({ x: 20, y: 13, z: 0, fuel: 50, on: true, noise: 0 });
+    stepTutorial(tut, sim.state, 0.1);
+    expect(tut.step).toBe('SOLAR_POWER');
+    sim.state.wireNodes.push({ x: 20, y: 14, z: 0, isSolar: true });
+    stepTutorial(tut, sim.state, 0.1);
+    expect(tut.step).toBe('WIRE_GRID');
+    sim.state.wireNodes.push({ x: 24, y: 14, z: 0 });
     stepTutorial(tut, sim.state, 0.1);
     expect(tut.step).toBe('VEHICLES');
 

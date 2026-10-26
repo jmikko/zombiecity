@@ -2,7 +2,8 @@ import type { Vec3 } from '../core/types';
 import { TileFlags } from '../core/types';
 import type { GameState, Human, NpcArchetype, NpcState, PlayerState, ZombieState } from './game_state';
 import { allocId, createCombatState } from './game_state';
-import { createActor } from './entities/actor';
+import { createActor, viewLevel } from './entities/actor';
+import { normalize } from '../core/vec';
 import { createBody } from './entities/body_health';
 import { createVitals } from './entities/survival_vitals';
 import { createInventory, addItem, type ItemStack } from './entities/inventory';
@@ -194,4 +195,27 @@ export function createNpc(state: GameState, pos: Vec3, archetype: NpcArchetype):
   };
   state.npcs.push(npc);
   return npc;
+}
+
+/** Tutorial helper: a recruitable survivor on the nearest free tile ~2 tiles ahead of the player. */
+export function spawnTutorialSurvivor(state: GameState): NpcState | null {
+  const a = state.player.actor;
+  const z = viewLevel(a);
+  const fx = Math.round(a.pos.x + a.facing.x * 2 - 0.5);
+  const fy = Math.round(a.pos.y + a.facing.y * 2 - 0.5);
+  for (let r = 0; r <= 4; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = fx + dx;
+        const y = fy + dy;
+        if (x === Math.floor(a.pos.x) && y === Math.floor(a.pos.y)) continue;
+        if (!tileWalkable(state.world, x, y, z)) continue;
+        const npc = createNpc(state, { x: x + 0.5, y: y + 0.5, z }, 'CAUTIOUS_NEUTRAL');
+        npc.actor.facing = normalize(a.pos.x - npc.actor.pos.x, a.pos.y - npc.actor.pos.y);
+        return npc;
+      }
+    }
+  }
+  return null;
 }

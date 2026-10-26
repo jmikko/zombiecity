@@ -26,7 +26,7 @@ import { installFrontArmor, installWindowArmor, siphonFuel, jumpStartVehicle } f
 import { startForage } from './foraging';
 import { startFishing } from './fishing';
 import { startButcher } from './animals';
-import { spawnZombie } from '../spawn_entities';
+import { spawnZombie, spawnTutorialSurvivor } from '../spawn_entities';
 import { plumbSink } from './plumbing';
 import { placeWireNode } from './wiring';
 import { cookDish } from './cooking';
@@ -235,10 +235,12 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       message(ctx, `Spawned ${cmd.zombieType} (${cmd.mode}).`, 'info');
       return;
     }
-    case 'CLEAR_TUTORIAL_ZOMBIES':
-      ctx.state.zombies = [];
-      message(ctx, 'Cleared all training zombies.', 'info');
+    case 'CLEAR_TUTORIAL_ZOMBIES': ctx.state.zombies = []; message(ctx, 'Cleared all training zombies.', 'info'); return;
+    case 'SPAWN_TUTORIAL_SURVIVOR': {
+      const n = spawnTutorialSurvivor(ctx.state);
+      message(ctx, n ? `${n.name} wanders over. Press T to trade or recruit.` : 'No free spot nearby for a survivor.', n ? 'info' : 'warn');
       return;
+    }
     case 'WHISTLE': {
       if (!p.action && !p.inVehicleId) {
         const sneaking = p.actor.stance === 'SNEAK';
@@ -256,7 +258,7 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       const cat = cmd.type === 'GRAB_CARPENTRY_KIT' ? 'CARPENTRY' : cmd.category;
       const give = (id: string, n: number): void => { if (countOf(it, id) < n) addItem(it, id, n); };
       if (cat === 'CARPENTRY') { give('Hammer', 1); give('Nails', 10); give('WoodenPlank', 4); message(ctx, 'Received Hammer, Nails, and Wooden Planks.', 'info'); }
-      else if (cat === 'PLUMBING') { give('PipeWrench', 1); give('CopperWire', 5); give('SolarPanel', 1); message(ctx, 'Received Pipe Wrench, Copper Wire, and Solar Panel.', 'info'); }
+      else if (cat === 'PLUMBING') { give('PipeWrench', 1); give('EmptyBottle', 2); give('Gasoline', 2); give('CopperWire', 5); give('SolarPanel', 2); message(ctx, 'Received Pipe Wrench, Empty Bottles, Gasoline, Copper Wire, and Solar Panels.', 'info'); }
       else if (cat === 'THROWABLES') {
         give('AlarmClock', 2); give('Firecrackers', 5); give('Molotov', 2);
         p.equipped = 'Molotov';

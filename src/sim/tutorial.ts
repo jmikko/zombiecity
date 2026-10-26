@@ -69,6 +69,21 @@ export function setTutorialStep(t: TutorialState, next: TutorialStep): void {
   }
 }
 
+/** Re-derive a loaded tutorial's page text from the current step list (older saves may name a retired step). */
+export function normalizeTutorial(t: TutorialState): void {
+  const step: TutorialStep = t.step in STEP_DEFS ? t.step : 'PLUMBING_SINK';
+  const def = STEP_DEFS[step];
+  t.step = step;
+  t.title = def.title;
+  t.category = def.category;
+  t.instruction = def.instruction;
+  t.hint = def.hint;
+  t.target = def.target;
+  t.stepIndex = Math.max(0, TUTORIAL_STEP_ORDER.indexOf(step));
+  t.totalSteps = TUTORIAL_STEP_ORDER.length;
+  t.maxStepIndex = Math.max(t.maxStepIndex ?? 0, t.stepIndex);
+}
+
 export function advanceTutorialStep(t: TutorialState, next?: TutorialStep, kills?: number): void {
   if (next) {
     setTutorialStep(t, next);
@@ -216,8 +231,20 @@ export function stepTutorial(t: TutorialState, state: GameState, dt: number): vo
       if (p.carrying !== null || countOf(p.inventory.items, 'SpikedBat') > 0 || countOf(p.inventory.items, 'Splint') > 0 || countOf(p.inventory.items, 'SuppressedPistol') > 0) advance();
       break;
 
-    case 'PLUMBING_POWER':
-      if (state.plumbedSinks.length > 0 || state.wireNodes.length > 0 || state.env.generators.length > 0) advance();
+    case 'PLUMBING_SINK':
+      if (state.plumbedSinks.length > 0) advance();
+      break;
+
+    case 'GENERATOR_POWER':
+      if (state.env.generators.some((g) => g.on)) advance();
+      break;
+
+    case 'SOLAR_POWER':
+      if (state.wireNodes.some((n) => n.isSolar)) advance();
+      break;
+
+    case 'WIRE_GRID':
+      if (state.wireNodes.some((n) => !n.isSolar)) advance();
       break;
 
     case 'VEHICLES':
