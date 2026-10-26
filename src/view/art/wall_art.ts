@@ -112,6 +112,26 @@ const STEPS = 4;
  * Features individual wooden steps with risers and nosing, enclosed tongue-and-groove
  * carriage apron, diagonal stringers, balusters, handrail, and newel post at the bottom.
  */
+/**
+ * Stairwell opening seen from the storey above: the treads of run tile k laid flat in the
+ * hole, each darker the deeper it sits below this floor, with riser shadows on the drops.
+ */
+export function drawStairwell(g: Graphics, dir: StairDir, k: number, p: Paint): void {
+  const isNS = dir === 'N' || dir === 'S';
+  const fwd = dir === 'S' || dir === 'E';
+  const coord = (s: number): number => (fwd ? s / STEPS : 1 - s / STEPS);
+  const pt = (a: number, lat: number): [number, number] => (isNS ? uv(lat, a) : uv(a, lat));
+  for (let s = 0; s < STEPS; s++) {
+    const depth = H - (k * (H / 3) + ((s + 1) * H) / (3 * STEPS));
+    const lit = 1.15 - 0.95 * (depth / H);
+    const aLow = coord(s);
+    const aHigh = coord(s + 1);
+    g.poly([...pt(aLow, 0), ...pt(aHigh, 0), ...pt(aHigh, 1), ...pt(aLow, 1)]).fill(p(shade(NOSING, lit)));
+    g.moveTo(...pt(aLow, 0)).lineTo(...pt(aLow, 1)).stroke({ width: 3, color: p(shade(GROOVE, lit * 0.7)) });
+    g.moveTo(...pt(aHigh, 0)).lineTo(...pt(aHigh, 1)).stroke({ width: 1, color: p(shade(0xe0c090, lit)) });
+  }
+}
+
 export function drawStairBlock(g: Graphics, dir: StairDir, k: number, p: Paint): void {
   const hBase = k * (H / 3);
   const stepH = (H / 3) / STEPS;

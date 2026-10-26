@@ -16,7 +16,7 @@ import { floorVariantCount, roofPalette, variantOf, wallDecorOf } from './art/va
 import { roadLineVariant, stairAlpha, sunPool } from './tile_rules';
 import { ROOF_PALETTES } from './art/roof_art';
 import { SpritePool } from './sprite_pool';
-import { aoCode, coverCode, decorCode, floorCode, furnCode, glowCode, lowCode, plankCode, railCode, stairCode, wallCode } from './tex_codes';
+import { aoCode, coverCode, decorCode, floorCode, furnCode, glowCode, lowCode, plankCode, railCode, stairCode, wallCode, wellCode } from './tex_codes';
 import { BuildingScan, RoofCache, forEachInView, type ViewRect } from './tile_scan';
 import { aboveLight, sunlitTint, toTint, visibleTint, FOG_BRIGHTNESS, type LightRig } from './light/light_math';
 import { shadowScreen, type ShadowBank, type Sun } from './light/shadows';
@@ -140,12 +140,13 @@ export class TileLayer {
       const lamp = interior && !!v.rig.lamp && v.powered(x, y, z);
       const tint = this.tintOf(v, vis, x + 0.5, y + 0.5, z, interior, lamp);
       const t = vis === 'FOG' ? 1 : 0;
-      if (f & TileFlags.STAIRS_UP) {
-        const run = world.stairs[findRunAt(world, x, y, z)] as StairRun | undefined;
+      if (f & (TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN)) {
+        const well = (f & TileFlags.STAIRS_UP) === 0; // opening above a run: show its steps going down
+        const run = world.stairs[findRunAt(world, x, y, well ? z - 1 : z)] as StairRun | undefined;
         const k = run ? Math.min(2, Math.max(0, Math.floor(stairProgress(run, x + 0.5, y + 0.5) * 3))) : 0;
-        const camDir = run ? stairCameraDir(run.dir, v.angle) : 'N';
-        const di = STAIR_DIR_INDEX[camDir];
-        this.put(O, this.bank.at(stairCode(di, k, t)), cam.u, cam.v, z, tint, stairAlpha(world, c, cam.u, cam.v, z, k), depthStairs(cam.u, cam.v, z));
+        const di = STAIR_DIR_INDEX[run ? stairCameraDir(run.dir, v.angle) : 'N'];
+        if (well) this.put(G, this.bank.at(wellCode(di, k, t)), cam.u, cam.v, z, tint, above ? fade(false) : 1, Z_FLOOR);
+        else this.put(O, this.bank.at(stairCode(di, k, t)), cam.u, cam.v, z, tint, stairAlpha(world, c, cam.u, cam.v, z, k), depthStairs(cam.u, cam.v, z));
       } else if (f & TileFlags.ROOF) {
         this.put(O, this.roofAt(world, x, y, z, t, v.angle), cam.u, cam.v, z, tint, above ? fade(false) : 1, depthFloor(cam.u, cam.v, z));
       } else if (f & TileFlags.SOLID_FLOOR) {

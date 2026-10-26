@@ -6,7 +6,7 @@ import { floorVariantCount, roofKey, WALL_DECOR_VARIANTS, type RoofShape } from 
 import { edgeAt, paintFor, type Paint, type Tone } from './art/iso_draw';
 import { shade } from './color';
 import { drawAo, drawFloor, FLOOR_FRAME } from './art/floor_art';
-import { drawLowWall, drawPlanks, drawRailing, drawStairBlock, drawWall, wallFrame, T, WALL_STATES } from './art/wall_art';
+import { drawLowWall, drawPlanks, drawRailing, drawStairBlock, drawStairwell, drawWall, wallFrame, T, WALL_STATES } from './art/wall_art';
 import { drawWindowGlow } from './art/wall_detail';
 import { drawWallDecor } from './art/wall_decor';
 import { drawRoof, roofFrame } from './art/roof_art';
@@ -14,7 +14,7 @@ import { drawFurniture, furnitureFrame } from './art/furniture_art';
 import { drawDownpipe, DOWNPIPE_TOP } from './art/furniture_rural';
 import type { Side } from './art/wall_detail';
 import { STAIR_DIRS, type ViewAngle } from './view_rotation';
-import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode } from './tex_codes';
+import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode, wellCode } from './tex_codes';
 import { bushFrame, drawBush, drawTree, treeFrame } from './art/tree_art';
 import { drawCover } from './art/ground_cover';
 import { COVER_LEAVES, COVER_PATCHY_SNOW, COVER_SNOW, COVER_VARIANTS } from './art/flora';
@@ -104,6 +104,7 @@ export class TextureBank {
         for (let k = 0; k < 3; k++) {
           const maxH = (k + 1) * (H / 3) + 36;
           this.bake(`stair:${dir}:${k}:${tone}`, new Rectangle(-36, -maxH, 72, maxH + 40), (g) => drawStairBlock(g, dir, k, p), stairCode(di, k, t));
+          this.bake(`well:${dir}:${k}:${tone}`, new Rectangle(-34, -2, 68, 36), (g) => drawStairwell(g, dir, k, p), wellCode(di, k, t));
         }
       }
     }
