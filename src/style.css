@@ -261,7 +261,7 @@ button.primary { background: #6a2a22; border-color: #a04030; }
 .tut-badge { font-size: 10px; font-weight: 600; background: rgba(232, 192, 80, 0.15); color: #e8c050; border: 1px solid rgba(232, 192, 80, 0.3); padding: 1px 6px; border-radius: 4px; }
 .tut-counter { font-size: 10px; color: #888; }
 .tut-step-title { margin: 3px 0 6px; font-size: 13px; color: #fff; font-weight: 600; }
-.tut-step-desc { font-size: 11px; line-height: 1.4; color: #ddd; margin-bottom: 6px; }
+.tut-step-desc { font-size: 11px; line-height: 1.4; color: #ddd; margin-bottom: 6px; white-space: pre-line; }
 .tut-step-desc kbd { background: #2c2f38; border: 1px solid #555; border-radius: 3px; padding: 1px 4px; font-size: 10px; color: #f0e68c; font-family: inherit; font-weight: 600; }
 .tut-tip-box { font-size: 10px; line-height: 1.35; background: rgba(80, 140, 200, 0.1); border-left: 2px solid #508cc8; padding: 4px 6px; border-radius: 0 4px 4px 0; color: #9bc0e8; margin-bottom: 8px; }
 .tut-tip-label { font-weight: 600; color: #b8d8ff; display: block; margin-bottom: 1px; }

@@ -107,8 +107,14 @@ export class TutorialRangeUi {
           this.onOpenMap?.();
           break;
         case 'take-supplies': this.send({ type: 'TAKE_TUTORIAL_SUPPLIES', category: data.cat as any }); break;
-        case 'plumb-sink-btn': this.send({ type: 'PLUMB_SINK' }); break;
-        case 'place-wire-btn': this.send({ type: 'PLACE_WIRE' }); break;
+        case 'plumb-sink-btn':
+          this.send({ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'PLUMBING' });
+          this.send({ type: 'PLUMB_SINK' });
+          break;
+        case 'place-wire-btn':
+          this.send({ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'PLUMBING' });
+          this.send({ type: 'PLACE_WIRE' });
+          break;
         case 'grab-carpentry-btn': this.send({ type: 'GRAB_CARPENTRY_KIT' }); break;
         case 'equip-knife-btn': this.send({ type: 'EQUIP_TUTORIAL_KNIFE' }); break;
         case 'spawn-target-btn': this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: { x: -3, y: -3 }, mode: 'DORMANT' }); break;

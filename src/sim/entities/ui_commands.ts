@@ -105,6 +105,9 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       else if (cmd.itemId === 'EmergencyRadio') useRadio(ctx, p);
       else if (cmd.itemId === 'Trowel') startTill(ctx, p, frontTile(p));
       else if (cmd.itemId === 'WateringCan') waterPlot(ctx, p, frontTile(p));
+      else if (cmd.itemId === 'CopperWire') placeWireNode(ctx, p, false);
+      else if (cmd.itemId === 'SolarPanel') placeWireNode(ctx, p, true);
+      else if (cmd.itemId === 'PipeWrench') plumbSink(ctx, p);
       else if (cmd.itemId.startsWith('Seeds')) sowCrop(ctx, p, cmd.itemId.slice(5) as any, frontTile(p));
       else if (def.medical === 'PAINKILLERS') {
         removeItem(p.inventory.items, cmd.itemId, 1);

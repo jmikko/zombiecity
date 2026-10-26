@@ -195,8 +195,8 @@ export const STEP_DEFS: Record<TutorialStep, StepDef> = {
   PLUMBING_POWER: {
     title: 'Plumbing & Electrical Grids',
     category: 'Base Building',
-    instruction: 'Grab plumbing & wire supplies below (or from chest). Face the kitchen counter inside the shelter to plumb the sink, or lay Copper Wire.',
-    hint: 'Plumbing connects sinks to overhead rain barrels for clean infinite water. Copper Wire links generators to electrical grids.',
+    instruction: 'Choose either method to complete this step:\n• Lay Wire (Instant): Click [🔌 Lay Copper Wire Node] to place electrical grid wiring!\n• Plumb Sink: Walk East into the shelter, stand by the North counter (under the upstairs rain barrel), and click [🚰 Plumb Facing Sink].',
+    hint: 'Copper Wire links generators and solar panels to appliances up to 8 tiles away. Plumbing connects sinks to overhead rain barrels for endless clean water.',
     target: 1,
   },
   VEHICLES: {

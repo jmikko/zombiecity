@@ -68,14 +68,18 @@ export function occludesViewer(c: Cutaway, u: number, v: number, z: number, isWa
 /**
  * Wall cutaway: while inside (or approaching near a building), camera-facing
  * walls of the building on the viewer's storey are drawn as low stubs.
+ * (faceX, faceY) is the tile on the camera side of the edge, (backX, backY) the other one;
+ * once inside, exterior walls (only the back side in the building) are cut too.
  */
 export function isLowWall(
-  world: WorldGrid, c: Cutaway, u: number, v: number, z: number, edge: 'N' | 'W', faceX: number, faceY: number,
+  world: WorldGrid, c: Cutaway, u: number, v: number, z: number, edge: 'N' | 'W',
+  faceX: number, faceY: number, backX = faceX, backY = faceY,
 ): boolean {
   if (z !== c.level) return false;
   const b = c.buildingId || c.nearBuildingId;
   if (b === 0) return false;
-  if (world.get('buildingId', faceX, faceY, z) !== b) return false;
+  const faceIn = world.get('buildingId', faceX, faceY, z) === b;
+  if (!faceIn && !(c.active && world.get('buildingId', backX, backY, z) === b)) return false;
   if (c.active) {
     const nx = edge === 'W' ? u - 1 : u;
     const ny = edge === 'N' ? v - 1 : v;

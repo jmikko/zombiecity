@@ -210,8 +210,8 @@ never blocks vision (glass). Any barricade (> 0 HP) blocks movement; barricade
 - World→screen: `sx = (x − y)·32`, `sy = (x + y)·16 − z·96`. Screen→world on floor z:
   `ay = sy + z·96; x = ½(sx/32 + ay/16); y = ½(ay/16 − sx/32)`.
 - Depth key: `z·100000 + (tileX + tileY)·100 + layerOffset (+ fraction·20)` using **integer tile
-  coordinates** (continuous x+y mis-sorts actors against thin walls). Layers: floor 0, stairs 5,
-  walls 10/11, planks 15, furniture 30, corpses 40, actors 50–70.
+  coordinates** (continuous x+y mis-sorts actors against thin walls). Layers: floor 0,
+  walls 10/11, planks 15, stairs 20 (in front of their tile's back-edge walls), furniture 30, corpses 40, actors 50–70.
 - Input mapping: W = world (−1,−1) = straight up the screen; D = (+1,−1); S/A mirror.
 
 ### B. Multi-floor world

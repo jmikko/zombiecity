@@ -39,13 +39,25 @@ export function findBarrelAbove(state: GameState, x: number, y: number, z: numbe
 export function findFacedSink(state: GameState, h: Human): Vec3 | null {
   const a = h.actor;
   const z = viewLevel(a);
-  for (const reach of [0.9, 1.3]) {
+  for (const reach of [0.8, 1.2, 1.6]) {
     const tx = Math.floor(a.pos.x + a.facing.x * reach);
     const ty = Math.floor(a.pos.y + a.facing.y * reach);
     const fid = state.world.get('furnitureId', tx, ty, z);
     const def = furnitureDef(fid);
     if (def && (def.key === 'COUNTER' || def.name.toLowerCase().includes('sink'))) {
       return { x: tx, y: ty, z };
+    }
+  }
+  const ax = Math.floor(a.pos.x);
+  const ay = Math.floor(a.pos.y);
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const fid = state.world.get('furnitureId', ax + dx, ay + dy, z);
+      const def = furnitureDef(fid);
+      if (def && (def.key === 'COUNTER' || def.name.toLowerCase().includes('sink'))) {
+        return { x: ax + dx, y: ay + dy, z };
+      }
     }
   }
   return null;
@@ -68,7 +80,7 @@ export function canPlumbSink(state: GameState, h: Human, sinkPos: Vec3): { ok: b
 export function plumbSink(ctx: SimContext, h: Human): boolean {
   const sinkPos = findFacedSink(ctx.state, h);
   if (!sinkPos) {
-    message(ctx, 'Face a kitchen counter or sink to plumb it.', 'warn');
+    message(ctx, 'Walk inside the shelter to the North counter (under the upstairs rain barrel) to plumb!', 'warn');
     return false;
   }
   const check = canPlumbSink(ctx.state, h, sinkPos);

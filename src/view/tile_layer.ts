@@ -218,7 +218,9 @@ export class TileLayer {
       return;
     }
     const side = (world.flags(re.faceX, re.faceY, z) & TileFlags.INTERIOR_TILE) !== 0 ? 1 : 0;
-    if (isLowWall(world, v.cut, re.u, re.v, z, re.edge, re.faceX, re.faceY)) {
+    const backX = re.faceX === x && re.faceY === y ? nx : x;
+    const backY = re.faceX === x && re.faceY === y ? ny : y;
+    if (isLowWall(world, v.cut, re.u, re.v, z, re.edge, re.faceX, re.faceY, backX, backY)) {
       const low = s === 'WINDOW' ? 1 : s === 'DOOR' ? 2 : 0;
       this.put(O, this.bank.at(lowCode(re.edge, mat, low, side, t)), re.u, re.v, z, tint, 1, depthWall(re.u, re.v, z, re.edge));
       if (s === 'DOOR') {

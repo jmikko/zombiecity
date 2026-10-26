@@ -11,8 +11,10 @@ const HALF_H = TILE_HEIGHT / 2;
 /** Depth layer offsets inside one tile (must stay < 100). */
 export const DepthLayer = {
   FLOOR: 0,
-  STAIRS: 5,
   WALL: 10,
+  // A tile only owns its back (N/W) edges, so a stair block always stands in front
+  // of its own walls and planks; sorting it below them hid whole flights.
+  STAIRS: 20,
   FURNITURE: 30,
   CORPSE: 40,
   ACTOR: 50,

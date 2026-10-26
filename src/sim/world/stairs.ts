@@ -99,10 +99,29 @@ function wallIfEmpty(world: WorldGrid, ref: EdgeRef): void {
   else if (s !== 'WALL') setEdgeStructure(world, ref, 'WALL', world.get(ref.edge === 'N' ? 'northId' : 'westId', ref.x, ref.y, ref.z));
 }
 
+/** The two lateral edges of a run tile. */
+function sideEdges(run: StairRun, t: { x: number; y: number }, z: number): [EdgeRef, EdgeRef] {
+  return DIR_VEC[run.dir].x === 0
+    ? [{ x: t.x, y: t.y, z, edge: 'W' }, { x: t.x + 1, y: t.y, z, edge: 'W' }]
+    : [{ x: t.x, y: t.y, z, edge: 'N' }, { x: t.x, y: t.y + 1, z, edge: 'N' }];
+}
+
+/** Material of the first real wall beside the run, so the wall under the landing matches the room. */
+function enclosingWallMat(world: WorldGrid, run: StairRun): number {
+  for (const t of runTiles(run)) {
+    for (const e of sideEdges(run, t, run.z)) {
+      if (edgeStructure(world, e.x, e.y, e.z, e.edge) === 'NONE') continue;
+      const mat = world.get(e.edge === 'N' ? 'northId' : 'westId', e.x, e.y, e.z);
+      if (mat !== WallMat.RAILING) return mat;
+    }
+  }
+  return WallMat.PLASTER;
+}
+
 /** Write a stair run, its stairwell and its enclosing walls into the world. */
 export function carveStairRun(world: WorldGrid, run: StairRun): void {
   const z = run.z;
-  const d = DIR_VEC[run.dir];
+  const topMat = enclosingWallMat(world, run);
   for (const t of runTiles(run)) {
     world.clearFlags(t.x, t.y, z, TileFlags.SOLID_FLOOR | TileFlags.BLOCKS_MOVEMENT);
     world.addFlags(t.x, t.y, z, TileFlags.STAIRS_UP);
@@ -110,21 +129,13 @@ export function carveStairRun(world: WorldGrid, run: StairRun): void {
     world.clearFlags(t.x, t.y, z + 1, TileFlags.SOLID_FLOOR | TileFlags.BLOCKS_MOVEMENT);
     world.addFlags(t.x, t.y, z + 1, TileFlags.STAIRS_DOWN);
     world.set('floorId', t.x, t.y, z + 1, FloorMat.NONE);
-    for (const lvl of [z, z + 1]) {
-      if (d.x === 0) {
-        wallIfEmpty(world, { x: t.x, y: t.y, z: lvl, edge: 'W' });
-        wallIfEmpty(world, { x: t.x + 1, y: t.y, z: lvl, edge: 'W' });
-      } else {
-        wallIfEmpty(world, { x: t.x, y: t.y, z: lvl, edge: 'N' });
-        wallIfEmpty(world, { x: t.x, y: t.y + 1, z: lvl, edge: 'N' });
-      }
-    }
+    for (const lvl of [z, z + 1]) for (const e of sideEdges(run, t, lvl)) wallIfEmpty(world, e);
   }
   const top = runTop(run);
   const landing = runLanding(run);
   const entry = runEntry(run);
   const topWall = edgeBetween(top.x, top.y, landing.x, landing.y, z);
-  if (topWall) setEdgeStructure(world, topWall, 'WALL', WallMat.PLASTER);
+  if (topWall) setEdgeStructure(world, topWall, 'WALL', topMat);
   const railing = edgeBetween(run.x, run.y, entry.x, entry.y, z + 1);
   if (railing) setEdgeStructure(world, railing, 'WALL', WallMat.RAILING);
   // Both openings of the run must stay passable.
