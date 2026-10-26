@@ -43,7 +43,7 @@ export function createTutorialArsenal(): ItemStack[] {
     ['ShotgunPump', 1],
     ['ShotgunShells', 250],
     ['AlarmClock', 10],
-    ['Firecracker', 10],
+    ['Firecrackers', 10],
     ['Molotov', 10],
     ['Flashlight', 1],
     ['Battery', 10],

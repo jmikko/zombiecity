@@ -254,7 +254,11 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       const give = (id: string, n: number): void => { if (countOf(it, id) < n) addItem(it, id, n); };
       if (cat === 'CARPENTRY') { give('Hammer', 1); give('Nails', 10); give('WoodenPlank', 4); message(ctx, 'Received Hammer, Nails, and Wooden Planks.', 'info'); }
       else if (cat === 'PLUMBING') { give('PipeWrench', 1); give('CopperWire', 5); give('SolarPanel', 1); message(ctx, 'Received Pipe Wrench, Copper Wire, and Solar Panel.', 'info'); }
-      else if (cat === 'THROWABLES') { give('AlarmClock', 2); give('Firecracker', 5); give('Molotov', 2); message(ctx, 'Received Alarm Clock, Firecrackers, and Molotovs.', 'info'); }
+      else if (cat === 'THROWABLES') {
+        give('AlarmClock', 2); give('Firecrackers', 5); give('Molotov', 2);
+        p.equipped = 'Molotov';
+        message(ctx, 'Received Alarm Clock, Firecrackers, and Molotovs. Equipped Molotov.', 'info');
+      }
       else if (cat === 'WILDERNESS') { give('Trowel', 1); give('SeedsPotato', 5); give('WaterBottle', 2); give('TrapBear', 1); message(ctx, 'Received Trowel, Potato Seeds, Water, and Bear Trap.', 'info'); }
       else if (cat === 'SANITATION') { give('Shovel', 1); give('Lighter', 1); give('Gasoline', 1); message(ctx, 'Received Shovel, Lighter, and Gasoline.', 'info'); }
       else if (cat === 'RADIO') { give('EmergencyRadio', 1); give('Battery', 4); message(ctx, 'Received Emergency Radio and Batteries.', 'info'); }

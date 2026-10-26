@@ -88,6 +88,13 @@ describe('Tutorial & Audio Training Range', () => {
     sim.step({ ...emptyIntent(), commands: [{ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'RADIO' }] });
     expect(sim.state.player.inventory.items.some((i) => i.itemId === 'EmergencyRadio')).toBe(true);
     expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Battery')).toBe(true);
+
+    // Throwables supplies
+    sim.step({ ...emptyIntent(), commands: [{ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'THROWABLES' }] });
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'AlarmClock')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Firecrackers')).toBe(true);
+    expect(sim.state.player.inventory.items.some((i) => i.itemId === 'Molotov')).toBe(true);
+    expect(sim.state.player.equipped).toBe('Molotov');
   });
 
   it('creates clean game state with 0 default zombies or hordes', () => {
