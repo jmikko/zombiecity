@@ -8,7 +8,7 @@ const ZOMBIE_TYPES: readonly ZombieType[] = [
 ] as const;
 
 const SFX_NAMES: readonly SfxName[] = [
-  'gunshot', 'shotgun', 'hit', 'glass', 'bash', 'door', 'siren', 'whoosh', 'hurt', 'click',
+  'gunshot', 'shotgun', 'hit', 'glass', 'bash', 'door', 'siren', 'whoosh', 'hurt', 'click', 'fire',
 ] as const;
 
 const VEHICLE_SOUNDS = [

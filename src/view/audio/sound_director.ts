@@ -226,6 +226,12 @@ export class SoundDirector {
       const agitated = z.ai.mode === 'PURSUE' || z.ai.mode === 'ATTACK' || z.ai.mode === 'BASH';
       if (Math.random() < GROAN_CHANCE_PER_SEC * (agitated ? 3.0 : 1.2) * dt) this.atZombieVoice(z.type, z.actor.pos, agitated);
     }
+
+    const fire = sim.state.fires.find((f) => f.remaining > 0 && Math.hypot(f.x - p.pos.x, f.y - p.pos.y) <= 10)
+      ?? sim.state.env.campfires.find((c) => c.remaining > 0 && Math.hypot(c.x - p.pos.x, c.y - p.pos.y) <= 10);
+    if (fire && Math.random() < 0.75 * dt) {
+      this.at('fire', { x: fire.x, y: fire.y, z: fire.z }, 10, 0.75);
+    }
   }
 
   private atZombieVoice(type: ZombieType, src: Vec3, agitated: boolean): void {
