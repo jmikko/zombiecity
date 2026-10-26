@@ -17,10 +17,9 @@ export const TUTORIAL_LANDMARKS: MapLandmark[] = [
   { x: 15.5, y: 14.2, label: 'Supply Chest', color: '#e8c050' },
   { x: 25.5, y: 15.5, label: 'Acoustic Shelter', color: '#88ccff' },
   { x: 25.5, y: 9.5, label: 'Farming Plot', color: '#8fe08a' },
-  { x: 16.5, y: 23.5, label: 'Vehicle Fleet', color: '#f0a050' },
+  { x: 16.5, y: 22, label: 'Vehicle Fleet', color: '#f0a050' },
   { x: 20.5, y: 12.2, label: 'Generator', color: '#ffb347' },
   { x: 20.5, y: 17.8, label: 'Workbench', color: '#c49a45' },
-  { x: 17.5, y: 15.5, label: 'Trader', color: '#8fe08a' },
 ];
 
 const FLOOR_COLORS: Record<number, string> = {
@@ -97,7 +96,7 @@ export function drawLocalVehicles(
   g: CanvasRenderingContext2D,
   vehicles: VehicleState[],
   toMap: (x: number, y: number) => [number, number],
-  label: (x: number, y: number, text: string, color: string) => void,
+  label: (x: number, y: number, text: string, color: string, dy?: number) => void,
 ): void {
   for (const v of vehicles) {
     const [vx, vy] = toMap(v.x, v.y);
@@ -114,7 +113,7 @@ export function drawLocalVehicles(
     g.fillRect(-3, -7, 6, 3);
     g.restore();
     const name = v.type.replace('_', ' ');
-    label(v.x, v.y - 11, name, col);
+    label(v.x, v.y, name, col, -18);
   }
 }
 
@@ -122,7 +121,7 @@ export function drawMapNotes(
   g: CanvasRenderingContext2D,
   notes: MapNote[],
   toMap: (x: number, y: number) => [number, number],
-  label: (x: number, y: number, text: string, color: string) => void,
+  label: (x: number, y: number, text: string, color: string, dy?: number) => void,
 ): void {
   for (const n of notes) {
     const [mx, my] = toMap(n.x, n.y);
@@ -138,7 +137,7 @@ export function drawMapNotes(
     g.beginPath();
     g.arc(mx, my, 2, 0, Math.PI * 2);
     g.fill();
-    label(n.x, n.y - 12, n.text, col);
+    label(n.x, n.y, n.text, col, -16);
   }
 }
 

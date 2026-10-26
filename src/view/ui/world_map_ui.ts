@@ -205,8 +205,10 @@ export class WorldMapUi {
     const toMap = (x: number, y: number): [number, number] => [(x * scale - ox) * k, (y * scale - oy) * k];
     g.font = '11px system-ui, sans-serif';
     g.textAlign = 'center';
-    const label = (x: number, y: number, text: string, color: string): void => {
-      const [mx, my] = toMap(x, y);
+    // dy: screen-pixel offset (negative = above the point), independent of zoom.
+    const label = (x: number, y: number, text: string, color: string, dy = 0): void => {
+      const [mx, my0] = toMap(x, y);
+      const my = my0 + dy;
       g.fillStyle = 'rgba(0,0,0,0.65)';
       const w = g.measureText(text).width + 6;
       g.fillRect(mx - w / 2, my - 8, w, 14);
@@ -230,14 +232,14 @@ export class WorldMapUi {
       const [mx, my] = toMap(m.x, m.y);
       g.fillStyle = m.color;
       g.beginPath(); g.arc(mx, my, 6, 0, Math.PI * 2); g.fill();
-      label(m.x, m.y - 12 / scale, m.label, m.color);
+      label(m.x, m.y, m.label, m.color, -14);
     }
     for (const n of s.npcs) {
       if (n.actor.dead) continue;
       const [mx, my] = toMap(n.actor.pos.x, n.actor.pos.y);
       g.fillStyle = '#8fe08a';
       g.fillRect(mx - 3, my - 3, 6, 6);
-      if (!n.companion) label(n.actor.pos.x, n.actor.pos.y - 8, 'Trader', '#8fe08a');
+      if (!n.companion) label(n.actor.pos.x, n.actor.pos.y, 'Trader', '#8fe08a', -12);
     }
     for (const z of s.zombies) {
       if (z.actor.dead) continue;
