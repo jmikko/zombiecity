@@ -6,6 +6,8 @@ import { countOf } from './inventory';
 import { viewLevel } from './actor';
 import { furnitureByKey, furnitureDef } from '../../data/furniture_registry';
 import { grantXp } from './skills_tracker';
+import { mainsWater, barrelWater, tileKey } from '../world/environment';
+import { fillBottles, waterSource } from './food';
 
 export const PLUMB_XP = 35;
 
@@ -75,8 +77,8 @@ export function canPlumbSink(state: GameState, h: Human, sinkPos: Vec3): { ok: b
   return { ok: true };
 }
 
-export function plumbSink(ctx: SimContext, h: Human): boolean {
-  const sinkPos = findFacedSink(ctx.state, h);
+export function plumbSink(ctx: SimContext, h: Human, at?: Vec3): boolean {
+  const sinkPos = at ?? findFacedSink(ctx.state, h);
   if (!sinkPos) {
     message(ctx, 'Stand at a kitchen sink to plumb it. Plain counters have no tap.', 'warn');
     return false;
@@ -94,4 +96,37 @@ export function plumbSink(ctx: SimContext, h: Human): boolean {
   if ('skills' in h && h.skills) grantXp(h.skills as any, 'Carpentry', PLUMB_XP);
   message(ctx, 'You pipe the sink to the rain barrel upstairs. Its tap now runs clean water, mains or no mains.', 'good');
   return true;
+}
+
+/** Water a sink's tap gives right now: unlimited while the mains run, else what its barrel holds (plumbed only). */
+function sinkWater(state: GameState, x: number, y: number, z: number): { mains: boolean; stored: number; plumbed: boolean } {
+  const plumbed = isPlumbedSink(state, x, y, z);
+  const barrel = plumbed ? findBarrelAbove(state, x, y, z) : null;
+  const stored = barrel ? Math.floor(barrelWater(state.env, tileKey(barrel.x, barrel.y, barrel.z))) : 0;
+  return { mains: mainsWater(state.env, state.clock.totalSeconds), stored, plumbed };
+}
+
+/** F-label for a kitchen sink: always says what it is and what can be done with it right now. */
+export function sinkLabel(state: GameState, h: Human, x: number, y: number, z: number): string {
+  const w = sinkWater(state, x, y, z);
+  const bottles = countOf(h.inventory.items, 'EmptyBottle');
+  if (w.mains || w.stored > 0) {
+    const flow = w.mains ? 'the tap runs' : `${w.stored} bottles in the barrel above`;
+    return bottles > 0 ? `Fill ${bottles} empty bottle${bottles > 1 ? 's' : ''} at the kitchen sink (${flow})` : `Kitchen sink (${flow}; bring empty bottles)`;
+  }
+  if (w.plumbed) return 'Kitchen sink (plumbed; the barrel above is empty until it rains)';
+  if (canPlumbSink(state, h, { x, y, z }).ok) return 'Plumb the kitchen sink to the rain barrel above (Pipe Wrench)';
+  return 'Kitchen sink (dry; plumb it to a rain barrel upstairs with a Pipe Wrench)';
+}
+
+/** F at a kitchen sink: fill bottles if it has water, plumb it if you can, otherwise explain what it needs. */
+export function useSink(ctx: SimContext, h: Human, x: number, y: number, z: number): void {
+  const s = ctx.state;
+  if (countOf(h.inventory.items, 'EmptyBottle') > 0 && waterSource(s, h)) { fillBottles(ctx, h); return; }
+  const w = sinkWater(s, x, y, z);
+  if (w.mains || w.stored > 0) { message(ctx, 'The sink has water. Bring Empty Bottles to fill them here.', 'info'); return; }
+  if (w.plumbed) { message(ctx, 'The rain barrel upstairs is empty. The tap runs again after the next rain.', 'info'); return; }
+  const check = canPlumbSink(s, h, { x, y, z });
+  if (check.ok) { plumbSink(ctx, h, { x, y, z }); return; }
+  message(ctx, `The mains are off, so this sink is dry. ${check.reason}`, 'info');
 }

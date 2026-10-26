@@ -10,7 +10,7 @@ import { findInteractable } from '../../sim/entities/interactions';
 import { nearestTalkableNpc } from '../../sim/ai/npc_trade';
 import { viewLevel } from '../../sim/entities/actor';
 import { hasFlashlight } from '../../sim/entities/rest_and_light';
-import { liftableInFront } from '../../sim/entities/carpentry';
+import { frontTile, liftableInFront } from '../../sim/entities/carpentry';
 import { furnitureDef } from '../../data/furniture_registry';
 import { equippedStack } from '../../sim/entities/item_condition';
 import { conditionFraction, LOW_CONDITION, CRITICAL_CONDITION } from '../../sim/entities/item_info';
@@ -118,6 +118,12 @@ export class HudOverlay {
       if (t && (t.kind === 'DOOR' || t.kind === 'WINDOW')) prompts.push(`${kb('barricade')} Barricade`);
       const lift = !p.carrying && liftableInFront(s, p);
       if (lift) prompts.push(`${kb('grab')} Lift ${esc(furnitureDef(s.world.get('furnitureId', lift.x, lift.y, lift.z))?.name ?? '')}`);
+      if (!t && !lift) {
+        // Nothing to do here, but always say what the player is facing.
+        const f = frontTile(p);
+        const faced = furnitureDef(s.world.get('furnitureId', f.x, f.y, f.z));
+        if (faced && !faced.vehicle) prompts.push(`<span class="dim">${esc(faced.name)}</span>`);
+      }
     }
     if (npc) prompts.push(`${kb('trade')} Talk to ${esc(npc.name)}`);
     if (p.sleeping) prompts.splice(0, prompts.length, '<span class="sleep">Zzz… sleeping (fatigue ' + p.vitals.fatigue.toFixed(0) + ') — move to wake up</span>');

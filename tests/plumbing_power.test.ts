@@ -8,6 +8,7 @@ import { isWiredPowered, updateElectrifiedFences } from '../src/sim/entities/wir
 import { isPowered } from '../src/sim/world/environment';
 import { fillBottles, waterSource } from '../src/sim/entities/food';
 import { furnitureByKey } from '../src/data/furniture_registry';
+import { findInteractable, interact } from '../src/sim/entities/interactions';
 import { isProne } from '../src/sim/entities/actor';
 
 describe('Phase 22: Base Infrastructure (Plumbing & Electrical Grids)', () => {
@@ -137,3 +138,41 @@ describe('Phase 22: Base Infrastructure (Plumbing & Electrical Grids)', () => {
     expect(loaded.wireNodes).toEqual([]);
   });
 });
+
+describe('kitchen sink prompt', () => {
+  const setup = () => {
+    const sim = quietSim();
+    placePlayer(sim, 4.5, 4.5, 0);
+    sim.state.player.actor.facing = { x: 1, y: 0 };
+    sim.state.world.set('furnitureId', 5, 4, 0, furnitureByKey('SINK').id);
+    return sim;
+  };
+  const label = (sim: ReturnType<typeof quietSim>): string => findInteractable(sim.state, sim.state.player)?.label ?? '';
+
+  it('always names the sink and says what it needs', () => {
+    const sim = setup();
+    expect(label(sim)).toMatch(/kitchen sink.*the tap runs/i);
+    sim.state.env.waterOffAt = 0;
+    expect(label(sim)).toMatch(/kitchen sink \(dry; plumb it/i);
+    sim.state.world.set('furnitureId', 5, 4, 1, furnitureByKey('RAIN_BARREL').id);
+    sim.state.env.barrels['5,4,1'] = { level: 10, at: 0 };
+    give(sim, 'PipeWrench', 1);
+    expect(label(sim)).toMatch(/^Plumb the kitchen sink/);
+  });
+
+  it('F plumbs the sink, then fills empty bottles from it', () => {
+    const sim = setup();
+    sim.state.env.waterOffAt = 0;
+    sim.state.world.set('furnitureId', 5, 4, 1, furnitureByKey('RAIN_BARREL').id);
+    sim.state.env.barrels['5,4,1'] = { level: 10, at: 0 };
+    give(sim, 'PipeWrench', 1);
+    interact(sim, sim.state.player);
+    expect(isPlumbedSink(sim.state, 5, 4, 0)).toBe(true);
+    give(sim, 'EmptyBottle', 2);
+    expect(label(sim)).toMatch(/^Fill 2 empty bottles at the kitchen sink/);
+    const before = countOf(sim.state.player.inventory.items, 'WaterBottle');
+    interact(sim, sim.state.player);
+    expect(countOf(sim.state.player.inventory.items, 'WaterBottle')).toBe(before + 2);
+  });
+});
+

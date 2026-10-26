@@ -11,6 +11,7 @@ import { drawWindowGlow } from './art/wall_detail';
 import { drawWallDecor } from './art/wall_decor';
 import { drawRoof, roofFrame } from './art/roof_art';
 import { drawFurniture, furnitureFrame } from './art/furniture_art';
+import { drawDownpipe, DOWNPIPE_TOP } from './art/furniture_rural';
 import type { Side } from './art/wall_detail';
 import { STAIR_DIRS, type ViewAngle } from './view_rotation';
 import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode } from './tex_codes';
@@ -123,6 +124,8 @@ export class TextureBank {
     this.bake('sunpatch', new Rectangle(-40, -4, 80, 40), (g) => {
       for (let i = 0; i < 6; i++) g.ellipse(0, 16, 36 - i * 5, 18 - i * 2.5).fill({ color: 0xfff1cc, alpha: 0.12 });
     });
+    // Gutter downpipe feeding a rain barrel that stands under a roof.
+    this.bake('downpipe', new Rectangle(-36, -DOWNPIPE_TOP - 4, 72, DOWNPIPE_TOP + 44), (g) => drawDownpipe(g));
     // Slightly oversized black diamond that hides the storey below unexplored floor (no seams).
     this.bake('void', new Rectangle(-34, -1, 68, 34), (g) => g.poly([0, -1, 34, 16, 0, 33, -34, 16]).fill(0x000000));
     // Ambient occlusion per 4-bit mask of solid sides (1 = N, 2 = W, 4 = S, 8 = E).

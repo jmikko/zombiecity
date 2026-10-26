@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildTestMap } from '../src/sim/world/test_map';
-import { computeCutaway, isLowWall } from '../src/view/cutaway';
+import { computeCutaway, isLowWall, tallOccludes } from '../src/view/cutaway';
+import { furnitureByKey } from '../src/data/furniture_registry';
 import { rotateEdge, type ViewAngle } from '../src/view/view_rotation';
 
 /** Mirrors tile_layer: camera-side and back-side tiles of a world edge. */
@@ -30,5 +31,20 @@ describe('wall cutaway', () => {
     const { world } = buildTestMap();
     expect(low(world, 13.5, 11.5, 12, 10, 'N', 2)).toBe(true); // north facade faces the camera at 180°
     expect(low(world, 13.5, 11.5, 12, 18, 'N', 2)).toBe(false);
+  });
+});
+
+describe('furniture fading on the viewer storey', () => {
+  it('low furniture in front of the player never fades; tall pieces covering the player do', () => {
+    const { world } = buildTestMap();
+    const c = computeCutaway(world, 14.5, 15.5, 0);
+    const crate = furnitureByKey('CRATE').height;
+    const shelf = furnitureByKey('BOOKSHELF').height;
+    // Directly in front of (toward the camera) and two tiles in front of the player.
+    expect(tallOccludes(c, 15, 16, 0, crate, 30)).toBe(false);
+    expect(tallOccludes(c, 16, 17, 0, crate, 30)).toBe(false);
+    expect(tallOccludes(c, 15, 16, 0, shelf, 30)).toBe(true);
+    // Behind the player nothing fades.
+    expect(tallOccludes(c, 13, 14, 0, shelf, 30)).toBe(false);
   });
 });

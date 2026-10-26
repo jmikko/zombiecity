@@ -13,6 +13,7 @@ import {
   CAMPFIRE_BURN, isPowered, tileKey, barrelWater, gridPowered, GENERATOR_RADIUS, campfireNear, type GeneratorState,
 } from '../world/environment';
 import { nearFurniture } from './food';
+import { sinkLabel, useSink } from './plumbing';
 
 /** Generators, campfires, rain barrels, the radio console and refrigerated food. */
 
@@ -90,6 +91,7 @@ export function furnitureUse(state: GameState, h: Human, x: number, y: number, z
     return { key, tile, label: `Rain barrel (${Math.floor(barrelWater(state.env, k))} bottles of water${note})` };
   }
   if (key === 'RADIO_CONSOLE') return { key, tile, label: 'Use the radio console' };
+  if (key === 'SINK' || key === 'SINK_PLUMBED') return { key, tile, label: sinkLabel(state, h, x, y, z) };
   return null;
 }
 
@@ -119,6 +121,10 @@ export function useFurniture(ctx: SimContext, h: Human, u: FurnitureUse): void {
     if (countOf(h.inventory.items, 'Lighter') < 1 || !removeItem(h.inventory.items, 'WoodenPlank', 1)) { message(ctx, 'You need a lighter and a plank of firewood.', 'warn'); return; }
     s.env.campfires.push({ x, y, z, remaining: CAMPFIRE_BURN });
     message(ctx, 'The campfire catches.', 'good');
+    return;
+  }
+  if (u.key === 'SINK' || u.key === 'SINK_PLUMBED') {
+    useSink(ctx, h, x, y, z);
     return;
   }
   if (u.key === 'RAIN_BARREL') {

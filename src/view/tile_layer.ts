@@ -59,6 +59,7 @@ export class TileLayer {
   private aboveTint = 0;
   private readonly treeId = furnitureByKey('TREE').id;
   private readonly bushId = furnitureByKey('BUSH').id;
+  private readonly barrelId = furnitureByKey('RAIN_BARREL').id;
 
   constructor(private levels: LevelNodes[], private bank: TextureBank, private shadows: ShadowBank) {
     this.ground = levels.map((l) => new SpritePool(l.ground));
@@ -177,7 +178,11 @@ export class TileLayer {
             x, y, v.angle,
           );
         }
-        this.put(O, this.bank.at(furnCode(fid, t, fAngle)), cam.u, cam.v, z, tint, fade(true), depthFurniture(cam.u, cam.v, z));
+        // On the viewer's storey only pieces tall enough to hide the player fade (never a crate or a counter).
+        const furnAlpha = above ? fade(true)
+          : tallOccludes(c, cam.u, cam.v, z, def?.height ?? 0, def?.vehicle ? 64 : 30) ? FADE_ALPHA : 1;
+        this.put(O, this.bank.at(furnCode(fid, t, fAngle)), cam.u, cam.v, z, tint, furnAlpha, depthFurniture(cam.u, cam.v, z));
+        if (fid === this.barrelId && world.has(x, y, z + 1, TileFlags.ROOF)) this.put(O, this.bank.get('downpipe'), cam.u, cam.v, z, tint, furnAlpha, depthFurniture(cam.u, cam.v, z) + 1);
         if (def?.outdoor && v.sun.alpha > 0) this.blobShadow(v, cam.u, cam.v, z, def.height / 40);
       }
     }

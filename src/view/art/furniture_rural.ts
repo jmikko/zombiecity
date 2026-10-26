@@ -86,6 +86,24 @@ const rainBarrel: Draw = (g, d, p) => {
   for (const k of [0.3, 0.7]) g.moveTo(x - 9, y - d.height * k).lineTo(x + 9, y - d.height * k).stroke({ width: 1, color: p(shade(d.color, 0.6)) });
 };
 
+/** Pixel height where a gutter downpipe meets the ceiling (just under the storey above). */
+export const DOWNPIPE_TOP = 94;
+
+/**
+ * Galvanised downpipe from the roof gutter into a top-floor rain barrel: a rain head at the
+ * ceiling, wall brackets, and an elbow spouting into the barrel's open lid (24 px).
+ */
+export function drawDownpipe(g: Graphics): void {
+  const [x, y] = uv(0.5, 0.5);
+  const px = x + 4;
+  g.rect(px - 2.5, y - DOWNPIPE_TOP, 5, DOWNPIPE_TOP - 34).fill(0x8c949a);
+  g.rect(px + 0.5, y - DOWNPIPE_TOP, 2, DOWNPIPE_TOP - 34).fill(0x6a7176);
+  g.poly([px - 2.5, y - 34, px + 2.5, y - 34, px - 1, y - 27, px - 6, y - 27]).fill(0x8c949a);
+  g.ellipse(px - 3.5, y - 27, 3, 1.4).fill(0x3a4246);
+  g.rect(px - 6, y - DOWNPIPE_TOP, 12, 7).fill(0x9aa2a8).stroke({ width: 0.8, color: 0x5a6266 });
+  for (const h of [52, 76]) g.rect(px - 3.5, y - h, 7, 2).fill(0x5a6266);
+}
+
 const campfire: Draw = (g, d, p) => {
   const [x, y] = uv(0.5, 0.5);
   for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; g.circle(x + Math.cos(a) * 11, y + Math.sin(a) * 5.5, 2.6).fill(p(0x6a6660)); }
