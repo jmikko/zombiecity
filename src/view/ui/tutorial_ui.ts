@@ -1,5 +1,6 @@
 import type { ZombieType } from '../../data/zombies_registry';
 import { ZOMBIES } from '../../data/zombies_registry';
+import type { PlaceWhat } from '../../sim/entities/placement';
 import type { UiCommand } from '../../sim/intent';
 import type { Simulation } from '../../sim/sim_loop';
 import type { TutorialState, TutorialStep } from '../../sim/tutorial';
@@ -41,6 +42,7 @@ export class TutorialRangeUi {
     private readonly onExit: () => void,
     private readonly onOpenHealth?: () => void,
     private readonly onOpenMap?: () => void,
+    private readonly onPlace?: (w: PlaceWhat) => void,
   ) {
     this.root = el('div', 'tutorial-panel', parent);
     this.bindEvents();
@@ -116,7 +118,8 @@ export class TutorialRangeUi {
         case 'place-wire-btn':
         case 'place-solar-btn':
           this.send({ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'PLUMBING' });
-          this.send({ type: 'PLACE_WIRE', isSolar: action === 'place-solar-btn' });
+          if (this.onPlace) this.onPlace({ kind: action === 'place-solar-btn' ? 'SOLAR' : 'WIRE' });
+          else this.send({ type: 'PLACE_WIRE', isSolar: action === 'place-solar-btn' });
           break;
         case 'fill-bottles-btn':
           this.send({ type: 'TAKE_TUTORIAL_SUPPLIES', category: 'PLUMBING' });

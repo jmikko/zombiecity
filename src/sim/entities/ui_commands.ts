@@ -29,6 +29,7 @@ import { startButcher } from './animals';
 import { spawnZombie, spawnTutorialSurvivor } from '../spawn_entities';
 import { plumbSink } from './plumbing';
 import { placeWireNode } from './wiring';
+import { applyPlacement } from './placement';
 import { cookDish } from './cooking';
 import { buryCorpse, burnCorpse } from './sanitation';
 import { setTutorialStep, advanceTutorialStep, prevTutorialStep } from '../tutorial';
@@ -160,9 +161,7 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'ORDER':
       orderCompanion(ctx, cmd.npcId, cmd.order, cmd.targetTile, cmd.targetId);
       return;
-    case 'BUILD_CRATE':
-      if (!p.action) startBuildCrate(ctx, p);
-      return;
+    case 'BUILD_CRATE': if (!p.action) startBuildCrate(ctx, p); return;
     case 'WAKE':
       wake(ctx, p, 'manual');
       return;
@@ -278,7 +277,8 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'NEXT_TUTORIAL_STEP': if (ctx.state.tutorial) advanceTutorialStep(ctx.state.tutorial); return;
     case 'PREV_TUTORIAL_STEP': if (ctx.state.tutorial) prevTutorialStep(ctx.state.tutorial); return;
     case 'PLUMB_SINK': plumbSink(ctx, p); return;
-    case 'PLACE_WIRE': placeWireNode(ctx, p, cmd.isSolar); return;
+    case 'PLACE_WIRE': placeWireNode(ctx, p, cmd.isSolar, cmd.at); return;
+    case 'PLACE': applyPlacement(ctx, p, cmd.what, cmd.at); return;
     case 'COOK_DISH': cookDish(ctx, p, cmd.recipeId); return;
     case 'BURY_CORPSE': buryCorpse(ctx, p, cmd.zombieId); return;
     case 'BURN_CORPSE': burnCorpse(ctx, p, cmd.zombieId); return;

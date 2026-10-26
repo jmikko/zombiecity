@@ -10,12 +10,28 @@ import { edgeStructure, setEdgeStructure, edgeMidpoint } from '../world/tile_fla
 import { placeFurniture } from '../world/world_builder';
 import { furnitureByKey } from '../../data/furniture_registry';
 import { STRUCTURES, type StructureId } from '../../data/structures_registry';
+import { ITEMS } from '../../data/items_registry';
 import { canPlaceAt, frontTile } from './carpentry';
 import { addBarrel } from '../world/environment';
 
 export interface BuildTarget {
   edge?: EdgeRef;
   tile?: Vec3;
+}
+
+/** Skill, tool and material shortfall for a structure (null = the player can build it somewhere). */
+export function structureShortfall(p: PlayerState, id: StructureId): string | null {
+  const def = STRUCTURES[id];
+  if (!def) return 'Unknown structure.';
+  const carpLevel = skillLevel(p.skills, 'Carpentry');
+  if (carpLevel < def.skillLevel) return `Requires Carpentry level ${def.skillLevel} (you have ${carpLevel}).`;
+  const name = (id: string): string => ITEMS.get(id)?.name ?? id;
+  if (countOf(p.inventory.items, def.requiresTool) < 1) return `You need a ${name(def.requiresTool)}.`;
+  for (const m of def.materials) {
+    const have = countOf(p.inventory.items, m.itemId);
+    if (have < m.count) return `You need ${m.count} × ${name(m.itemId)} (have ${have}).`;
+  }
+  return null;
 }
 
 export function canBuildStructure(
@@ -26,30 +42,16 @@ export function canBuildStructure(
 ): { ok: boolean; reason?: string } {
   const def = STRUCTURES[id];
   if (!def) return { ok: false, reason: 'Unknown structure.' };
-
-  const carpLevel = skillLevel(p.skills, 'Carpentry');
-  if (carpLevel < def.skillLevel) {
-    return { ok: false, reason: `Requires Carpentry level ${def.skillLevel} (you have ${carpLevel}).` };
-  }
-
-  if (countOf(p.inventory.items, def.requiresTool) < 1) {
-    return { ok: false, reason: `You need a ${def.requiresTool}.` };
-  }
-
-  for (const m of def.materials) {
-    const have = countOf(p.inventory.items, m.itemId);
-    if (have < m.count) {
-      return { ok: false, reason: `You need ${m.count} ${m.itemId} (have ${have}).` };
-    }
-  }
+  const short = structureShortfall(p, id);
+  if (short) return { ok: false, reason: short };
 
   if (def.target === 'EDGE') {
     if (!target.edge) return { ok: false, reason: 'Select an edge to build on.' };
     const cur = edgeStructure(state.world, target.edge.x, target.edge.y, target.edge.z, target.edge.edge);
-    if (cur !== 'NONE') return { ok: false, reason: 'Edge already has a structure.' };
+    if (cur !== 'NONE') return { ok: false, reason: 'Something is already built on that edge.' };
   } else {
     if (!target.tile) return { ok: false, reason: 'Select a floor tile to build on.' };
-    if (!canPlaceAt(state, target.tile)) return { ok: false, reason: 'Tile is blocked or invalid.' };
+    if (!canPlaceAt(state, target.tile)) return { ok: false, reason: 'No free floor there.' };
   }
 
   return { ok: true };

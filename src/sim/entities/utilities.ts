@@ -26,7 +26,7 @@ export function frontTile(h: Human): { x: number; y: number; z: number } {
   return { x: Math.floor(a.pos.x + a.facing.x * 0.9), y: Math.floor(a.pos.y + a.facing.y * 0.9), z: viewLevel(a) };
 }
 
-function freeTile(state: GameState, x: number, y: number, z: number): boolean {
+export function freeTile(state: GameState, x: number, y: number, z: number): boolean {
   return tileWalkable(state.world, x, y, z) && state.world.get('furnitureId', x, y, z) === 0 &&
     !state.world.has(x, y, z, TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN);
 }
@@ -36,9 +36,9 @@ export function generatorAt(state: GameState, x: number, y: number, z: number): 
 }
 
 /** Use (inventory): set the carried generator down on the tile in front. */
-export function placeGenerator(ctx: SimContext, h: Human): boolean {
-  const t = frontTile(h);
-  if (!freeTile(ctx.state, t.x, t.y, t.z)) { message(ctx, 'Face a free spot on the floor to set the generator down.', 'warn'); return false; }
+export function placeGenerator(ctx: SimContext, h: Human, at?: { x: number; y: number; z: number }): boolean {
+  const t = at ?? frontTile(h);
+  if (!freeTile(ctx.state, t.x, t.y, t.z)) { message(ctx, 'Pick a free spot on the floor to set the generator down.', 'warn'); return false; }
   if (!removeItem(h.inventory.items, 'Generator', 1)) return false;
   placeFurniture(ctx.state.world, t.x, t.y, t.z, furnitureByKey('GENERATOR').id);
   ctx.state.env.generators.push({ ...t, fuel: 0, on: false, noise: 0 });
@@ -48,11 +48,11 @@ export function placeGenerator(ctx: SimContext, h: Human): boolean {
 }
 
 /** Craft: two planks and a lighter make a campfire on the outdoor tile in front. */
-export function buildCampfire(ctx: SimContext, h: Human): boolean {
-  const t = frontTile(h);
+export function buildCampfire(ctx: SimContext, h: Human, at?: { x: number; y: number; z: number }): boolean {
+  const t = at ?? frontTile(h);
   const s = ctx.state;
   if (countOf(h.inventory.items, 'Lighter') < 1 || countOf(h.inventory.items, 'WoodenPlank') < 2) { message(ctx, 'A campfire needs 2 planks and a lighter.', 'warn'); return false; }
-  if (t.z !== 0 || s.world.has(t.x, t.y, 0, TileFlags.INTERIOR_TILE) || !freeTile(s, t.x, t.y, 0)) { message(ctx, 'Face a free spot outdoors to build a fire.', 'warn'); return false; }
+  if (t.z !== 0 || s.world.has(t.x, t.y, 0, TileFlags.INTERIOR_TILE) || !freeTile(s, t.x, t.y, 0)) { message(ctx, 'Pick a free spot outdoors to build a fire.', 'warn'); return false; }
   removeItem(h.inventory.items, 'WoodenPlank', 2);
   placeFurniture(s.world, t.x, t.y, 0, furnitureByKey('CAMPFIRE').id);
   s.env.campfires.push({ x: t.x, y: t.y, z: 0, remaining: CAMPFIRE_BURN });

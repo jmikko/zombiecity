@@ -48,6 +48,12 @@ export class InputController {
     // only produce pointermove events in the Pointer Events model.
     canvas.addEventListener('mousedown', (e) => {
       this.trackMouse(e);
+      if (this.placing) {
+        // Placement mode: left click places, right click cancels; neither attacks nor aims.
+        if (e.button === 0) this.placeClick = true;
+        if (e.button === 2) this.placeCancel = true;
+        return;
+      }
       if (e.button === 2) this.rmb = true;
       if (e.button === 0) {
         this.lmbPressed = true;
@@ -90,6 +96,14 @@ export class InputController {
   private take(a: ActionId): boolean {
     return this.latched.has(this.bindings[a]);
   }
+
+  /** Placement mode is active (set by PlacementMode). */
+  placing = false;
+  private placeClick = false;
+  private placeCancel = false;
+
+  takePlaceClick(): boolean { const c = this.placeClick; this.placeClick = false; return c; }
+  takePlaceCancel(): boolean { const c = this.placeCancel; this.placeCancel = false; return c; }
 
   /** Build the intent for one sim tick; `aimAt` is computed by the caller. */
   buildIntent(aimAt: Vec2 | null): PlayerIntent {

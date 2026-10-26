@@ -21,6 +21,7 @@ import { JournalUi } from './view/ui/journal_ui';
 import { CompendiumUi } from './view/ui/compendium_ui';
 import { HintsUi } from './view/ui/hints_ui';
 import { SettingsForm } from './view/ui/settings_ui';
+import { PlacementMode } from './view/placement_mode';
 import { TutorialRangeUi } from './view/ui/tutorial_ui';
 import { SoundDirector } from './view/audio/sound_director';
 import type { ZombieType } from './data/zombies_registry';
@@ -41,7 +42,7 @@ class Game {
   prefs: Prefs = loadPrefs();
   settings = new SettingsForm(this.prefs, (p) => this.applyPrefs(p));
   sim: Simulation | null = null;
-  input!: InputController; hud!: HudOverlay; body!: BodyDiagramUi; inv!: InventoryUi;
+  input!: InputController; hud!: HudOverlay; body!: BodyDiagramUi; inv!: InventoryUi; placer!: PlacementMode;
   char!: CharacterUi; menu!: MenuUi; map!: WorldMapUi; pause!: PauseUi;
   journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi; guide!: CompendiumUi;
   paused = false; private acc = 0; private uiTimer = 0; private mapRefresh = 0;
@@ -55,7 +56,8 @@ class Game {
     const send = this.input.command.bind(this.input);
     this.hud = new HudOverlay(ui);
     this.body = new BodyDiagramUi(ui, send);
-    this.inv = new InventoryUi(ui, send);
+    this.inv = new InventoryUi(ui, send, (w) => this.placer.start(w));
+    this.placer = new PlacementMode(this.input, send, () => this.inv.open || [this.body, this.char, this.map, this.journal, this.guide].some((p) => p.open), () => this.inv.close());
     this.char = new CharacterUi(ui);
     this.map = new WorldMapUi(ui, send);
     this.journal = new JournalUi(ui, () => this.guide.toggle());
@@ -63,7 +65,7 @@ class Game {
     this.hints = new HintsUi(ui, () => this.prefs);
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
     this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
-    this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); }, () => this.map.toggle(true));
+    this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); }, () => this.map.toggle(true), (w) => this.placer.start(w));
     this.input.onHotkey = (code) => this.hotkey(code);
     const unlock = (): void => this.audio.unlock();
     window.addEventListener('keydown', unlock);
@@ -167,6 +169,7 @@ class Game {
     if (this.settings.capturing) return this.settings.captureKey(code);
     if (this.menu.open) return false;
     if (code === 'Escape') {
+      if (this.placer.cancel()) return true;
       const panels = [this.body, this.char, this.map, this.journal, this.guide];
       if (panels.some((p) => p.open) || this.inv.open) { for (const p of panels) p.toggle(false); this.inv.close(); }
       else this.pause.toggle();
@@ -223,15 +226,18 @@ class Game {
         const m = this.input.mouseScreen;
         const curWorld = this.renderer.screenToWorldAt(m.x, m.y, a.pos.z);
         this.renderer.cursorWorld = curWorld;
-        sim.step(this.input.buildIntent(curWorld));
+        sim.step(this.input.buildIntent(this.placer.aim(curWorld)));
         this.acc -= SIM_DT;
         steps++;
       }
       if (steps === cap) this.acc = 0;
       this.maybeAutosave(sim);
+      this.placer.update(sim, this.renderer.cursorWorld);
     } else {
       this.input.clearLatched();
     }
+    this.renderer.placing = this.placer.view;
+    this.hud.placingHint = this.placer.hint;
     this.renderer.render(sim, dt);
     this.audio.update(dt);
     this.uiTimer -= dt;

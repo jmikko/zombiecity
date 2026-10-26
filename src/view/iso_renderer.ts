@@ -14,6 +14,8 @@ import { ActorLayer } from './actor_layer';
 import { CombatOverlay } from './combat_overlay';
 import { BuildOverlay } from './build_overlay';
 import { HazardLayer } from './hazard_layer';
+import { WireLayer } from './wire_layer';
+import type { PlacingView } from './placement_mode';
 import { DebugOverlay } from './debug_overlay';
 import { computeCutaway, type Cutaway } from './cutaway';
 import { makeSorted } from './depth_sorter';
@@ -56,7 +58,10 @@ export class IsoRenderer {
   private combat: CombatOverlay | null = null;
   private build: BuildOverlay | null = null;
   private hazards: HazardLayer | null = null;
+  private wires: WireLayer | null = null;
   cursorWorld: Vec2 | null = null;
+  /** Ghost of what the player is placing (set by PlacementMode each frame). */
+  placing: PlacingView | null = null;
   readonly debug = new DebugOverlay(this.debugLayer);
   readonly stats = new FrameStats();
   private cam: Vec2 = { x: 0, y: 0 };
@@ -131,6 +136,7 @@ export class IsoRenderer {
     this.build ??= new BuildOverlay(this.combatLayer);
     this.fx.bind(sim);
     this.hazards ??= new HazardLayer(this.combatLayer);
+    this.wires ??= new WireLayer(this.combatLayer);
     sim.bus.on('SHOT_FIRED', (e) => {
       this.muzzleFlash = { x: e.origin.x, y: e.origin.y, z: e.origin.z, t: 0.08 };
       this.rebuildKey = '';
@@ -261,8 +267,9 @@ export class IsoRenderer {
     this.weather.update(dt, w, h, isIndoors(s, s.player), ambient, env.living ? env.weather : null);
     this.atmosphere.update(dt, w, h, s, ambient, hour);
     this.combat?.update(sim, dt, this.viewAngle);
-    this.build?.update(sim, this.cursorWorld, this.viewAngle);
+    this.build?.update(sim, this.placing, this.viewAngle);
     this.hazards?.update(sim, dt, this.viewAngle);
+    this.wires?.update(sim, dt, lvl, this.viewAngle);
     this.debug.update(sim, this.viewAngle);
   }
 

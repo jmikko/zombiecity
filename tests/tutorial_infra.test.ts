@@ -77,6 +77,7 @@ describe('Tutorial base-infrastructure pages', () => {
     stepTutorial(tut, ctx.state, 0.1);
     expect(tut.step).toBe('SOLAR_POWER');
     applyUiCommand(ctx, { type: 'TAKE_TUTORIAL_SUPPLIES', category: 'PLUMBING' });
+    ctx.state.player.actor.facing = { x: 1, y: 0 };   // panels go on free floor, not on the supply crate
     applyUiCommand(ctx, { type: 'PLACE_WIRE', isSolar: true });
     stepTutorial(tut, ctx.state, 0.1);
     expect(tut.step).toBe('WIRE_GRID');

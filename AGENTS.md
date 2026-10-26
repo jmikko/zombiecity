@@ -99,6 +99,7 @@ project-root/
     │   │   ├── inventory.ts  actions.ts  interactions.ts  ui_commands.ts
     │   │   ├── rest_and_light.ts                      # Sleeping in beds, battery flashlight
     │   │   ├── carpentry.ts                           # Crates, lifting/placing furniture, furniture HP
+    │   │   ├── placement.ts                           # Click-to-place: targets, reach, why-not, PLACE dispatch
     │   │   ├── wearables.ts  item_condition.ts        # Clothing/armour/bags; weapon durability
     │   │   ├── food.ts  crafting.ts  locks.ts         # Spoilage/cooking; recipes; locked doors
     │   │   ├── throwables.ts                          # Alarm clocks, firecrackers, Molotovs, fire
@@ -129,8 +130,10 @@ project-root/
         ├── frame_stats.ts          # F2 view / rebuild timing
         ├── combat_overlay.ts       # Aim arc, tracers
         ├── hazard_layer.ts         # Fires and ticking distractions
+        ├── wire_layer.ts           # Copper wire nodes, solar panels and their cables
         ├── debug_overlay.ts        # F2: sound rings, AI paths, hordes
         ├── input.ts  input_gamepad.ts            # Keyboard/mouse & Gamepad → PlayerIntent (rebindable keys)
+        ├── placement_mode.ts       # Ghost placement mode (LMB place, RMB/Esc cancel); facing frozen in panels
         ├── prefs.ts  storage.ts    # Player prefs + key bindings (localStorage); IndexedDB save slots, records
         ├── art/                    # Procedural art baked to textures / contexts (Phase 8)
         │   ├── variants.ts         # PURE: tile hash, variants, art RNG, hip-roof heights, road-line axis
@@ -705,7 +708,7 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 `Q`/`E` rotate view · `WASD` move · `Shift` sprint · `C` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
 shove / stomp · `F` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
 `R` reload · `V` flashlight · `G` lift / place furniture · `L` lock door · `M` map · `J` journal · `N` mute · `H` health ·
-`I` inventory (wear, cook, repair, craft, build crate) · `K` skills · `T` trade / recruit · `X` whistle / siren ·
+`I` inventory (wear, cook, repair, craft, build) · placing: `LMB` place, `RMB`/`Esc` cancel · `K` skills · `T` trade / recruit · `X` whistle / siren ·
 `F2` debug · `F4` weather (view only) · `F5`/`F9` quick save/load ·
 `P` freeze time · `Esc` close panels / pause menu · mouse wheel zoom. All keys are rebindable in Settings.
 URL: `?seed=N&map=county|neighborhood|test&mode=campaign&living=0&autostart`.

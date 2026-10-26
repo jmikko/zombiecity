@@ -4,7 +4,7 @@ import { serializeGameState, deserializeGameState } from '../src/sim/save_load';
 import { SAVE_VERSION } from '../src/sim/game_state';
 import { countOf } from '../src/sim/entities/inventory';
 import { isPlumbedSink, plumbSink } from '../src/sim/entities/plumbing';
-import { isWiredPowered, updateElectrifiedFences } from '../src/sim/entities/wiring';
+import { isWiredPowered, updateElectrifiedFences, placeWireNode, wireNodeLabel } from '../src/sim/entities/wiring';
 import { isPowered } from '../src/sim/world/environment';
 import { fillBottles, waterSource } from '../src/sim/entities/food';
 import { furnitureByKey } from '../src/data/furniture_registry';
@@ -173,6 +173,27 @@ describe('kitchen sink prompt', () => {
     const before = countOf(sim.state.player.inventory.items, 'WaterBottle');
     interact(sim, sim.state.player);
     expect(countOf(sim.state.player.inventory.items, 'WaterBottle')).toBe(before + 2);
+  });
+});
+
+describe('placing wire nodes and solar panels', () => {
+  it('goes on the free floor tile in front, never on furniture or an existing node', () => {
+    const sim = quietSim();
+    placePlayer(sim, 4.5, 4.5, 0);
+    sim.state.player.actor.facing = { x: 1, y: 0 };
+    give(sim, 'CopperWire', 3);
+    give(sim, 'SolarPanel', 1);
+    expect(placeWireNode(sim, sim.state.player, true)).toBe(true);
+    expect(sim.state.wireNodes).toEqual([{ x: 5, y: 4, z: 0, isSolar: true }]);
+    expect(placeWireNode(sim, sim.state.player, false)).toBe(false);       // a panel is already there
+    sim.state.player.actor.facing = { x: 0, y: 1 };
+    sim.state.world.set('furnitureId', 4, 5, 0, furnitureByKey('CRATE').id);
+    expect(placeWireNode(sim, sim.state.player, false)).toBe(false);       // furniture in the way
+    sim.state.player.actor.facing = { x: -1, y: 0 };
+    expect(placeWireNode(sim, sim.state.player, false)).toBe(true);
+    expect(countOf(sim.state.player.inventory.items, 'CopperWire')).toBe(2);
+    expect(wireNodeLabel(sim.state, 0)).toMatch(/^Solar panel \(producing power\)/);
+    expect(wireNodeLabel(sim.state, 1)).toMatch(/^Copper wire node \(powered\)/);
   });
 });
 

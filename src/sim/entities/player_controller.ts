@@ -156,7 +156,7 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
 
   updateCombat(ctx, p, dt, true);
   if (intent.toggleLight) toggleFlashlight(ctx, p);
-  if (intent.grab) grabOrPlace(ctx, p);
+  if (intent.grab) grabOrPlace(ctx, p, intent.aimAt);
   if (hauling) { updateAction(ctx, p, dt); return; }
   const w = weaponOf(p.equipped);
   const shouldAttack = (intent.attack || (intent.attackHeld && !!w.auto)) && p.combat.cooldown <= 0;

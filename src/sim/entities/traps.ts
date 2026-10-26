@@ -32,11 +32,11 @@ export interface TrapState {
 
 export const TRAP_BUILD_TIME = 3.0; // sim seconds
 
-export function startPlaceTrap(ctx: SimContext, p: PlayerState, _kind: TrapKind, itemId: string): boolean {
+export function startPlaceTrap(ctx: SimContext, p: PlayerState, _kind: TrapKind, itemId: string, at?: { x: number; y: number; z: number }): boolean {
   if (countOf(p.inventory.items, itemId) < 1) return false;
-  const facedX = Math.floor(p.actor.pos.x + p.actor.facing.x);
-  const facedY = Math.floor(p.actor.pos.y + p.actor.facing.y);
-  const z = viewLevel(p.actor);
+  const facedX = at?.x ?? Math.floor(p.actor.pos.x + p.actor.facing.x);
+  const facedY = at?.y ?? Math.floor(p.actor.pos.y + p.actor.facing.y);
+  const z = at?.z ?? viewLevel(p.actor);
 
   // Check if tile already has a trap
   ctx.state.traps ??= [];

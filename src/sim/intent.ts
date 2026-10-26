@@ -1,4 +1,5 @@
 import type { BodyRegionId, Vec2, Vec3 } from '../core/types';
+import type { PlaceAt, PlaceWhat } from './entities/placement';
 import type { MedicalAction } from './entities/body_health';
 import type { ItemStack } from './entities/inventory';
 import type { WearSlot } from '../data/item_types';
@@ -94,7 +95,8 @@ export type UiCommand =
   | { type: 'NEXT_TUTORIAL_STEP' }
   | { type: 'PREV_TUTORIAL_STEP' }
   | { type: 'PLUMB_SINK' }
-  | { type: 'PLACE_WIRE'; isSolar?: boolean }
+  | { type: 'PLACE_WIRE'; isSolar?: boolean; at?: { x: number; y: number; z: number } }
+  | { type: 'PLACE'; what: PlaceWhat; at: PlaceAt }
   | { type: 'COOK_DISH'; recipeId: CookingRecipeId }
   | { type: 'BURY_CORPSE'; zombieId: number }
   | { type: 'BURN_CORPSE'; zombieId: number }

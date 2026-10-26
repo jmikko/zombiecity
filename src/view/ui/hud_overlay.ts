@@ -11,6 +11,7 @@ import { nearestTalkableNpc } from '../../sim/ai/npc_trade';
 import { viewLevel } from '../../sim/entities/actor';
 import { hasFlashlight } from '../../sim/entities/rest_and_light';
 import { frontTile, liftableInFront } from '../../sim/entities/carpentry';
+import { wireNodeLabel } from '../../sim/entities/wiring';
 import { furnitureDef } from '../../data/furniture_registry';
 import { equippedStack } from '../../sim/entities/item_condition';
 import { conditionFraction, LOW_CONDITION, CRITICAL_CONDITION } from '../../sim/entities/item_info';
@@ -32,6 +33,8 @@ export class HudOverlay {
   private help: HTMLElement;
   private objective: HTMLElement;
   showHelp = true;
+  /** Set while placing something: replaces the action prompts. */
+  placingHint = '';
   key: (action: string) => string = (a) => a;
 
   constructor(parent: HTMLElement) {
@@ -122,11 +125,14 @@ export class HudOverlay {
         // Nothing to do here, but always say what the player is facing.
         const f = frontTile(p);
         const faced = furnitureDef(s.world.get('furnitureId', f.x, f.y, f.z));
-        if (faced && !faced.vehicle) prompts.push(`<span class="dim">${esc(faced.name)}</span>`);
+        const node = s.wireNodes.findIndex((n) => n.x === f.x && n.y === f.y && n.z === f.z);
+        const name = node >= 0 ? wireNodeLabel(s, node) : faced && !faced.vehicle ? faced.name : '';
+        if (name) prompts.push(`<span class="dim">${esc(name)}</span>`);
       }
     }
     if (npc) prompts.push(`${kb('trade')} Talk to ${esc(npc.name)}`);
     if (p.sleeping) prompts.splice(0, prompts.length, '<span class="sleep">Zzz… sleeping (fatigue ' + p.vitals.fatigue.toFixed(0) + ') — move to wake up</span>');
+    if (this.placingHint) prompts.splice(0, prompts.length, this.placingHint);
     setHtml(this.prompt, prompts.join(' &nbsp; '));
     const recent = sim.messages.slice(-6);
     setHtml(this.log, recent.map((m) => {

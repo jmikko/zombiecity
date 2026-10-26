@@ -19,6 +19,8 @@ export const CRATE_PLANKS = 3;
 export const CRATE_NAILS = 4;
 export const CRATE_BUILD_TIME = 3.0;
 export const FURNITURE_HP = 40;
+/** How far (tiles, from the actor to the target's centre) a clicked placement may be. */
+export const PLACE_REACH = 2.5;
 /** Hauling furniture: slow, no sprinting, hands full. */
 export const CARRY_SPEED_MULT = 0.55;
 
@@ -54,16 +56,17 @@ export function canPlaceAt(state: GameState, t: Vec3): boolean {
     a.pos.x + a.radius > t.x && a.pos.x - a.radius < t.x + 1 && a.pos.y + a.radius > t.y && a.pos.y - a.radius < t.y + 1);
 }
 
-export function startBuildCrate(ctx: SimContext, p: PlayerState): boolean {
+export function startBuildCrate(ctx: SimContext, p: PlayerState, at?: Vec3): boolean {
   const items = p.inventory.items;
+  const tile = at ?? frontTile(p);
   const why = countOf(items, 'Hammer') < 1 ? 'You need a Hammer.'
     : countOf(items, 'WoodenPlank') < CRATE_PLANKS ? `You need ${CRATE_PLANKS} Wooden Planks.`
     : countOf(items, 'Nails') < CRATE_NAILS ? `You need ${CRATE_NAILS} Nails.`
     : p.carrying ? 'Your hands are full.'
-    : !canPlaceAt(ctx.state, frontTile(p)) ? 'No free floor in front of you.' : null;
+    : !canPlaceAt(ctx.state, tile) ? 'No free floor there.' : null;
   if (why) { message(ctx, why, 'warn'); return false; }
   const time = CRATE_BUILD_TIME * (1 - 0.06 * skillLevel(p.skills, 'Carpentry'));
-  startAction(p, { kind: 'BUILD', duration: time, tile: frontTile(p) });
+  startAction(p, { kind: 'BUILD', duration: time, tile });
   return true;
 }
 
@@ -100,20 +103,34 @@ export function liftableInFront(state: GameState, p: PlayerState): Vec3 | null {
   return best?.t ?? null;
 }
 
-/** G: lift the furniture in front, or put down what is being carried. */
-export function grabOrPlace(ctx: SimContext, p: PlayerState): void {
+/** Put the carried furniture down on tile t (contents included). */
+export function placeCarried(ctx: SimContext, p: PlayerState, t: Vec3): boolean {
   const s = ctx.state;
-  if (p.carrying) {
-    const t = frontTile(p);
-    if (!canPlaceAt(s, t)) { message(ctx, 'No free floor in front of you.', 'warn'); return; }
-    placeFurniture(s.world, t.x, t.y, t.z, p.carrying.furnitureId);
-    const c = p.carrying.container;
-    if (c) s.containers.push({ ...c, x: t.x, y: t.y, z: t.z });
-    p.carrying = null;
-    emitSound(ctx, p.actor.pos, 'FURNITURE', p.actor.id);
-    ctx.bus.emit('FURNITURE_CHANGED', { ...t, kind: 'PLACED' });
-    return;
+  if (!p.carrying) return false;
+  if (!canPlaceAt(s, t)) { message(ctx, 'No free floor there to put it down.', 'warn'); return false; }
+  placeFurniture(s.world, t.x, t.y, t.z, p.carrying.furnitureId);
+  const c = p.carrying.container;
+  if (c) s.containers.push({ ...c, x: t.x, y: t.y, z: t.z });
+  p.carrying = null;
+  emitSound(ctx, p.actor.pos, 'FURNITURE', p.actor.id);
+  ctx.bus.emit('FURNITURE_CHANGED', { ...t, kind: 'PLACED' });
+  return true;
+}
+
+/** The tile under the cursor when it is within reach on the actor's storey, else the tile in front. */
+export function targetTile(p: PlayerState, aim: { x: number; y: number } | null): Vec3 {
+  const a = p.actor;
+  if (aim) {
+    const t = { x: Math.floor(aim.x), y: Math.floor(aim.y), z: viewLevel(a) };
+    if (Math.hypot(t.x + 0.5 - a.pos.x, t.y + 0.5 - a.pos.y) <= PLACE_REACH) return t;
   }
+  return frontTile(p);
+}
+
+/** G: lift the furniture in front, or put down what is being carried (on the cursor tile when in reach). */
+export function grabOrPlace(ctx: SimContext, p: PlayerState, aim: { x: number; y: number } | null = null): void {
+  const s = ctx.state;
+  if (p.carrying) { placeCarried(ctx, p, targetTile(p, aim)); return; }
   if (p.action) return;
   const t = liftableInFront(s, p);
   if (!t) { message(ctx, 'Nothing movable in front of you.', 'info'); return; }
