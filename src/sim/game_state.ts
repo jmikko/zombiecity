@@ -86,6 +86,7 @@ export interface Human {
   worn: Partial<Record<WearSlot, ItemStack>>;
   inVehicleId: number | null;
   carryBonus?: number;
+  burnTimer?: number;        // > 0 while on fire (sim seconds)
 }
 
 /** Furniture lifted with G: travels with the player, container contents included. */
@@ -192,7 +193,7 @@ export interface NoiseMaker {
 }
 
 /** One burning tile (Molotov). */
-export interface Fire { x: number; y: number; z: number; remaining: number; }
+export interface Fire { x: number; y: number; z: number; remaining: number; heat?: number; }
 
 export interface DirectorState {
   hordes: Horde[];

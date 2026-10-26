@@ -20,7 +20,7 @@ export const SPECIAL_ITEMS: ItemDef[] = [
   },
   {
     id: 'ThermiteGrenade', name: 'Thermite Grenade', category: 'THROWABLE', weight: 0.8, value: 30, stackable: true,
-    throwable: { kind: 'MOLOTOV', range: 12 },
+    throwable: { kind: 'MOLOTOV', range: 12, heat: 2.5 },
     description: 'Military incendiary device burning at extreme temperatures to melt steel doors, engine blocks, and bio-hazards.',
   },
   {

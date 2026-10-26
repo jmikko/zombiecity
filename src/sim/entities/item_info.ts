@@ -104,7 +104,7 @@ export function itemNotes(h: Human, stack: ItemStack): ItemNote[] {
     const r = d.throwable.range;
     const what = d.throwable.kind === 'ALARM' ? `rings after ${ALARM_DELAY} s for ${ALARM_DURATION} s`
       : d.throwable.kind === 'FIRECRACKER' ? `bangs after ${FIRECRACKER_DELAY} s — pulls hordes`
-        : `3×3 fire for ${FIRE_DURATION} s`;
+        : `3×3 fire for ${FIRE_DURATION * Math.min(2, d.throwable.heat ?? 1)} s${(d.throwable.heat ?? 1) > 1 ? ' · white-hot, melts vehicles' : ''}`;
     notes.push({ text: `throw up to ${r} tiles · ${what}`, tone: 'info' });
   }
   if (d.repair) notes.push({ text: `repairs the held weapon +${Math.round(d.repair * 100)}%`, tone: 'info' });

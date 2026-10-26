@@ -88,3 +88,36 @@ export function onVehicleObstacleCrash(ctx: SimContext, v: VehicleState, speed: 
     message(ctx, `CRASH! Collided with obstacle! Engine: ${Math.round(v.parts.engine.condition)}%, Body: ${Math.round(v.parts.body.condition)}%`, 'danger');
   }
 }
+
+/** Part wear per sim second from a Molotov-grade fire underneath; scales with heat² (thermite melts engines). */
+export const VEHICLE_FIRE_WEAR = { body: 2, tires: 3, engine: 1 };
+
+/** Fire under a vehicle chars its body and tyres; a burnt-out body loses its fuel and stalls for good. */
+export function burnVehicles(ctx: SimContext, dt: number): void {
+  const s = ctx.state;
+  if (!s.vehicles || s.fires.length === 0) return;
+  for (const v of s.vehicles) {
+    const def = VEHICLES[v.type];
+    const reach = (def.length + def.width) / 4 + 0.5;
+    let heat = 0;
+    for (const f of s.fires) {
+      if (f.z === v.z && dist(f.x + 0.5, f.y + 0.5, v.x, v.y) <= reach) heat = Math.max(heat, f.heat ?? 1);
+    }
+    if (heat === 0) continue;
+    const k = heat * heat * dt;
+    const wasIntact = v.parts.body.condition > 0;
+    const p = v.parts;
+    p.body.condition = Math.max(0, p.body.condition - VEHICLE_FIRE_WEAR.body * k);
+    p.tires.condition = Math.max(0, p.tires.condition - VEHICLE_FIRE_WEAR.tires * k);
+    p.engine.condition = Math.max(0, p.engine.condition - VEHICLE_FIRE_WEAR.engine * k);
+    if (p.engine.condition > 0 && p.body.condition > 0) continue;
+    v.engineOn = false;
+    v.sirenOn = false;
+    v.speed = 0;
+    if (wasIntact && p.body.condition <= 0) {
+      v.fuel = 0;
+      emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'BASH', -1, 25);
+      if (v.driverId === s.player.actor.id || s.player.inVehicleId === v.id) message(ctx, 'The vehicle is burning through! Get out!', 'danger');
+    }
+  }
+}

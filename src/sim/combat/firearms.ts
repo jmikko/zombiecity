@@ -135,7 +135,7 @@ export function fireWeapon(ctx: SimContext, h: Human, includeHumans: boolean): b
       ctx.bus.emit('SHOT_HIT', { shooterId: a.id, targetId: target.actor.id, killed });
     } else {
       const victim = humans[hit.hi]!;
-      weaponWoundsHuman(ctx, h, victim, 'FIREARM', dmg);
+      weaponWoundsHuman(ctx, h, victim, 'FIREARM', dmg / (headshot ? 3 : 1), headshot);
       ctx.bus.emit('SHOT_HIT', { shooterId: a.id, targetId: victim.actor.id, killed: victim.actor.dead });
     }
   }

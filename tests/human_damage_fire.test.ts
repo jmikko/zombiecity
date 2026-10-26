@@ -1,0 +1,112 @@
+import { describe, it, expect } from 'vitest';
+import { quietSim, run, placePlayer, give } from './helpers/sim_helpers';
+import { createNpc } from '../src/sim/spawn_entities';
+import { weaponWoundsHuman } from '../src/sim/combat/damage';
+import { igniteArea, updateHazards } from '../src/sim/entities/throwables';
+import { createVehicle } from '../src/sim/entities/vehicle';
+import { ITEMS } from '../src/data/items_registry';
+import type { NpcArchetype } from '../src/sim/game_state';
+
+/** Average body hits (no headshots, no bleeding) it takes a weapon to kill a survivor. */
+function hitsToKill(weaponId: string, archetype: NpcArchetype = 'CAUTIOUS_NEUTRAL', trials = 40): number {
+  const w = ITEMS.get(weaponId)!.weapon!;
+  let total = 0;
+  for (let t = 0; t < trials; t++) {
+    const sim = quietSim({ seed: 500 + t });
+    placePlayer(sim, 4.5, 4.5);
+    const npc = createNpc(sim.state, { x: 6.5, y: 4.5, z: 0 }, archetype);
+    let n = 0;
+    while (!npc.actor.dead && n < 100) {
+      n++;
+      weaponWoundsHuman(sim, sim.state.player, npc, w.kind, w.damage);
+    }
+    total += n;
+  }
+  return total / trials;
+}
+
+describe('weapons against people', () => {
+  it('ranks weapons by power and kills in a few hits', () => {
+    const nail = hitsToKill('NailGun');
+    const pistol = hitsToKill('Pistol9mm');
+    const magnum = hitsToKill('MagnumRevolver');
+    expect(nail).toBeLessThanOrEqual(4.8);
+    expect(pistol).toBeLessThanOrEqual(3.2);
+    expect(magnum).toBeLessThanOrEqual(2);
+    expect(magnum).toBeLessThan(pistol);
+    expect(pistol).toBeLessThan(nail);
+    expect(hitsToKill('FireAxe')).toBeLessThanOrEqual(3.5);
+    expect(hitsToKill('BaseballBat')).toBeLessThanOrEqual(5);
+    // Armour still helps, but does not make raiders bullet sponges.
+    expect(hitsToKill('NailGun', 'HOSTILE_RAIDER')).toBeLessThanOrEqual(6);
+  });
+
+  it('a 9mm headshot kills outright', () => {
+    const sim = quietSim();
+    const npc = createNpc(sim.state, { x: 6.5, y: 4.5, z: 0 }, 'CAUTIOUS_NEUTRAL');
+    weaponWoundsHuman(sim, sim.state.player, npc, 'FIREARM', ITEMS.get('Pistol9mm')!.weapon!.damage, true);
+    expect(npc.actor.dead).toBe(true);
+  });
+
+  it('the player drops a survivor with a nail gun in a couple of seconds', () => {
+    const sim = quietSim();
+    placePlayer(sim, 3.5, 3.5);
+    const npc = createNpc(sim.state, { x: 6.5, y: 3.5, z: 0 }, 'CAUTIOUS_NEUTRAL');
+    give(sim, 'NailGun');
+    sim.state.player.equipped = 'NailGun';
+    sim.state.player.loadedAmmo = 30;
+    run(sim, 60 * 3, () => ({ aim: true, attack: true, aimAt: { x: npc.actor.pos.x, y: npc.actor.pos.y } }));
+    expect(npc.actor.dead).toBe(true);
+    expect(sim.state.player.loadedAmmo).toBeGreaterThanOrEqual(30 - 12);
+  });
+});
+
+describe('fire against people and vehicles', () => {
+  it('a survivor caught in fire keeps burning after stepping out', () => {
+    const sim = quietSim();
+    const npc = createNpc(sim.state, { x: 6.5, y: 4.5, z: 0 }, 'CAUTIOUS_NEUTRAL');
+    igniteArea(sim, 6, 4, 0);
+    updateHazards(sim, 1);
+    const afterFire = npc.body.health;
+    expect(npc.burnTimer).toBeGreaterThan(0);
+    sim.state.fires = [];
+    for (let i = 0; i < 6 * 60; i++) updateHazards(sim, 1 / 60);
+    expect(npc.body.health).toBeLessThan(afterFire - 15);
+    expect(npc.burnTimer).toBe(0);
+  });
+
+  it('a thermite grenade nearly kills a survivor it lands on; a Molotov hurts badly', () => {
+    const exposure = (item: string): number => {
+      const sim = quietSim();
+      placePlayer(sim, 2.5, 4.5);
+      const npc = createNpc(sim.state, { x: 7.5, y: 4.5, z: 0 }, 'CAUTIOUS_NEUTRAL');
+      give(sim, item);
+      sim.state.player.equipped = item;
+      run(sim, 1, { aim: true, attack: true, aimAt: { x: 7.5, y: 4.5 } });
+      // One second in the flames, then the survivor is pulled out.
+      for (let i = 0; i < 60; i++) updateHazards(sim, 1 / 60);
+      npc.actor.pos = { x: 2.5, y: 8.5, z: 0 };
+      for (let i = 0; i < 20 * 60; i++) updateHazards(sim, 1 / 60);
+      return 100 - npc.body.health;
+    };
+    expect(exposure('Molotov')).toBeGreaterThan(20);
+    expect(exposure('ThermiteGrenade')).toBeGreaterThan(70);
+  });
+
+  it('thermite under a car wrecks it; a Molotov only chars it', () => {
+    const burn = (heat: number) => {
+      const sim = quietSim();
+      const v = createVehicle(sim.state, 'SEDAN', { x: 5.5, y: 5.5, z: 0 }, true, 1.0);
+      igniteArea(sim, 5, 5, 0, heat);
+      for (let i = 0; i < 25 * 60; i++) updateHazards(sim, 1 / 60);
+      return v;
+    };
+    const molotov = burn(1);
+    expect(molotov.parts.body.condition).toBeLessThan(90);
+    expect(molotov.parts.body.condition).toBeGreaterThan(0);
+    const thermite = burn(ITEMS.get('ThermiteGrenade')!.throwable!.heat!);
+    expect(thermite.parts.engine.condition).toBe(0);
+    expect(thermite.parts.body.condition).toBe(0);
+    expect(thermite.fuel).toBe(0);
+  });
+});

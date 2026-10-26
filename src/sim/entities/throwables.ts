@@ -1,7 +1,7 @@
 import type { Vec2 } from '../../core/types';
 import type { SimContext } from '../context';
 import { emitSound, message } from '../context';
-import type { Fire, NoiseMaker, PlayerState } from '../game_state';
+import type { Fire, Human, NoiseMaker, PlayerState } from '../game_state';
 import { allocId, livingHumans } from '../game_state';
 import { ITEMS } from '../../data/items_registry';
 import { countOf, removeItem } from './inventory';
@@ -9,8 +9,9 @@ import { viewLevel } from './actor';
 import { traverse } from '../world/raycast';
 import { edgeBlocksMovement, edgeStructure, barricadeHp, tileWalkable } from '../world/tile_flags';
 import { smashWindow } from '../world/construction';
-import { damageZombie, killHumanIfDead } from '../combat/damage';
+import { damageZombie, killHumanIfDead, HUMAN_DAMAGE_SCALE } from '../combat/damage';
 import { clamp } from '../../core/vec';
+import { burnVehicles } from './vehicle_damage';
 
 /** Thrown distractions and fire: alarm clocks, firecrackers, Molotov cocktails. */
 
@@ -23,6 +24,11 @@ export const FIRE_ZOMBIE_DPS = 0.8;
 export const BURN_TIME = 8;
 export const BURN_DPS = 0.45;
 export const FIRE_HUMAN_DPS = 4;
+/** Humans who touch fire catch alight and keep burning after they get out (× fire heat). */
+export const HUMAN_BURN_TIME = 5;
+export const HUMAN_BURN_DPS = 4;
+/** Instant scorch per heat above 1 (thermite) on everyone inside the patch when it ignites. */
+export const FLASH_DAMAGE = 15;
 
 /** Where a throw lands: stops just short of walls / closed doors; glass windows shatter. */
 export function landingPoint(ctx: SimContext, ox: number, oy: number, tx: number, ty: number, z: number): Vec2 {
@@ -69,7 +75,7 @@ export function throwEquipped(ctx: SimContext, p: PlayerState, target: Vec2): bo
   const lx = Math.floor(land.x);
   const ly = Math.floor(land.y);
   if (t.kind === 'MOLOTOV') {
-    igniteArea(ctx, lx, ly, z);
+    igniteArea(ctx, lx, ly, z, t.heat ?? 1);
     emitSound(ctx, { x: land.x, y: land.y, z }, 'WINDOW_SMASH', a.id, 10);
     emitSound(ctx, { x: land.x, y: land.y, z }, 'FIRE', a.id);
     return true;
@@ -85,21 +91,48 @@ export function throwEquipped(ctx: SimContext, p: PlayerState, target: Vec2): bo
   return true;
 }
 
-/** Set a 3x3 patch of walkable tiles on fire. */
-export function igniteArea(ctx: SimContext, cx: number, cy: number, z: number): void {
-  const w = ctx.state.world;
+/** Set a 3x3 patch of walkable tiles on fire. Hotter fires (thermite) burn longer and scorch on ignition. */
+export function igniteArea(ctx: SimContext, cx: number, cy: number, z: number, heat = 1): void {
+  const s = ctx.state;
+  const duration = FIRE_DURATION * Math.min(2, heat);
+  const lit: Fire[] = [];
   for (let y = cy - 1; y <= cy + 1; y++) {
     for (let x = cx - 1; x <= cx + 1; x++) {
-      if (!tileWalkable(w, x, y, z)) continue;
-      const existing = ctx.state.fires.find((f) => f.x === x && f.y === y && f.z === z);
-      if (existing) existing.remaining = FIRE_DURATION;
-      else ctx.state.fires.push({ x, y, z, remaining: FIRE_DURATION });
+      if (!tileWalkable(s.world, x, y, z)) continue;
+      let f = s.fires.find((o) => o.x === x && o.y === y && o.z === z);
+      if (f) {
+        f.remaining = Math.max(f.remaining, duration);
+        if (heat > (f.heat ?? 1)) f.heat = heat;
+      } else {
+        f = heat > 1 ? { x, y, z, remaining: duration, heat } : { x, y, z, remaining: duration };
+        s.fires.push(f);
+      }
+      lit.push(f);
     }
+  }
+  if (heat <= 1) return;
+  const flash = FLASH_DAMAGE * (heat - 1);
+  for (const zz of s.zombies) {
+    if (!zz.actor.dead && fireAt(lit, zz.actor.pos.x, zz.actor.pos.y, viewLevel(zz.actor))) {
+      damageZombie(ctx, zz, flash / HUMAN_DAMAGE_SCALE, s.player.actor.id, 0);
+    }
+  }
+  for (const h of livingHumans(s)) {
+    if (!fireAt(lit, h.actor.pos.x, h.actor.pos.y, viewLevel(h.actor)) || shieldedByVehicle(ctx, h)) continue;
+    h.body.health = Math.max(0, h.body.health - flash);
+    killHumanIfDead(ctx, h, 'Burned to death');
   }
 }
 
-function onFire(fires: Fire[], x: number, y: number, z: number): boolean {
-  return fires.some((f) => f.x === Math.floor(x) && f.y === Math.floor(y) && f.z === z);
+function fireAt(fires: Fire[], x: number, y: number, z: number): Fire | undefined {
+  return fires.find((f) => f.x === Math.floor(x) && f.y === Math.floor(y) && f.z === z);
+}
+
+/** Occupants of an intact vehicle are shielded; once the body burns through, they are not. */
+function shieldedByVehicle(ctx: SimContext, h: Human): boolean {
+  if (h.inVehicleId === null) return false;
+  const v = ctx.state.vehicles?.find((o) => o.id === h.inVehicleId);
+  return !!v && v.parts.body.condition > 0;
 }
 
 /** Advance noise makers, fires and burning zombies (sim seconds). */
@@ -120,21 +153,34 @@ export function updateHazards(ctx: SimContext, dt: number): void {
     s.fires = s.fires.filter((f) => f.remaining > 0);
     for (const z of s.zombies) {
       if (z.actor.dead) continue;
-      if (onFire(s.fires, z.actor.pos.x, z.actor.pos.y, viewLevel(z.actor))) {
-        z.burnTimer = BURN_TIME;
-        damageZombie(ctx, z, FIRE_ZOMBIE_DPS * dt, s.player.actor.id, 0);
+      const f = fireAt(s.fires, z.actor.pos.x, z.actor.pos.y, viewLevel(z.actor));
+      if (f) {
+        const heat = f.heat ?? 1;
+        z.burnTimer = Math.max(z.burnTimer, BURN_TIME * heat);
+        damageZombie(ctx, z, FIRE_ZOMBIE_DPS * heat * dt, s.player.actor.id, 0);
       }
     }
     for (const h of livingHumans(s)) {
-      if (!onFire(s.fires, h.actor.pos.x, h.actor.pos.y, viewLevel(h.actor))) continue;
-      h.body.health = Math.max(0, h.body.health - FIRE_HUMAN_DPS * dt);
+      const f = fireAt(s.fires, h.actor.pos.x, h.actor.pos.y, viewLevel(h.actor));
+      if (!f || shieldedByVehicle(ctx, h)) continue;
+      const heat = f.heat ?? 1;
+      h.burnTimer = Math.max(h.burnTimer ?? 0, HUMAN_BURN_TIME * heat);
+      h.body.health = Math.max(0, h.body.health - FIRE_HUMAN_DPS * heat * dt);
       if (h === s.player && s.tick % 60 === 0) message(ctx, 'You are burning! Get out of the fire!', 'danger');
       killHumanIfDead(ctx, h, 'Burned to death');
     }
+    burnVehicles(ctx, dt);
   }
   for (const z of s.zombies) {
     if (z.actor.dead || z.burnTimer <= 0) continue;
     z.burnTimer -= dt;
     damageZombie(ctx, z, BURN_DPS * dt, s.player.actor.id, 0);
+  }
+  for (const h of livingHumans(s)) {
+    if (!h.burnTimer || h.burnTimer <= 0) continue;
+    h.burnTimer = Math.max(0, h.burnTimer - dt);
+    h.body.health = Math.max(0, h.body.health - HUMAN_BURN_DPS * dt);
+    if (h === s.player && s.tick % 90 === 0) message(ctx, 'Your clothes are on fire!', 'danger');
+    killHumanIfDead(ctx, h, 'Burned to death');
   }
 }

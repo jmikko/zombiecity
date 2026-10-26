@@ -68,7 +68,7 @@ export interface ItemDef {
   emptyInto?: string;    // drinking leaves this item behind
   medical?: MedicalKind;
   wear?: WearStats;
-  throwable?: { kind: ThrowKind; range: number };
+  throwable?: { kind: ThrowKind; range: number; heat?: number }; // heat: fire intensity (Molotov = 1)
   repair?: number;       // fraction of max condition restored on the held weapon
   opener?: boolean;      // can opener
   reading?: ReadingStats;

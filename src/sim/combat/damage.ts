@@ -131,23 +131,49 @@ export function zombieWoundsHuman(ctx: SimContext, z: ZombieState, victim: Human
   killHumanIfDead(ctx, victim, `Killed by a ${def.name}`);
 }
 
-/** A human weapon hits another human. */
-export function weaponWoundsHuman(ctx: SimContext, attacker: Human, victim: Human, kind: WeaponKind, damage: number): void {
+/**
+ * Weapon damage units → human health, so weapons rank against people as they do against zombies
+ * (a shambler has 3 units): a 9mm chest hit takes ~65 of 100, a headshot kills outright.
+ */
+export const HUMAN_DAMAGE_SCALE = 28;
+/** Where a hit lands matters: heads and necks are lethal, hands and feet are not. */
+export const HIT_REGION_MULT: Record<BodyRegionId, number> = {
+  [BodyRegionId.Head]: 3, [BodyRegionId.Neck]: 2.5, [BodyRegionId.TorsoUpper]: 1.2, [BodyRegionId.TorsoLower]: 1,
+  [BodyRegionId.ArmLeft]: 0.6, [BodyRegionId.ArmRight]: 0.6, [BodyRegionId.HandLeft]: 0.4, [BodyRegionId.HandRight]: 0.4,
+  [BodyRegionId.LegLeft]: 0.7, [BodyRegionId.LegRight]: 0.7, [BodyRegionId.FootLeft]: 0.4, [BodyRegionId.FootRight]: 0.4,
+};
+/** Body shots: the firearm headshot roll decides the head separately. */
+const BODY_SHOT_REGIONS = REGION_ORDER.filter((r) => r !== BodyRegionId.Head);
+/** Share of the impact that still lands when clothing or armour stops the wound. */
+const BLOCKED_IMPACT = 0.35;
+
+/** A human weapon hits another human. `damage` is the weapon's raw damage (no headshot multiplier). */
+export function weaponWoundsHuman(
+  ctx: SimContext, attacker: Human, victim: Human, kind: WeaponKind, damage: number, headshot = false,
+): void {
   const rng = ctx.state.rng;
-  const regionId = rng.pick(REGION_ORDER);
+  const regionId = headshot ? BodyRegionId.Head : pickRegion(ctx, kind === 'FIREARM' ? BODY_SHOT_REGIONS : null);
+  let impact = damage * HUMAN_DAMAGE_SCALE * HIT_REGION_MULT[regionId];
+  if (victim === ctx.state.player) impact *= difficultyOf(ctx.state.settings).damageTakenMult;
   let type: WoundType | null = null;
   if (kind === 'FIREARM') type = 'DEEP_WOUND';
   else if (kind === 'BLADE') type = rng.chance(0.3) ? 'DEEP_WOUND' : 'LACERATION';
   else if (kind === 'BLUNT') type = rng.chance(0.1) ? 'FRACTURE' : rng.chance(0.3) ? 'LACERATION' : null;
-  if (type && rollProtection(ctx, victim, regionId, type)) type = null;
+  if (type && rollProtection(ctx, victim, regionId, type)) {
+    type = null;
+    impact *= BLOCKED_IMPACT;
+  }
   if (type) {
+    // The wound's own damage is part of the impact (and its floor).
+    const before = victim.body.health;
     inflictWound(victim.body, regionId, type, rng);
+    impact -= before - victim.body.health;
     ctx.bus.emit('WOUND_INFLICTED', { victimId: victim.actor.id, region: regionId, type, infectious: false });
   }
-  victim.body.health = Math.max(0, victim.body.health - damage * 6);
+  victim.body.health = Math.max(0, victim.body.health - Math.max(0, impact));
   faceToward(victim.actor, attacker.actor.pos.x, attacker.actor.pos.y);
   emitSound(ctx, victim.actor.pos, 'MELEE_HIT', attacker.actor.id);
-  if (victim === ctx.state.player) message(ctx, `You are hit by ${attacker.name}!`, 'danger');
+  if (victim === ctx.state.player) message(ctx, `${attacker.name} hits your ${REGION_NAMES[regionId].toLowerCase()}!`, 'danger');
   for (const n of ctx.state.npcs) {
     if (n !== victim || attacker !== ctx.state.player || n.hostile) continue;
     if (n.companion) { message(ctx, `${n.name}: "Hey! Watch where you swing!"`, 'warn'); continue; }
