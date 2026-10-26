@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { quietSim, run, placePlayer, give } from './helpers/sim_helpers';
+import { quietSim, run, placePlayer, give, addZombie } from './helpers/sim_helpers';
 import { createNpc } from '../src/sim/spawn_entities';
 import { weaponWoundsHuman } from '../src/sim/combat/damage';
 import { igniteArea, updateHazards } from '../src/sim/entities/throwables';
@@ -142,4 +142,26 @@ describe('fire against people and vehicles', () => {
     expect(furnitureDef(molotov.state.world.get('furnitureId', 20, 25, 0))?.key).toBe('CAR');
     expect(molotov.state.furnitureHp['20,25,0']).toBeLessThan(80);
   });
+
+  it('fire chars living and dead bodies, thermite faster; untouched bodies stay clean', () => {
+    const sim = quietSim();
+    const walker = addZombie(sim, 6.5, 4.5);
+    const corpse = addZombie(sim, 7.5, 4.5);
+    corpse.actor.dead = true;
+    const bystander = addZombie(sim, 14.5, 4.5);
+    igniteArea(sim, 7, 4, 0);
+    for (let i = 0; i < 3 * 60; i++) updateHazards(sim, 1 / 60);
+    expect(corpse.scorch).toBeGreaterThan(0.4);
+    expect(walker.scorch).toBeGreaterThan(0.4);
+    expect(bystander.scorch ?? 0).toBe(0);
+    for (let i = 0; i < 6 * 60; i++) updateHazards(sim, 1 / 60);
+    expect(corpse.scorch).toBe(1);
+
+    const hot = quietSim();
+    const npc = createNpc(hot.state, { x: 6.5, y: 4.5, z: 0 }, 'CAUTIOUS_NEUTRAL');
+    igniteArea(hot, 6, 4, 0, ITEMS.get('ThermiteGrenade')!.throwable!.heat!);
+    for (let i = 0; i < 60; i++) updateHazards(hot, 1 / 60);
+    expect(npc.scorch).toBeGreaterThan(0.6);
+  });
 });
+

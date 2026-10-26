@@ -16,7 +16,7 @@ import { shadowScreen, type Sun } from './light/shadows';
 import { CharacterArt, LAYERS, type Layer } from './art/character_art';
 import { weaponArtFor, type WeaponArt } from './art/weapon_art';
 import { advancePhase, canonicalDir, dir8, selectPose, swingProgress, type PoseFrame } from './anim/pose';
-import { humanLook, zombieLook, NPC_SHIRTS, PLAYER_SHIRT, type Appearance } from './anim/looks';
+import { charColor, humanLook, zombieLook, NPC_SHIRTS, PLAYER_SHIRT, type Appearance } from './anim/looks';
 import { ATTACK_WINDUP } from '../sim/ai/zombie_modes';
 import { rotateVector, rotatedDepthKey, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
@@ -101,7 +101,7 @@ export class ActorLayer {
         zombie: true, crawler: def.permanentlyProne && !z.actor.dead, swing: -1, lunge,
         firearm: 'none', carrying: false, screaming: z.ai.mode === 'SCREAM',
       });
-      this.paint(v, z.actor, pose, 'none', lightAt, angle);
+      this.paint(v, z.actor, pose, 'none', lightAt, angle, z.scorch ?? 0);
       if (z.ai.mode === 'SCREAM') v.extra.circle(0, -48, 14).stroke({ width: 2, color: 0xffe066, alpha: 0.6 });
     }
     if (s.vehicles) {
@@ -209,7 +209,7 @@ export class ActorLayer {
     const firearm = w.kind !== 'FIREARM' ? 'none' : (kind === 'shotgun' || kind === 'rifle' || kind === 'machinegun' || kind === 'bow' || kind === 'crossbow') ? 'long' : 'pistol';
     const carrying = isPlayer && !!(h as { carrying?: unknown }).carrying;
     const pose = this.pose(v, a, { zombie: false, crawler: false, swing: sw.progress, lunge: -1, firearm, carrying, screaming: false });
-    this.paint(v, a, pose, a.dead ? 'none' : kind, lightAt, angle);
+    this.paint(v, a, pose, a.dead ? 'none' : kind, lightAt, angle, h.scorch ?? 0);
     const g = v.extra;
     if (look.marker !== null && !a.dead) g.ellipse(0, 0, 10, 5).stroke({ width: 1.5, color: look.marker, alpha: 0.7 });
     if (isPlayer && !a.dead && a.stance !== 'PRONE') {
@@ -225,7 +225,7 @@ export class ActorLayer {
     }
   }
 
-  private paint(v: View, a: Actor, pf: PoseFrame, weapon: WeaponArt, lightAt: ActorLight, angle: ViewAngle): void {
+  private paint(v: View, a: Actor, pf: PoseFrame, weapon: WeaponArt, lightAt: ActorLight, angle: ViewAngle, scorch: number): void {
     const sp = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, angle);
     v.root.x = sp.x;
     v.root.y = sp.y;
@@ -250,7 +250,7 @@ export class ActorLayer {
     for (const l of LAYERS) {
       const g = v.parts[l];
       g.context = this.art.layer(look, pf.pose, pf.frame, cd.dir, l);
-      g.tint = mul(colors[l]);
+      g.tint = mul(charColor(colors[l], scorch));
     }
     const front = this.art.weaponFront(look, pf.pose, pf.frame, cd.dir);
     const wctx = this.art.weapon(look, pf.pose, pf.frame, cd.dir, weapon);

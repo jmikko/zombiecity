@@ -1,7 +1,8 @@
 import type { Vec2 } from '../../core/types';
 import type { SimContext } from '../context';
 import { emitSound, message } from '../context';
-import type { Fire, Human, NoiseMaker, PlayerState } from '../game_state';
+import type { Fire, GameState, Human, NoiseMaker, PlayerState } from '../game_state';
+import type { Actor } from './actor';
 import { allocId, livingHumans } from '../game_state';
 import { ITEMS } from '../../data/items_registry';
 import { countOf, removeItem } from './inventory';
@@ -29,6 +30,8 @@ export const HUMAN_BURN_TIME = 5;
 export const HUMAN_BURN_DPS = 4;
 /** Instant scorch per heat above 1 (thermite) on everyone inside the patch when it ignites. */
 export const FLASH_DAMAGE = 15;
+/** Charring per sim second in Molotov-grade fire (× heat); half that while still burning after. Bodies too. */
+export const SCORCH_RATE = 0.15;
 
 /** Where a throw lands: stops just short of walls / closed doors; glass windows shatter. */
 export function landingPoint(ctx: SimContext, ox: number, oy: number, tx: number, ty: number, z: number): Vec2 {
@@ -113,6 +116,9 @@ export function igniteArea(ctx: SimContext, cx: number, cy: number, z: number, h
   }
   if (heat <= 1) return;
   const flash = FLASH_DAMAGE * (heat - 1);
+  for (const b of bodies(s)) {
+    if (fireAt(lit, b.actor.pos.x, b.actor.pos.y, viewLevel(b.actor))) b.scorch = Math.min(1, (b.scorch ?? 0) + 0.2 * (heat - 1));
+  }
   for (const zz of s.zombies) {
     if (!zz.actor.dead && fireAt(lit, zz.actor.pos.x, zz.actor.pos.y, viewLevel(zz.actor))) {
       damageZombie(ctx, zz, flash / HUMAN_DAMAGE_SCALE, s.player.actor.id, 0);
@@ -127,6 +133,22 @@ export function igniteArea(ctx: SimContext, cx: number, cy: number, z: number, h
 
 function fireAt(fires: Fire[], x: number, y: number, z: number): Fire | undefined {
   return fires.find((f) => f.x === Math.floor(x) && f.y === Math.floor(y) && f.z === z);
+}
+
+/** Everyone fire can char: zombies and humans, living or dead. */
+function bodies(s: GameState): { actor: Actor; scorch?: number }[] {
+  return [...s.zombies, s.player, ...s.npcs];
+}
+
+/** Fire chars whoever lies or stands in it; living bodies keep charring while they burn. */
+function scorchBodies(s: GameState, dt: number): void {
+  for (const b of bodies(s)) {
+    if ((b.scorch ?? 0) >= 1 || (b as Human).inVehicleId != null) continue;
+    const f = s.fires.length > 0 ? fireAt(s.fires, b.actor.pos.x, b.actor.pos.y, viewLevel(b.actor)) : undefined;
+    const burning = !b.actor.dead && ((b as { burnTimer?: number }).burnTimer ?? 0) > 0;
+    const rate = f ? SCORCH_RATE * (f.heat ?? 1) : burning ? SCORCH_RATE * 0.5 : 0;
+    if (rate > 0) b.scorch = Math.min(1, (b.scorch ?? 0) + rate * dt);
+  }
 }
 
 /** Occupants of an intact vehicle are shielded; once the body burns through, they are not. */
@@ -149,6 +171,7 @@ export function updateHazards(ctx: SimContext, dt: number): void {
     }
   }
   s.noiseMakers = s.noiseMakers.filter((nm) => nm.delay > 0 || nm.remaining > 0);
+  scorchBodies(s, dt);
   if (s.fires.length > 0) {
     for (const f of s.fires) f.remaining -= dt;
     s.fires = s.fires.filter((f) => f.remaining > 0);

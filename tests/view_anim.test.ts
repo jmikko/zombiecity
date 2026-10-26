@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { advancePhase, canonicalDir, dir8, phaseFrame, selectPose, swingProgress, FRAME_COUNTS, type PoseInput } from '../src/view/anim/pose';
 import { skeleton, project, BUILDS } from '../src/view/anim/skeleton';
-import { humanLook, zombieLook } from '../src/view/anim/looks';
+import { charColor, humanLook, zombieLook } from '../src/view/anim/looks';
 
 const base: PoseInput = {
   zombie: false, crawler: false, dead: false, lying: false, stance: 'STAND', speed: 0, phase: 0,
@@ -109,5 +109,18 @@ describe('appearance', () => {
     expect(shirts.size).toBeGreaterThan(4);
     expect(zombieLook(3, 'BRUTE', 0x9aa37e).build).toBe('BRUTE');
     expect(zombieLook(3, 'BRUTE', 0x9aa37e).zombie).toBe(true);
+  });
+});
+
+describe('fire-charred bodies', () => {
+  const rgb = (c: number): number[] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  it('leaves unburnt colours alone and darkens toward brown, then near black', () => {
+    expect(charColor(0xd8b48c, 0)).toBe(0xd8b48c);
+    const [r, g, b] = rgb(charColor(0xd8b48c, 0.4));
+    expect(r).toBeGreaterThan(g);             // brown, not grey
+    expect(g).toBeGreaterThan(b);
+    expect(r).toBeLessThan(0xd8);
+    const full = rgb(charColor(0xffffff, 1));
+    expect(Math.max(...full)).toBeLessThanOrEqual(0x1c);
   });
 });

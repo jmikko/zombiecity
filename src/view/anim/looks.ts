@@ -35,6 +35,21 @@ export function grime(c: number, amount: number): number {
   return (mix((c >> 16) & 255, 0x5a) << 16) | (mix((c >> 8) & 255, 0x52) << 8) | mix(c & 255, 0x44);
 }
 
+const CHAR_BROWN = 0x5a3a22;
+const CHAR_BLACK = 0x1a1410;
+
+/** Fire-charred colour: lightly scorched bodies turn brown, fully burnt ones near black (scorch 0..1). */
+export function charColor(c: number, scorch: number): number {
+  if (scorch <= 0) return c;
+  const s = Math.min(1, scorch);
+  const ch = (v: number, k: number): number => {
+    const target = ((CHAR_BROWN >> k) & 255) + (((CHAR_BLACK >> k) & 255) - ((CHAR_BROWN >> k) & 255)) * s;
+    const from = (v >> k) & 255;
+    return Math.round(from + (target - from) * Math.min(1, s * 1.4));
+  };
+  return (ch(c, 16) << 16) | (ch(c, 8) << 8) | ch(c, 0);
+}
+
 export function humanLook(id: number, shirt: number | null, marker: number | null): Appearance {
   const h = actorHash(id);
   return {

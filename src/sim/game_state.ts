@@ -87,6 +87,7 @@ export interface Human {
   inVehicleId: number | null;
   carryBonus?: number;
   burnTimer?: number;        // > 0 while on fire (sim seconds)
+  scorch?: number;           // 0..1 how charred the body is by fire (render only)
 }
 
 /** Furniture lifted with G: travels with the player, container contents included. */
@@ -171,6 +172,7 @@ export interface ZombieState {
   shoveDecay: number;
   corpseAge: number;
   burnTimer: number;         // > 0 while on fire (sim seconds)
+  scorch?: number;           // 0..1 how charred the body is by fire (render only)
 }
 
 export interface Horde {
