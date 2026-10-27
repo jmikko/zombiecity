@@ -28,7 +28,7 @@ export function interceptSosBroadcast(ctx: SimContext, forcedTile?: Vec2): SosMi
   if (!forcedTile) {
     if (state.buildings && state.buildings.length > 0) {
       // Pick an existing building
-      const b = state.buildings[state.rng.int(0, state.buildings.length)];
+      const b = state.rng.pick(state.buildings);
       sx = Math.floor((b.rect.x0 + b.rect.x1) / 2);
       sy = Math.floor((b.rect.y0 + b.rect.y1) / 2);
     } else {
@@ -113,6 +113,8 @@ export function attachRadioSos(ctx: SimContext): void {
     if (e.actorId !== ctx.state.player.actor.id) return;
     if (ctx.state.rng.chance(0.35)) {
       interceptSosBroadcast(ctx);
+    } else if (!ctx.state.campaign) {
+      message(ctx, 'Only static right now. Distress calls come through now and then: try again later, and listen at dawn (06:00–09:00) for the emergency broadcast.', 'info');
     }
   });
 }
