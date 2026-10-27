@@ -46,7 +46,7 @@ export const INFRA_STEP_DEFS: Record<InfraStep, StepDef> = {
       ],
       build: [
         'Find a Generator in hardware stores, garages and workshops. It is heavy (22 kg).',
-        'Use it from your inventory to set it down on the free floor tile you are facing.',
+        'Click Set down in your inventory, then click a free floor tile near you. The yellow circle shows the 12 tiles it will power.',
         'Fuel it: press F on it with Gasoline in your inventory. Each can adds 50 % fuel.',
       ],
       use: [
@@ -59,11 +59,11 @@ export const INFRA_STEP_DEFS: Record<InfraStep, StepDef> = {
   SOLAR_POWER: {
     title: 'Solar Panels — Silent Daytime Power',
     category: 'Base Building',
-    instruction: 'Take the supplies, face the tile where you want the panel (next to the shelter kitchen is ideal) and click [☀️ Install Solar Panel], or Use the Solar Panel from your inventory.',
-    hint: 'Mount a panel beside your kitchen: the fridge and stove stay powered all day for free, and nothing hears it.',
+    instruction: 'Take the supplies and click [☀️ Install Solar Panel]. A ghost panel follows your mouse with a yellow circle: that circle is the area it will power. Click a free spot right next to the shelter so the circle covers the kitchen.',
+    hint: 'Power is not plugged in anywhere: whatever is inside the yellow 5-tile circle has electricity. Out of range? Carry it further with Copper Wire (next page).',
     target: 1,
     guide: {
-      what: 'A solar panel is a power source that never needs fuel. While the sun is up it powers everything within 5 tiles, and it can feed a Copper Wire line to carry that power further.',
+      what: 'A solar panel is a power source that never needs fuel. From 06:00 to 19:00 everything inside the 5-tile circle around it has electricity (lamps, fridges, freezers, electric stoves), and it feeds any Copper Wire node within 8 tiles.',
       why: [
         'Completely silent. Unlike a generator it never attracts zombies.',
         'No gasoline to find, carry or siphon. Ever.',
@@ -71,34 +71,37 @@ export const INFRA_STEP_DEFS: Record<InfraStep, StepDef> = {
       ],
       build: [
         'Find Solar Panels in hardware stores (4.5 kg each).',
-        'Face the tile where you want it and Use it from your inventory. The installation is permanent: it cannot be picked up again, so choose the spot carefully.',
+        'Click Install solar in your inventory, then click a free floor tile within reach. Green means it fits there, red says why not. Right-click or Esc cancels.',
+        'The installation is permanent: it cannot be picked up again, so choose the spot carefully.',
       ],
       use: [
-        'There is nothing to switch on. During daylight everything within 5 tiles is powered.',
-        'Lay Copper Wire within 8 tiles of the panel to carry its power further (next page).',
+        'There is nothing to switch on. While the sun is up the 5-tile circle around the panel is powered.',
+        'Face the panel to check it: the bottom bar says whether it is producing.',
+        'Is the house further than 5 tiles away? Lay Copper Wire from the panel to the house (next page).',
       ],
     },
   },
   WIRE_GRID: {
     title: 'Copper Wire — Power Lines',
     category: 'Base Building',
-    instruction: 'Stand within 8 tiles of your solar panel (or 12 tiles of the running generator), face a tile and click [🔌 Lay Copper Wire Node]. Walk up to 8 tiles further and lay another to extend the line.',
-    hint: 'Keep the noisy generator in a shed far from your bed and wire its power home: the zombies its hum attracts gather at the shed, not at your door.',
+    instruction: 'Click [🔌 Lay Copper Wire Node] and click a tile within 8 tiles of your solar panel: a cable appears and glows yellow when power flows. Keep laying nodes, each within 8 tiles of the last, until the last one stands inside the shelter. Every room inside its yellow 5-tile circle now has power.',
+    hint: 'You never wire into the house itself: the house is "connected" when the last node of the line stands inside it (or right against it), so the rooms you want are in its 5-tile circle.',
     target: 1,
     guide: {
-      what: 'Each Copper Wire Spool installs one wire node, a relay on a power line. A node is live when it is within 12 tiles of a running generator, or within 8 tiles of a solar panel or another live node. Every live node powers everything within 5 tiles around it.',
+      what: 'Copper Wire carries power from a source to where you need it. Each spool installs one node, a relay post. Nodes link by cable to every source or node within 8 tiles, and a node with power lights up the 5-tile circle around it, exactly like a solar panel does.',
       why: [
-        'Carry power to places a generator or panel cannot reach: another building or the far end of a large base.',
-        'Keep the generator far from where you sleep and still have lights at home.',
+        'Carry power to places a generator or panel cannot reach: into a house, to another building or the far end of a large base.',
+        'Keep the noisy generator in a shed far from your bed and still have lights at home.',
         'Combine sources: solar panels by day and a generator at night can feed the same line.',
       ],
       build: [
-        'Copper Wire Spools come from hardware stores. They are light and stack, and one spool makes one node.',
-        'Face a tile and Use the spool from your inventory (or the button below). Nodes are permanent.',
-        'Plan the chain: keep each node within 8 tiles of the previous one, and start the first one near a power source.',
+        'How to wire a house: 1) put a solar panel (or a running generator) outside. 2) Lay a node within 8 tiles of it: a cable appears between them. 3) Keep laying nodes toward the house, each within 8 tiles of the previous one. 4) Put the last node inside the house, near the kitchen.',
+        'While placing, the ghost shows its 5-tile power circle and dashed cables to every node it will link to; yellow circles show what already has power.',
+        'Copper Wire Spools come from hardware stores. They are light and stack, and one spool makes one node. Nodes are permanent.',
       ],
       use: [
-        'There is nothing to switch on. While a source runs, power flows along the whole chain at once.',
+        'There is nothing to switch on. While a source runs, power flows along the whole line at once and the cables glow.',
+        'Face a node to check it: the bottom bar says "powered" or what it is missing.',
         'When the generator stops or the sun sets, the line goes dead with it.',
       ],
     },

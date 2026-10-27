@@ -3,7 +3,8 @@ import type { Simulation } from '../sim/sim_loop';
 import { worldToRotatedScreen, type ViewAngle } from './view_rotation';
 import { furnitureByKey, furnitureDef } from '../data/furniture_registry';
 import { STRUCTURES } from '../data/structures_registry';
-import { WIRE_REACH, wireLinked } from '../sim/entities/wiring';
+import { POWER_PROPAGATION_RADIUS, WIRE_REACH, powerAreas, wireLinked } from '../sim/entities/wiring';
+import { GENERATOR_RADIUS } from '../sim/world/environment';
 import type { PlaceAt, PlaceWhat } from '../sim/entities/placement';
 import { drawSolarPanel, drawWirePost } from './wire_layer';
 import type { PlacingView } from './placement_mode';
@@ -39,6 +40,11 @@ export class BuildOverlay {
     const c = [sp(at.x, at.y), sp(at.x + 1, at.y), sp(at.x + 1, at.y + 1), sp(at.x, at.y + 1)];
     g.poly(c.flatMap((q) => [q.x, q.y])).fill({ color, alpha: 0.22 }).stroke({ width: 2, color, alpha: 0.8 });
     const m = sp(at.x + 0.5, at.y + 0.5);
+    if (what.kind === 'WIRE' || what.kind === 'SOLAR' || what.kind === 'GENERATOR') {
+      // Power coverage: what already has electricity (yellow) and what the new piece would power.
+      for (const a of powerAreas(sim.state)) if (a.generator || a.z === at.z) this.ring(a.x, a.y, a.r, at.z, angle, 0xffd34a, 0.08, 0.45);
+      this.ring(at.x + 0.5, at.y + 0.5, what.kind === 'GENERATOR' ? GENERATOR_RADIUS : POWER_PROPAGATION_RADIUS, at.z, angle, color, 0.1, 0.9);
+    }
     if (what.kind === 'WIRE' || what.kind === 'SOLAR') {
       if (!pl.problem) this.cablePreview(sim, at, angle);
       if (what.kind === 'SOLAR') drawSolarPanel(this.ghost, m.x, m.y, false);
@@ -57,6 +63,17 @@ export class BuildOverlay {
     } else if (what.kind === 'TILL') {
       this.ghost.poly(c.flatMap((q) => [q.x + (m.x - q.x) * 0.25, q.y + (m.y - q.y) * 0.25])).fill(0x6a4a2a);
     }
+  }
+
+  /** A ground circle of radius r tiles around world point (x, y), as the iso view projects it. */
+  private ring(x: number, y: number, r: number, z: number, angle: ViewAngle, color: number, fill: number, line: number): void {
+    const pts: number[] = [];
+    for (let i = 0; i < 48; i++) {
+      const t = (i / 48) * Math.PI * 2;
+      const q = worldToRotatedScreen(x + Math.cos(t) * r, y + Math.sin(t) * r, z, angle);
+      pts.push(q.x, q.y);
+    }
+    this.g.poly(pts).fill({ color, alpha: fill }).stroke({ width: 1.5, color, alpha: line });
   }
 
   /** Dashed copper lines to every node the new one would link to. */

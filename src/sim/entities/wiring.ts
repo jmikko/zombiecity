@@ -55,16 +55,30 @@ export function isWiredPowered(state: GameState, x: number, y: number, z = 0): b
   if (!state.wireNodes || state.wireNodes.length === 0) return false;
   for (const idx of poweredNodes(state)) {
     const pn = state.wireNodes[idx]!;
-    if (Math.hypot(pn.x - x, pn.y - y) <= POWER_PROPAGATION_RADIUS && Math.abs(pn.z - z) <= 1) return true;
+    if (Math.hypot(pn.x + 0.5 - x, pn.y + 0.5 - y) <= POWER_PROPAGATION_RADIUS && Math.abs(pn.z - z) <= 1) return true;
   }
   return false;
+}
+
+/** A circle that has electricity: around a running generator, or a live wire node / solar panel. */
+export interface PowerArea { x: number; y: number; z: number; r: number; generator: boolean }
+
+/** Every powered circle right now (centres in world tiles). Anything inside one has electricity. */
+export function powerAreas(state: GameState): PowerArea[] {
+  const out: PowerArea[] = state.env.generators.filter((g) => g.on && g.fuel > 0)
+    .map((g) => ({ x: g.x + 0.5, y: g.y + 0.5, z: g.z, r: GENERATOR_RADIUS, generator: true }));
+  for (const i of poweredNodes(state)) {
+    const n = state.wireNodes[i]!;
+    out.push({ x: n.x + 0.5, y: n.y + 0.5, z: n.z, r: POWER_PROPAGATION_RADIUS, generator: false });
+  }
+  return out;
 }
 
 /** HUD name for a placed node: what it is and whether it carries power right now. */
 export function wireNodeLabel(state: GameState, index: number): string {
   const on = poweredNodes(state).has(index);
-  if (state.wireNodes[index]?.isSolar) return `Solar panel (${on ? 'producing power' : 'no sun right now'})`;
-  return `Copper wire node (${on ? 'powered' : 'no power: link it within 8 tiles of a generator, solar panel or live node'})`;
+  if (state.wireNodes[index]?.isSolar) return `Solar panel (${on ? 'producing: powers 5 tiles around it and any wire within 8' : 'no sun right now'})`;
+  return `Copper wire node (${on ? 'powered: lamps and appliances within 5 tiles have electricity' : 'no power: link it within 8 tiles of a generator, solar panel or live node'})`;
 }
 
 /** The tile directly in front of the human (never the one they stand on). */

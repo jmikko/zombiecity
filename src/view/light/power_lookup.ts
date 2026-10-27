@@ -1,32 +1,23 @@
 import type { GameState } from '../../sim/game_state';
-import { gridPowered, isPowered } from '../../sim/world/environment';
+import { gridPowered } from '../../sim/world/environment';
+import { powerAreas } from '../../sim/entities/wiring';
 
 /**
- * Per-rebuild "does this room have power?" test for lamp light at night. While
- * the grid is up every building is lit; afterwards only those near a running
- * generator or powered wiring. isPowered walks the wire graph (O(n²)), so the
- * answer is memoised per building id for the duration of one rebuild.
+ * Per-rebuild "does this tile have power?" test for lamp light at night. While the
+ * grid is up every building is lit; afterwards only tiles inside a power circle
+ * (running generator, live wire node or solar panel), exactly as appliances use it.
+ * The circles are gathered once per rebuild, so each tile is a few distance checks.
  */
 export function poweredLookup(state: GameState, lamp: number): (x: number, y: number, z: number) => boolean {
   if (lamp <= 0) return () => false;
   if (gridPowered(state.env, state.clock.totalSeconds)) return () => true;
-  const anySource = state.env.generators.some((g) => g.on && g.fuel > 0) || (state.wireNodes?.length ?? 0) > 0;
-  if (!anySource) return () => false;
-  const memo = new Map<number, boolean>();
-  return (x, y, z) => {
-    const b = state.world.get('buildingId', x, y, z);
-    let v = memo.get(b);
-    if (v === undefined) {
-      v = isPowered(state, x + 0.5, y + 0.5);
-      if (b !== 0) memo.set(b, v);
-    }
-    return v;
-  };
+  const areas = powerAreas(state);
+  if (areas.length === 0) return () => false;
+  return (x, y, z) => areas.some((a) => (a.generator || Math.abs(a.z - z) <= 1) && Math.hypot(a.x - x - 0.5, a.y - y - 0.5) <= a.r);
 }
 
-/** Changes whenever lamps could switch on or off (grid failure, generators, wiring). */
+/** Changes whenever lamps could switch on or off (grid failure, generators, wiring, sunrise / sunset). */
 export function powerSignature(state: GameState): string {
   if (gridPowered(state.env, state.clock.totalSeconds)) return 'grid';
-  const gens = state.env.generators.filter((g) => g.on && g.fuel > 0).map((g) => `${g.x},${g.y}`).join(';');
-  return `${gens}|${state.wireNodes?.length ?? 0}`;
+  return powerAreas(state).map((a) => `${a.x},${a.y},${a.z}`).join(';');
 }

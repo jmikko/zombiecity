@@ -202,7 +202,7 @@ export const STEP_DEFS: Record<TutorialStep, StepDef> = {
   CRAFTING_BUILDING: {
     title: 'Crafting & Moving Furniture',
     category: 'Carpentry',
-    instruction: 'Open Inventory (I) to craft items (e.g. Spiked Bat, Splint, or Crate with hammer/nails/planks), and press G to lift and reposition furniture.',
+    instruction: 'Open Inventory (I) to craft items (Spiked Bat, Splint) or build: pick a Crate or anything in the Build list, then click a green spot (walls and fences snap to tile edges). Press G to lift furniture and click where to put it down.',
     hint: 'You can lift crates, beds, and barricade doorways with heavy furniture to delay break-ins.',
     target: 1,
   },
@@ -217,7 +217,7 @@ export const STEP_DEFS: Record<TutorialStep, StepDef> = {
   WILDERNESS: {
     title: 'Farming, Trapping & Foraging',
     category: 'Wilderness',
-    instruction: 'Use a trowel to till soil, sow seeds, and water plots. Place animal traps in grass to catch game.',
+    instruction: 'Use the trowel, seeds and watering can from your inventory, then click the grass or plot tile to till, sow and water. Traps are set the same way: Use, then click a spot.',
     hint: 'Farming and foraging provide renewable food for long-term survival when canned goods run dry.',
     target: 1,
   },

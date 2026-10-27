@@ -8,6 +8,7 @@ import { isWiredPowered, updateElectrifiedFences, placeWireNode, wireNodeLabel }
 import { isPowered } from '../src/sim/world/environment';
 import { fillBottles, waterSource } from '../src/sim/entities/food';
 import { furnitureByKey } from '../src/data/furniture_registry';
+import { poweredLookup, powerSignature } from '../src/view/light/power_lookup';
 import { findInteractable, interact } from '../src/sim/entities/interactions';
 import { isProne } from '../src/sim/entities/actor';
 
@@ -192,8 +193,25 @@ describe('placing wire nodes and solar panels', () => {
     sim.state.player.actor.facing = { x: -1, y: 0 };
     expect(placeWireNode(sim, sim.state.player, false)).toBe(true);
     expect(countOf(sim.state.player.inventory.items, 'CopperWire')).toBe(2);
-    expect(wireNodeLabel(sim.state, 0)).toMatch(/^Solar panel \(producing power\)/);
-    expect(wireNodeLabel(sim.state, 1)).toMatch(/^Copper wire node \(powered\)/);
+    expect(wireNodeLabel(sim.state, 0)).toMatch(/^Solar panel \(producing: powers 5 tiles/);
+    expect(wireNodeLabel(sim.state, 1)).toMatch(/^Copper wire node \(powered: lamps/);
   });
 });
 
+
+describe('wiring a house', () => {
+  it('powers exactly the tiles inside the 5-tile circle of the last live node', () => {
+    const sim = quietSim();
+    sim.state.env.powerOffAt = 0;                      // grid is dead
+    const kitchen = { x: 14, y: 12, z: 0 };
+    expect(poweredLookup(sim.state, 1)(kitchen.x, kitchen.y, 0)).toBe(false);
+    sim.state.wireNodes.push({ x: 2, y: 12, z: 0, isSolar: true });   // panel far outside
+    expect(poweredLookup(sim.state, 1)(kitchen.x, kitchen.y, 0)).toBe(false);
+    const before = powerSignature(sim.state);
+    sim.state.wireNodes.push({ x: 9, y: 12, z: 0 }, { x: 13, y: 13, z: 0 });  // chain into the house
+    const lit = poweredLookup(sim.state, 1);
+    expect(lit(kitchen.x, kitchen.y, 0)).toBe(true);
+    expect(lit(19, 13, 0)).toBe(false);                // beyond 5 tiles of the last node
+    expect(powerSignature(sim.state)).not.toBe(before);
+  });
+});
