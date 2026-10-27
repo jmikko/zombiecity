@@ -8,6 +8,8 @@ import { viewLevel } from '../entities/actor';
 import { wake } from '../entities/rest_and_light';
 import { isBleeding } from '../entities/body_health';
 import { transferItem } from '../entities/inventory';
+import { ITEMS } from '../../data/items_registry';
+import { eatItem } from '../entities/food';
 
 export const GUARD_RADIUS = 6;
 export const WATCH_RADIUS = 12;
@@ -18,6 +20,14 @@ export function hasCarryCompanion(state: GameState): boolean {
   return state.npcs.some((n) => n.companion && !n.actor.dead && n.order === 'CARRY');
 }
 
+/** The player-built crate (or else any container) nearest the player, within 12 tiles. */
+function nearestCrate(state: GameState): GameState['containers'][number] | undefined {
+  const p = state.player.actor;
+  const near = state.containers.filter((c) => c.z === p.level && dist(p.pos.x, p.pos.y, c.x + 0.5, c.y + 0.5) <= 12)
+    .sort((a, b) => Number(b.name === 'Crate') - Number(a.name === 'Crate') || dist(p.pos.x, p.pos.y, a.x, a.y) - dist(p.pos.x, p.pos.y, b.x, b.y));
+  return near[0];
+}
+
 export function setCompanionOrder(
   ctx: SimContext,
   n: NpcState,
@@ -25,13 +35,18 @@ export function setCompanionOrder(
   targetTile?: Vec3,
   targetCrateId?: number,
 ): void {
+  if (order === 'LOOT_BUILDING') {
+    const crate = targetCrateId !== undefined ? ctx.state.containers.find((c) => c.id === targetCrateId) : nearestCrate(ctx.state);
+    if (!crate) { message(ctx, `${n.name}: "Stash it where? Build a crate first (Inventory → Build crate)."`, 'warn'); return; }
+    n.targetCrateId = crate.id;
+  }
   n.order = order;
   if (order === 'GUARD_AREA') {
-    n.guardPoint = targetTile ? { ...targetTile } : { ...n.actor.pos, z: n.actor.level };
-    message(ctx, `${n.name}: "Guarding this area (radius ${GUARD_RADIUS})."`);
+    const p = ctx.state.player.actor;
+    n.guardPoint = targetTile ? { ...targetTile } : { x: p.pos.x, y: p.pos.y, z: p.level };
+    message(ctx, `${n.name}: "Guarding this spot. I'll fight anything within ${GUARD_RADIUS} tiles."`);
   } else if (order === 'LOOT_BUILDING') {
-    n.targetCrateId = targetCrateId;
-    message(ctx, `${n.name}: "Looting nearby containers into the crate."`);
+    message(ctx, `${n.name}: "Taking everything I carry to the crate."`);
   } else if (order === 'WATCH') {
     message(ctx, `${n.name}: "I'll keep watch while you sleep."`);
   } else if (order === 'CARRY') {
@@ -51,6 +66,10 @@ export function updateCompanion(
   dtGame: number,
 ): void {
   if (!n.companion || n.actor.dead) return;
+
+  // Companions eat and drink from their own pack (hand them supplies with Swap items).
+  if (n.vitals.hunger > 50) companionMeal(ctx, n, 'hunger');
+  if (n.vitals.thirst > 50) companionMeal(ctx, n, 'thirst');
 
   // Morale simulation
   n.morale ??= 80;
@@ -97,3 +116,18 @@ export function updateCompanion(
     }
   }
 }
+
+/** Eat (or drink) the most filling ready-to-eat item in the companion's pack; no cans, raw or tainted food. */
+function companionMeal(ctx: SimContext, n: NpcState, need: 'hunger' | 'thirst'): void {
+  let best: string | null = null;
+  let gain = 0;
+  for (const st of n.inventory.items) {
+    const d = ITEMS.get(st.itemId);
+    if (!d?.food || d.needsOpener || d.cookInto || st.itemId === 'TaintedWater') continue;
+    const g = -d.food[need];
+    if (g > gain) { gain = g; best = st.itemId; }
+  }
+  if (best && eatItem(ctx, n, best) && n.vitals[need] > 60) message(ctx, `${n.name} is still ${need === 'hunger' ? 'hungry' : 'thirsty'}: give them more ${need === 'hunger' ? 'food' : 'water'}.`, 'warn');
+  else if (!best && ctx.state.tick % 3600 === 0) message(ctx, `${n.name}: "I'm ${need === 'hunger' ? 'starving' : 'parched'}. Give me some ${need === 'hunger' ? 'food' : 'water'}!"`, 'warn');
+}
+

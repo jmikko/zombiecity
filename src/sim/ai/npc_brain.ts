@@ -176,6 +176,11 @@ function think(ctx: SimContext, n: NpcState, dt: number): void {
       return;
     }
   }
+  const crate = n.companion && n.order === 'LOOT_BUILDING' ? ctx.state.containers.find((c) => c.id === n.targetCrateId) : undefined;
+  if (crate && n.inventory.items.length > 0 && dist(a.pos.x, a.pos.y, crate.x + 0.5, crate.y + 0.5) > 2) {
+    goTo(ctx, n, crate.x, crate.y, crate.z, 'WALK', dt);   // stashing: carry the pack to the crate
+    return;
+  }
   if (n.hostile && n.alert) {
     // A gang member reported the player: go and look.
     setMode(ctx, n, 'PATROL');

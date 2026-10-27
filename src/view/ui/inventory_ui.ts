@@ -17,6 +17,8 @@ import { placeWhatForItem, type PlaceWhat } from '../../sim/entities/placement';
 import { structureShortfall } from '../../sim/entities/building';
 import { STRUCTURES, type StructureId } from '../../data/structures_registry';
 import { canTrade } from '../../sim/ai/npc_trade';
+import { isVehicleUnlocked } from '../../sim/entities/vehicle';
+import { renderVehicle } from './vehicle_view';
 import { el, esc, setHtml, onAction } from './dom';
 
 /** I: inventory + container looting; T: NPC barter window. */
@@ -24,6 +26,7 @@ export class InventoryUi {
   readonly root: HTMLElement;
   containerId: number | null = null;
   npcId: number | null = null;
+  private vehicleId: number | null = null;
   private give: ItemStack[] = [];
   private take: ItemStack[] = [];
 
@@ -40,6 +43,16 @@ export class InventoryUi {
     this.containerId = containerId;
     this.npcId = null;
     this.root.classList.add('open');
+  }
+
+  /** Open on containers the player searches, and on the panel of a vehicle they inspect. */
+  bind(sim: Simulation): void {
+    const me = (id: number): boolean => id === sim.state.player.actor.id;
+    sim.bus.on('CONTAINER_SEARCHED', (e) => { if (me(e.actorId)) this.show(e.containerId); });
+    sim.bus.on('VEHICLE_INSPECT', (e) => {
+      const v = sim.state.vehicles?.find((it) => it.id === e.vehicleId);
+      if (me(e.actorId) && v) this.show(v.trunkContainerId);
+    });
   }
 
   showTrade(npcId: number): void {
@@ -67,6 +80,7 @@ export class InventoryUi {
       case 'equip': this.send({ type: 'EQUIP', itemId: item || null }); return;
       case 'use': { const w = placeWhatForItem(item); if (w && this.onPlace) this.onPlace(w); else this.send({ type: 'USE', itemId: item }); return; }
       case 'build': this.onPlace?.({ kind: 'STRUCTURE', id: item as StructureId }); return;
+      case 'veh': if (this.vehicleId !== null) this.send(vehicleCommand(this.vehicleId, item)); if (item === 'BOARD') this.close(); return;
       case 'read': this.send({ type: 'READ', itemId: item }); return;
       case 'drop': this.send({ type: 'DROP', itemId: item, count }); return;
       case 'offer': addItem(this.give, item, 1); return;
@@ -110,11 +124,16 @@ export class InventoryUi {
       return;
     }
     const c = this.containerId !== null ? s.containers.find((it) => it.id === this.containerId) : undefined;
-    const reach = c ? containerInReach(p, c) && c.searched : false;
-    if (c && !reach) this.containerId = null;
+    const veh = c ? s.vehicles?.find((it) => it.trunkContainerId === c.id) : undefined;
+    const nearVeh = !!veh && Math.round(veh.z) === Math.round(p.actor.pos.z) && Math.hypot(veh.x - p.actor.pos.x, veh.y - p.actor.pos.y) <= 3;
+    this.vehicleId = nearVeh && veh ? veh.id : null;
+    const reach = c ? (veh ? nearVeh && isVehicleUnlocked(p, veh) : containerInReach(p, c) && c.searched) : false;
+    if (c && !reach && !nearVeh) this.containerId = null;
     const ictx = { reach, stove: canCook(s, p), toilet: !!waterSource(s, p) };
     const mine = rows(inv.items, now, p, (st) => playerItemButtons(p, st, ictx));
-    const theirs = reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${rows(c.items, now, p, (st) => btn('take', 'Take', st.itemId, st.count))}</div>` : '';
+    const items = reach && c ? rows(c.items, now, p, (st) => btn('take', 'Take', st.itemId, st.count)) : '<div class="dim">Locked: you need the key or to hotwire it.</div>';
+    const theirs = veh && nearVeh ? `<div class="col">${renderVehicle(veh, p)}<h4>Trunk</h4>${items}</div>`
+      : reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${items}</div>` : '';
     const canCrate = countOf(inv.items, 'Hammer') > 0 && countOf(inv.items, 'WoodenPlank') >= CRATE_PLANKS && countOf(inv.items, 'Nails') >= CRATE_NAILS;
     const molotov = RECIPES.find((r) => r.id === 'MOLOTOV');
     const craft = `<h4>Craft</h4><div class="buttons">${btn('crate', `Build crate (Hammer, ${CRATE_PLANKS} planks, ${CRATE_NAILS} nails)`, '', 1, canCrate, 'Pick a spot to build it')}` +
@@ -129,3 +148,16 @@ export class InventoryUi {
     setHtml(this.root, `${head}<div class="cols"><div class="col"><h3>You${holding}</h3>${mine}${wornSection(p)}${craft}${build}</div>${theirs}</div>`);
   }
 }
+
+/** A vehicle panel button (`veh` action) as the sim command it stands for. */
+function vehicleCommand(vehicleId: number, action: string): UiCommand {
+  const [kind, part] = action.split(':');
+  if (kind === 'BOARD') return { type: 'ENTER_VEHICLE', vehicleId };
+  if (kind === 'HOTWIRE') return { type: 'HOTWIRE', vehicleId };
+  if (kind === 'REFUEL') return { type: 'REFUEL_VEHICLE', vehicleId };
+  if (kind === 'SIPHON') return { type: 'SIPHON_FUEL', vehicleId };
+  if (kind === 'JUMP') return { type: 'JUMP_START', vehicleId };
+  if (kind === 'ARMOR') return { type: 'INSTALL_ARMOR', vehicleId, part: part === 'front' ? 'front' : 'windows' };
+  return { type: 'REPAIR_VEHICLE', vehicleId, part: part as 'engine' | 'tires' | 'body' | 'battery' };
+}
+

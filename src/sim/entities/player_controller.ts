@@ -25,7 +25,6 @@ import { isSnowing } from '../world/seasons';
 import { outdoorTemperature } from '../world/environment';
 import { isIndoors } from './body_temperature';
 import { vehicleNear, canEnterVehicle, enterVehicle, exitVehicle, toggleEngine, isVehicleUnlocked, toggleSiren } from './vehicle';
-import { VEHICLES } from '../../data/vehicles_registry';
 import { updateVehiclePhysics } from './vehicle_physics';
 
 /** Translate PlayerIntent into movement, stance, combat and actions. */
@@ -197,16 +196,9 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
   if (intent.interact && !p.action) {
     const v = vehicleNear(ctx.state, a.pos.x, a.pos.y, viewLevel(a), 2.5);
     if (v) {
-      if (isVehicleUnlocked(p, v)) {
-        const c = ctx.state.containers.find((it) => it.id === v.trunkContainerId);
-        if (c) {
-          c.searched = true;
-          ctx.bus.emit('CONTAINER_SEARCHED', { actorId: p.actor.id, containerId: c.id });
-          message(ctx, `Opened ${VEHICLES[v.type].name} trunk.`, 'info');
-        }
-      } else {
-        message(ctx, 'Trunk locked. You need the car key.', 'warn');
-      }
+      // Both open the vehicle panel (fuel, parts, repairs); only an unlocked car opens its trunk.
+      if (isVehicleUnlocked(p, v)) ctx.bus.emit('CONTAINER_SEARCHED', { actorId: p.actor.id, containerId: v.trunkContainerId });
+      else ctx.bus.emit('VEHICLE_INSPECT', { actorId: p.actor.id, vehicleId: v.id });
     } else {
       interact(ctx, p);
     }

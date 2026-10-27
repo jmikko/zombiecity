@@ -110,7 +110,7 @@ export class HudOverlay {
       }
     } else if (veh) {
       const vName = VEHICLES[veh.type]?.name ?? 'Vehicle';
-      prompts.push(`${kb('interact')} Open ${vName} trunk`);
+      prompts.push(`${kb('interact')} ${vName}: fuel, repairs, trunk`);
       prompts.push(`${kb('vehicle')} Board ${vName}`);
       if (VEHICLES[veh.type]?.hasSiren) {
         prompts.push(`${kb('siren')} Siren: <b>${veh.sirenOn ? 'ON' : 'OFF'}</b>`);

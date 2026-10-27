@@ -13,6 +13,7 @@ import { isBed, tryStartSleep } from './rest_and_light';
 import { findVaultTarget, tryVaultFence } from './vault';
 import { angleTo, clamp, dist } from '../../core/vec';
 import { furnitureUse, useFurniture, type FurnitureUse } from './utilities';
+import { corpseLabel, useCorpse } from './sanitation';
 
 /** Context-sensitive E / B / T interactions. */
 
@@ -20,13 +21,14 @@ export const INTERACT_REACH = 1.5;
 export const TALK_REACH = 2.5;
 
 export interface Interactable {
-  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL' | 'FURNITURE' | 'LOW_FENCE';
+  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL' | 'FURNITURE' | 'LOW_FENCE' | 'CORPSE';
   label: string;
   score: number;
   containerId?: number;
   edge?: EdgeRef;
   tile?: { x: number; y: number; z: number };
   use?: FurnitureUse;
+  zombieId?: number;
 }
 
 function containerScore(h: Human, cx: number, cy: number): number {
@@ -70,6 +72,13 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
         : { kind: 'BED', label: 'Sleep in bed', score };
     }
   }
+  for (const z of state.zombies) {
+    if (!z.actor.dead || viewLevel(z.actor) !== lvl) continue;
+    const d = dist(a.pos.x, a.pos.y, z.actor.pos.x, z.actor.pos.y);
+    if (d > INTERACT_REACH) continue;
+    const score = d + angleTo(a.facing, z.actor.pos.x - a.pos.x, z.actor.pos.y - a.pos.y) * 0.35;
+    if (!best || score < best.score) best = { kind: 'CORPSE', label: corpseLabel(state, h, z), score, zombieId: z.actor.id };
+  }
   for (const o of nearbyOpenings(state.world, a.pos.x, a.pos.y, lvl, INTERACT_REACH, a.facing.x, a.facing.y)) {
     const score = o.distance + 0.2;
     if (best && best.score <= score) break;
@@ -106,6 +115,10 @@ export function interact(ctx: SimContext, h: Human): void {
   }
   if (t.kind === 'FURNITURE' && t.use) {
     useFurniture(ctx, h, t.use);
+    return;
+  }
+  if (t.kind === 'CORPSE' && t.zombieId !== undefined) {
+    useCorpse(ctx, h, t.zombieId);
     return;
   }
   if (t.kind === 'BELL' && t.tile) {

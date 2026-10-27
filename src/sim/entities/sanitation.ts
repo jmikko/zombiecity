@@ -1,6 +1,6 @@
 import type { SimContext } from '../context';
 import { message, emitSound } from '../context';
-import type { Human } from '../game_state';
+import type { GameState, Human, ZombieState } from '../game_state';
 import { livingHumans } from '../game_state';
 import { countOf } from './inventory';
 import { viewLevel } from './actor';
@@ -59,6 +59,7 @@ export function buryCorpse(ctx: SimContext, h: Human, zombieId: number): boolean
     grantXp((h as any).skills, 'Farming', 25);
   }
   message(ctx, 'Buried the decomposing corpse in an unmarked grave. Safehouse sanitation restored.', 'good');
+  corpseHandled(ctx);
   return true;
 }
 
@@ -76,5 +77,31 @@ export function burnCorpse(ctx: SimContext, h: Human, zombieId: number): boolean
   ctx.state.zombies.splice(idx, 1);
   emitSound(ctx, h.actor.pos, 'FIRE', h.actor.id, 10);
   message(ctx, 'Incinerated the infected corpse to ash.', 'good');
+  corpseHandled(ctx);
   return true;
+}
+
+/** The sanitation tutorial page completes once a corpse has been buried or burned. */
+function corpseHandled(ctx: SimContext): void {
+  const t = ctx.state.tutorial;
+  if (t?.step === 'CORPSE_SANITATION') t.progress = Math.max(t.progress, 1);
+}
+
+const canDig = (h: Human): boolean => ['Shovel', 'Trowel'].some((id) => countOf(h.inventory.items, id) > 0 || h.equipped === id);
+const canBurn = (state: GameState, h: Human): boolean => countOf(h.inventory.items, 'Lighter') > 0 || countOf(h.inventory.items, 'Matches') > 0 || canCook(state, h);
+const STAGE_TEXT: Record<CorpseStage, string> = { FRESH: 'fresh', BLOATED: 'bloated', ROTTING: 'rotting', SKELETON: 'skeletal' };
+
+/** F prompt on a zombie corpse: bury with a shovel or trowel, otherwise burn with a lighter. */
+export function corpseLabel(state: GameState, h: Human, z: ZombieState): string {
+  const stage = STAGE_TEXT[corpseStage(z.corpseAge)];
+  if (canDig(h)) return `Bury the ${stage} corpse (shovel)`;
+  if (canBurn(state, h)) return `Burn the ${stage} corpse (lighter)`;
+  return `A ${stage} corpse: bury it with a Shovel or Trowel, or burn it with a Lighter`;
+}
+
+/** F on a corpse: bury it if you can dig, else burn it if you have fire, else say what is needed. */
+export function useCorpse(ctx: SimContext, h: Human, zombieId: number): void {
+  if (canDig(h)) buryCorpse(ctx, h, zombieId);
+  else if (canBurn(ctx.state, h)) burnCorpse(ctx, h, zombieId);
+  else message(ctx, 'Bury the body with a Shovel or Garden Trowel, or burn it with a Lighter or Matches. Rotting bodies make everyone nearby sick.', 'warn');
 }

@@ -109,7 +109,7 @@ class Game {
     this.endShown = false;
     this.paused = false;
     this.autosavedDay = getTimeOfDay(sim.state.clock).day;
-    sim.bus.on('CONTAINER_SEARCHED', (e) => { if (e.actorId === sim.state.player.actor.id) this.inv.show(e.containerId); });
+    this.inv.bind(sim);
     sim.bus.on('CAMPAIGN', (e) => { if (e.step !== 'WON' && e.step !== 'FAILED') void this.saveTo('auto', true); });
     if (sim.state.mapKind === 'tutorial') this.tutorialRange.show();
     else this.tutorialRange.hide();

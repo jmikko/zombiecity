@@ -1,9 +1,18 @@
-import type { GameState, NpcState } from '../../sim/game_state';
+import type { CompanionOrder, GameState, NpcState } from '../../sim/game_state';
 import { stacksValue, type ItemStack } from '../../sim/entities/inventory';
 import { quoteTrade } from '../../sim/ai/npc_trade';
 import { canRecruit, RECRUIT_GIFT_VALUE } from '../../sim/ai/npc_companion';
 import { esc } from './dom';
 import { btn, rows } from './item_rows';
+
+const ORDERS: [CompanionOrder, string, string][] = [
+  ['FOLLOW', 'Follow me', 'Stays close and fights zombies near you'],
+  ['STAY', 'Hold this spot', 'Waits where they stand now'],
+  ['GUARD_AREA', 'Guard here', 'Guards the spot where you stand: fights anything within 6 tiles and comes back'],
+  ['WATCH', 'Keep watch', 'Stays put and shakes you awake when zombies come within 12 tiles while you sleep'],
+  ['CARRY', 'Carry packs', 'Follows you and carries the heavy gear: +15 kg carry capacity for you'],
+  ['LOOT_BUILDING', 'Stash in crate', 'Walks to the nearest crate and empties their pack into it (give them items with Swap)'],
+];
 
 /** Barter / recruitment / companion-orders view (HTML string). */
 export function renderTrade(state: GameState, npc: NpcState, give: ItemStack[], take: ItemStack[], head: string): string {
@@ -19,8 +28,9 @@ export function renderTrade(state: GameState, npc: NpcState, give: ItemStack[], 
       'Offer gifts (food, medicine, weapons) and ask them to join you'));
   }
   if (npc.companion) {
-    extra.push(btn('order', npc.order === 'FOLLOW' ? '<b>Following</b>' : 'Follow me', 'FOLLOW'));
-    extra.push(btn('order', npc.order === 'STAY' ? '<b>Holding</b>' : 'Hold this spot', 'STAY'));
+    for (const [order, label, title] of ORDERS) {
+      extra.push(btn('order', npc.order === order ? `<b>${label}</b>` : label, order, 1, true, title));
+    }
   }
   const tradeLabel = npc.companion ? 'Swap items' : 'Propose trade';
   return `${head}

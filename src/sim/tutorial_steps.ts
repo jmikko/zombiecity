@@ -1,4 +1,5 @@
 import { INFRA_STEP_DEFS, type InfraStep } from './tutorial_infra';
+import { WORLD_STEP_DEFS, type WorldStep } from './tutorial_world';
 
 export type TutorialStep =
   | 'SNEAK'
@@ -18,11 +19,7 @@ export type TutorialStep =
   | 'BARRICADE'
   | 'CRAFTING_BUILDING'
   | InfraStep
-  | 'VEHICLES'
-  | 'WILDERNESS'
-  | 'CORPSE_SANITATION'
-  | 'SURVIVORS'
-  | 'MAP_RADIO'
+  | WorldStep
   | 'SURVIVE'
   | 'COMPLETED';
 
@@ -207,60 +204,7 @@ export const STEP_DEFS: Record<TutorialStep, StepDef> = {
     target: 1,
   },
   ...INFRA_STEP_DEFS,
-  VEHICLES: {
-    title: 'Vehicles, Driving & Logistics',
-    category: 'Vehicles',
-    instruction: 'Approach a vehicle with its key and press F to enter. Use WASD to steer and drive, and X for horn/siren.',
-    hint: 'Vehicles provide fast travel and massive trunk storage. Install cowcatchers and window armor to survive swarms.',
-    target: 1,
-  },
-  WILDERNESS: {
-    title: 'Farming, Trapping & Foraging',
-    category: 'Wilderness',
-    instruction: 'Take the supplies. 1) Use the Trowel and click grass or dirt: each click tills ONE tile, so till 5 tiles for your 5 seeds. 2) Press F on a tilled tile to sow it. 3) Press F on the plant to water it. 4) When the vegetables show, press F to harvest.',
-    hint: 'One tilled tile grows one plant from one seed packet. Potatoes ripen in 10 game days (a game day is 24 real minutes); water them once a day unless it rains.',
-    target: 1,
-    guide: {
-      what: 'Farming turns seed packets into food that keeps coming after the canned goods run out. Every tilled tile grows exactly one plant from one seed packet, and you can watch it grow: sprout, leaves, flowers, then the vegetables.',
-      why: [
-        'Renewable food: each harvest gives 3 or more vegetables (more with Farming skill), and the tile stays tilled for the next seed.',
-        'Potatoes, carrots and cabbage store well and go into stews and soups on a stove or campfire.',
-        'Traps and foraging cover meat and wild food when you have no garden yet.',
-      ],
-      build: [
-        '1) Till: Use a Garden Trowel (or Shovel) from your inventory, then click grass or dirt within reach. One click tills one tile in 4 seconds. Keep clicking to till more; the ghost turns red on paths, floors and tiles already tilled.',
-        '2) Sow: press F on a tilled tile, or Use a seed packet and click the tile. One packet per tile: 10 seeds need 10 tilled tiles.',
-        '3) Growing time: carrots 7 days, cabbage 8, potatoes 10, tomatoes 12. Spring grows 20 % faster, autumn 20 % slower, and nothing grows in winter.',
-      ],
-      use: [
-        'Water: a plant uses 25 % of its water a day. Rain waters it; otherwise press F on it with a Watering Can (never runs out) or a Water Bottle (used up) for +50 %. A day at 0 % water, or 6 hours of frost, kills it.',
-        'Check: stand next to a plant and the bottom bar shows its stage, the days until it is ripe and its water level.',
-        'Harvest: press F on a ripe plant. Press F on a dead plant to clear it.',
-        'Traps: Use a trap from your inventory and click a spot. Whatever steps on it gets caught or hurt.',
-      ],
-    },
-  },
-  CORPSE_SANITATION: {
-    title: 'Corpse Ecology & Sanitation',
-    category: 'Sanitation',
-    instruction: 'Rotting corpses emit sickening miasma. Equip a shovel to bury corpses in graves, or burn them with a lighter.',
-    hint: 'Living near rotting corpses causes sickness (+2.5/h) and stress. Keep your safe house sanitized.',
-    target: 1,
-  },
-  SURVIVORS: {
-    title: 'Survivors, Barter & Orders',
-    category: 'Survivors',
-    instruction: 'Approach friendly survivors and press T to trade. Recruit companions and issue orders (FOLLOW, STAY, GUARD, CARRY).',
-    hint: 'Companions watch your back in combat and add +15 carry capacity when given the CARRY order.',
-    target: 1,
-  },
-  MAP_RADIO: {
-    title: 'Map Notes, Journal & Radio',
-    category: 'Meta',
-    instruction: 'Press M to open the Map and click to add custom notes. Press J for Journal and tune the radio at 06:00.',
-    hint: 'The emergency radio broadcasts evacuation news, SOS survivor distress calls, and military supply air-drops.',
-    target: 1,
-  },
+  ...WORLD_STEP_DEFS,
   SURVIVE: {
     title: 'Final Test — Night Defense',
     category: 'Challenge',

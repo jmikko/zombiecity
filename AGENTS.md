@@ -156,6 +156,7 @@ project-root/
             ├── hud_overlay.ts  body_diagram_ui.ts  inventory_ui.ts
             ├── character_ui.ts  menu_ui.ts  dom.ts
             ├── item_rows.ts  trade_view.ts  # Inventory rows, worn gear; barter/recruit view
+            ├── vehicle_view.ts     # F at a vehicle: fuel, parts, hotwire / refuel / repair / armor, trunk
             ├── world_map_ui.ts  journal_ui.ts  hints_ui.ts  # County map (M), journal (J), first-day tips
             └── settings_ui.ts  pause_ui.ts  # Settings form (audio, hints, key bindings); Esc pause menu
 ```
