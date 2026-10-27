@@ -160,6 +160,19 @@ export function fillBottles(ctx: SimContext, h: Human): boolean {
   const isClean = src === 'TAP' || src === 'PLUMBED_SINK';
   addItem(h.inventory.items, isClean ? 'WaterBottle' : 'TaintedWater', n);
   const where = src === 'PLUMBED_SINK' ? 'the plumbed sink' : src === 'TAP' ? (mainsWater(s.env, s.clock.totalSeconds) ? 'the tap' : 'the toilet tank') : src === 'BARREL' ? 'the rain barrel' : 'the water';
-  message(ctx, `You fill ${n} bottle${n > 1 ? 's' : ''} from ${where}.${isClean ? '' : ' Boil it before drinking.'}`, isClean ? 'good' : 'info');
+  const note = src === 'PLUMBED_SINK' ? ' The sink filters the rainwater: safe to drink.' : isClean ? '' : ' It is untreated: boil it before drinking.';
+  message(ctx, `You fill ${n} bottle${n > 1 ? 's' : ''} from ${where}.${note}`, isClean ? 'good' : 'info');
+  return true;
+}
+
+/** F at a rain barrel: fill every Empty Bottle from that barrel. Rainwater is untreated (Tainted Water). */
+export function fillFromBarrel(ctx: SimContext, h: Human, b: Vec3): boolean {
+  const want = countOf(h.inventory.items, 'EmptyBottle');
+  if (want === 0) { message(ctx, 'You have no Empty Bottles to fill.', 'warn'); return false; }
+  const n = drawBarrel(ctx.state.env, tileKey(b.x, b.y, b.z), want);
+  if (n <= 0) { message(ctx, 'The rain barrel is empty. It refills when it rains.', 'warn'); return false; }
+  takeItem(h.inventory.items, 'EmptyBottle', n);
+  addItem(h.inventory.items, 'TaintedWater', n);
+  message(ctx, `You fill ${n} bottle${n > 1 ? 's' : ''} with rainwater. It is untreated: boil it before drinking (or plumb a sink below the barrel for filtered water).`, 'info');
   return true;
 }

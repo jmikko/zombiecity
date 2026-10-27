@@ -12,7 +12,7 @@ import { viewLevel } from './actor';
 import {
   CAMPFIRE_BURN, isPowered, tileKey, barrelWater, gridPowered, GENERATOR_RADIUS, campfireNear, type GeneratorState,
 } from '../world/environment';
-import { nearFurniture } from './food';
+import { fillFromBarrel, nearFurniture } from './food';
 import { sinkLabel, useSink } from './plumbing';
 
 /** Generators, campfires, rain barrels, the radio console and refrigerated food. */
@@ -87,8 +87,11 @@ export function furnitureUse(state: GameState, h: Human, x: number, y: number, z
   }
   if (key === 'RAIN_BARREL') {
     const k = tileKey(x, y, z);
-    const note = state.env.barrels[k]?.dry ? ', no rain reaches it here' : '';
-    return { key, tile, label: `Rain barrel (${Math.floor(barrelWater(state.env, k))} bottles of water${note})` };
+    const water = Math.floor(barrelWater(state.env, k));
+    const note = state.env.barrels[k]?.dry ? '; no rain reaches it here' : '';
+    const bottles = countOf(h.inventory.items, 'EmptyBottle');
+    if (water >= 1 && bottles > 0) return { key, tile, label: `Fill ${Math.min(water, bottles)} empty bottle${Math.min(water, bottles) > 1 ? 's' : ''} from the rain barrel (untreated rainwater: boil before drinking${note})` };
+    return { key, tile, label: `Rain barrel (${water >= 1 ? `${water} bottles of untreated rainwater; bring empty bottles` : 'empty until it rains'}${note})` };
   }
   if (key === 'RADIO_CONSOLE') return { key, tile, label: 'Use the radio console' };
   if (key === 'SINK' || key === 'SINK_PLUMBED') return { key, tile, label: sinkLabel(state, h, x, y, z) };
@@ -128,7 +131,7 @@ export function useFurniture(ctx: SimContext, h: Human, u: FurnitureUse): void {
     return;
   }
   if (u.key === 'RAIN_BARREL') {
-    message(ctx, 'Carry empty bottles and use Fill in the inventory to draw rain water (boil it first).', 'info');
+    fillFromBarrel(ctx, h, u.tile);
     return;
   }
   if (u.key === 'RADIO_CONSOLE') {

@@ -25,7 +25,7 @@ export const INFRA_STEP_DEFS: Record<InfraStep, StepDef> = {
         'Face the sink and Use the Pipe Wrench (or the button below). A copper pipe now runs from the tap up through the ceiling. It is permanent, makes a little hammering noise (8 tiles) and gives +35 Carpentry XP.',
       ],
       use: [
-        'Stand next to the sink with Empty Bottles, open Inventory (I) and click Fill on the Empty Bottle. Every bottle becomes a clean Water Bottle.',
+        'Stand next to the sink with Empty Bottles and press F (or click Fill on the Empty Bottle in your inventory). Every bottle becomes a clean Water Bottle: the sink filters the rainwater, so no boiling is needed. Bottles filled straight from a barrel are untreated and must be boiled.',
         'After the mains are off, each bottle takes one bottle of water from the barrel above, which holds up to 10. Press F at the barrel to see how much is left.',
         'Drinking leaves the Empty Bottle behind, so the same bottles can be refilled again and again.',
       ],

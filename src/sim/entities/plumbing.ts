@@ -111,7 +111,7 @@ export function sinkLabel(state: GameState, h: Human, x: number, y: number, z: n
   const w = sinkWater(state, x, y, z);
   const bottles = countOf(h.inventory.items, 'EmptyBottle');
   if (w.mains || w.stored > 0) {
-    const flow = w.mains ? 'the tap runs' : `${w.stored} bottles in the barrel above`;
+    const flow = w.mains ? 'the tap runs, clean' : `${w.stored} bottles in the barrel above, filtered: safe to drink`;
     return bottles > 0 ? `Fill ${bottles} empty bottle${bottles > 1 ? 's' : ''} at the kitchen sink (${flow})` : `Kitchen sink (${flow}; bring empty bottles)`;
   }
   if (w.plumbed) return 'Kitchen sink (plumbed; the barrel above is empty until it rains)';
