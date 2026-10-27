@@ -131,6 +131,7 @@ project-root/
         ├── combat_overlay.ts       # Aim arc, tracers
         ├── hazard_layer.ts         # Fires and ticking distractions
         ├── wire_layer.ts           # Copper wire nodes, solar panels and their cables
+        ├── crop_layer.ts           # Planted crops by growth stage (depth-sorted per storey)
         ├── debug_overlay.ts        # F2: sound rings, AI paths, hordes
         ├── input.ts  input_gamepad.ts            # Keyboard/mouse & Gamepad → PlayerIntent (rebindable keys)
         ├── placement_mode.ts       # Ghost placement mode (LMB place, RMB/Esc cancel); facing frozen in panels

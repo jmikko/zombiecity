@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { quietSim, give } from './helpers/sim_helpers';
+import { quietSim, give, placePlayer } from './helpers/sim_helpers';
+import { furnitureUse, useFurniture } from '../src/sim/entities/utilities';
 import { startTill, finishTill, sowCrop, waterPlot, harvestPlot, updateCrops } from '../src/sim/entities/farming';
 import { FloorMat } from '../src/data/materials';
 import { countOf } from '../src/sim/entities/inventory';
@@ -82,5 +83,34 @@ describe('Farming System', () => {
 
     updateCrops(sim, 86400 + 10);
     expect(plot.dead).toBe(true);
+  });
+});
+
+describe('farming with F', () => {
+  it('sows tilled soil, waters a dry plant with a bottle, shows its status and harvests it ripe', () => {
+    const sim = quietSim();
+    placePlayer(sim, 4.5, 4.5);
+    const p = sim.state.player;
+    for (const st of p.inventory.items) if (st.itemId === 'WaterBottle') st.count = 0;
+    sim.state.world.set('floorId', 5, 4, 0, FloorMat.PLOWED);
+    const label = () => furnitureUse(sim.state, p, 5, 4, 0)?.label ?? '';
+    expect(label()).toMatch(/^Tilled soil \(bring seeds/);
+    give(sim, 'SeedsCarrot', 2);
+    expect(label()).toMatch(/^Sow carrot seeds here \(2 left, one per tile\)/);
+    useFurniture(sim, p, furnitureUse(sim.state, p, 5, 4, 0)!);
+    const crop = sim.state.crops.find((c) => c.x === 5 && c.y === 4)!;
+    expect(crop).toBeDefined();
+    expect(countOf(p.inventory.items, 'SeedsCarrot')).toBe(1);
+    expect(label()).toMatch(/^Carrot plant \(just sown, ripe in about \d+ days, water 30%/)   // autumn: slower than 7;
+    give(sim, 'WaterBottle', 1);
+    expect(label()).toMatch(/^Water the carrot plant/);
+    useFurniture(sim, p, furnitureUse(sim.state, p, 5, 4, 0)!);
+    expect(crop.water).toBe(80);
+    expect(countOf(p.inventory.items, 'WaterBottle')).toBe(0);
+    crop.stage = 4;
+    expect(label()).toBe('Harvest the ripe carrots');
+    useFurniture(sim, p, furnitureUse(sim.state, p, 5, 4, 0)!);
+    expect(countOf(p.inventory.items, 'Carrot')).toBeGreaterThanOrEqual(3);
+    expect(sim.state.world.get('floorId', 5, 4, 0)).toBe(FloorMat.PLOWED);   // ready for the next seed
   });
 });

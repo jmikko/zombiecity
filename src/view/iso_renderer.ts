@@ -15,6 +15,7 @@ import { CombatOverlay } from './combat_overlay';
 import { BuildOverlay } from './build_overlay';
 import { HazardLayer } from './hazard_layer';
 import { WireLayer } from './wire_layer';
+import { CropLayer } from './crop_layer';
 import type { PlacingView } from './placement_mode';
 import { DebugOverlay } from './debug_overlay';
 import { computeCutaway, type Cutaway } from './cutaway';
@@ -59,6 +60,7 @@ export class IsoRenderer {
   private build: BuildOverlay | null = null;
   private hazards: HazardLayer | null = null;
   private wires: WireLayer | null = null;
+  private crops: CropLayer | null = null;
   cursorWorld: Vec2 | null = null;
   /** Ghost of what the player is placing (set by PlacementMode each frame). */
   placing: PlacingView | null = null;
@@ -137,6 +139,7 @@ export class IsoRenderer {
     this.fx.bind(sim);
     this.hazards ??= new HazardLayer(this.combatLayer);
     this.wires ??= new WireLayer(this.combatLayer);
+    this.crops ??= new CropLayer((lvl) => (this.levels[lvl] as LevelNodes).objects);
     sim.bus.on('SHOT_FIRED', (e) => {
       this.muzzleFlash = { x: e.origin.x, y: e.origin.y, z: e.origin.z, t: 0.08 };
       this.rebuildKey = '';
@@ -270,6 +273,7 @@ export class IsoRenderer {
     this.build?.update(sim, this.placing, this.viewAngle);
     this.hazards?.update(sim, dt, this.viewAngle);
     this.wires?.update(sim, dt, lvl, this.viewAngle);
+    this.crops?.update(sim, lvl, lightAt, this.viewAngle);
     this.debug.update(sim, this.viewAngle);
   }
 

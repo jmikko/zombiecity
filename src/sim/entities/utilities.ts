@@ -14,6 +14,8 @@ import {
 } from '../world/environment';
 import { fillFromBarrel, nearFurniture } from './food';
 import { sinkLabel, useSink } from './plumbing';
+import { carriedSeed, cropLabel, sowCrop, useCrop, SEED_ITEM } from './farming';
+import { FloorMat } from '../../data/materials';
 
 /** Generators, campfires, rain barrels, the radio console and refrigerated food. */
 
@@ -74,6 +76,14 @@ export interface FurnitureUse { label: string; key: string; tile: { x: number; y
 export function furnitureUse(state: GameState, h: Human, x: number, y: number, z: number): FurnitureUse | null {
   const key = furnitureDef(state.world.get('furnitureId', x, y, z))?.key;
   const tile = { x, y, z };
+  if (!key && h === state.player) {
+    const crop = state.crops?.find((c) => c.x === x && c.y === y && c.z === z);
+    if (crop) return { key: 'CROP', tile, label: cropLabel(state, state.player, crop) };
+    if (state.world.get('floorId', x, y, z) === FloorMat.PLOWED) {
+      const seed = carriedSeed(state.player);
+      return { key: 'SOIL', tile, label: seed ? `Sow ${seed.toLowerCase()} seeds here (${countOf(h.inventory.items, SEED_ITEM[seed])} left, one per tile)` : 'Tilled soil (bring seeds: one seed packet plants this tile)' };
+    }
+  }
   if (key === 'GENERATOR') {
     const g = generatorAt(state, x, y, z);
     const fuel = Math.round(g?.fuel ?? 0);
@@ -124,6 +134,15 @@ export function useFurniture(ctx: SimContext, h: Human, u: FurnitureUse): void {
     if (countOf(h.inventory.items, 'Lighter') < 1 || !removeItem(h.inventory.items, 'WoodenPlank', 1)) { message(ctx, 'You need a lighter and a plank of firewood.', 'warn'); return; }
     s.env.campfires.push({ x, y, z, remaining: CAMPFIRE_BURN });
     message(ctx, 'The campfire catches.', 'good');
+    return;
+  }
+  if (u.key === 'CROP' || u.key === 'SOIL') {
+    const p = s.player;
+    const crop = s.crops?.find((c) => c.x === x && c.y === y && c.z === z);
+    const seed = carriedSeed(p);
+    if (crop) useCrop(ctx, p, crop);
+    else if (seed) sowCrop(ctx, p, seed, u.tile);
+    else message(ctx, 'You have no seeds. Seed packets come from hardware stores, farms and garden sheds.', 'warn');
     return;
   }
   if (u.key === 'SINK' || u.key === 'SINK_PLUMBED') {

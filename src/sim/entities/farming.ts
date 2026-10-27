@@ -135,6 +135,10 @@ export function waterPlot(ctx: SimContext, p: PlayerState, tile: Vec3): boolean 
     return false;
   }
 
+  if (countOf(p.inventory.items, 'WateringCan') < 1) {
+    removeItem(p.inventory.items, 'WaterBottle', 1);
+    addItem(p.inventory.items, 'EmptyBottle', 1);
+  }
   plot.water = Math.min(100, plot.water + 50);
   plot.dryTimer = 0;
   grantXp(p.skills, 'Farming', 2);
@@ -225,3 +229,39 @@ export function updateCrops(ctx: SimContext, dtGame: number): void {
     }
   }
 }
+
+const STAGE_NAMES = ['just sown', 'sprouting', 'growing', 'flowering', 'ripe'];
+
+/** Game days until a living crop ripens at today's pace (season and Farming skill); null in winter. */
+export function cropDaysLeft(state: GameState, c: CropPlot): number | null {
+  const pace = cropGrowthSeasonMultiplier(seasonFromDay(getTimeOfDay(state.clock).day)) * (1 + 0.03 * skillLevel(state.player.skills, 'Farming'));
+  if (pace <= 0) return null;
+  return Math.max(0, (4 - c.stage - c.progress) * (CROP_DAYS[c.seed] / 4)) / pace;
+}
+
+const canWater = (p: PlayerState): boolean => countOf(p.inventory.items, 'WateringCan') > 0 || countOf(p.inventory.items, 'WaterBottle') > 0;
+
+/** What a crop needs and how it is doing, for the F prompt. */
+export function cropLabel(state: GameState, p: PlayerState, c: CropPlot): string {
+  const name = c.seed.toLowerCase();
+  if (c.dead) return `Clear the dead ${name} plant`;
+  if (c.stage >= 4) return `Harvest the ripe ${name}s`;
+  const days = cropDaysLeft(state, c);
+  const status = `${STAGE_NAMES[c.stage]}, ${days === null ? 'not growing in winter' : `ripe in about ${Math.max(1, Math.ceil(days))} day${Math.ceil(days) > 1 ? 's' : ''}`}, water ${Math.round(c.water)}%`;
+  if (c.water < 70 && canWater(p)) return `Water the ${name} plant (${status})`;
+  return `${c.seed} plant (${status}${c.water < 30 ? ': needs water soon' : ''})`;
+}
+
+/** F on a crop: harvest when ripe, clear when dead, water when dry, otherwise report how it is doing. */
+export function useCrop(ctx: SimContext, p: PlayerState, c: CropPlot): void {
+  const t = { x: c.x, y: c.y, z: c.z };
+  if (c.dead || c.stage >= 4) { harvestPlot(ctx, p, t); return; }
+  if (c.water < 70 && canWater(p)) { waterPlot(ctx, p, t); return; }
+  message(ctx, `${cropLabel(ctx.state, p, c)}. Keep its water above 0: rain helps, a Watering Can or a Water Bottle adds 50%.`, 'info');
+}
+
+/** The first seed packet the player carries, if any. */
+export function carriedSeed(p: PlayerState): CropSeed | null {
+  return (Object.keys(SEED_ITEM) as CropSeed[]).find((k) => countOf(p.inventory.items, SEED_ITEM[k]) > 0) ?? null;
+}
+

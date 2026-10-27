@@ -263,7 +263,7 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
         p.equipped = 'Molotov';
         message(ctx, 'Received Alarm Clock, Firecrackers, and Molotovs. Equipped Molotov.', 'info');
       }
-      else if (cat === 'WILDERNESS') { give('Trowel', 1); give('SeedsPotato', 5); give('WaterBottle', 2); give('TrapBear', 1); message(ctx, 'Received Trowel, Potato Seeds, Water, and Bear Trap.', 'info'); }
+      else if (cat === 'WILDERNESS') { give('Trowel', 1); give('SeedsPotato', 5); give('WateringCan', 1); give('TrapBear', 1); message(ctx, 'Received a Trowel, 5 Potato Seeds, a Watering Can and a Bear Trap.', 'info'); }
       else if (cat === 'SANITATION') { give('Shovel', 1); give('Lighter', 1); give('Gasoline', 1); message(ctx, 'Received Shovel, Lighter, and Gasoline.', 'info'); }
       else if (cat === 'RADIO') { give('EmergencyRadio', 1); give('Battery', 4); message(ctx, 'Received Emergency Radio and Batteries.', 'info'); }
       return;
