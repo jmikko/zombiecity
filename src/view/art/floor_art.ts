@@ -8,7 +8,14 @@ type Rnd = () => number;
 
 /** Floor textures are baked into this frame: the tile diamond plus a 1 px bleed (2 px sideways). */
 export const FLOOR_FRAME = { x: -34, y: -1, w: 68, h: 34 } as const;
-const FLOOR_BLEED = [0, -1, 34, 16, 0, 33, -34, 16];
+/**
+ * Base diamond with a 1 px bleed below its two lower edges only, tapering to nothing at the side
+ * corners. Floors are drawn in camera order, so both lower neighbours are drawn later and cover the
+ * bleed exactly, while it fills the anti-aliased seam under their upper edges. Bleeding past the
+ * side corners (as before) poked into diagonal neighbours drawn earlier: a tooth at every tile along
+ * borders between two floors, which flickered as the camera moved.
+ */
+const FLOOR_BLEED = [0, 0, 32, 16, 0, 33, -32, 16];
 
 function speckle(g: Graphics, r: Rnd, n: number, color: number, p: Paint, alpha: number, size = 1.2): void {
   for (let i = 0; i < n; i++) {
@@ -71,8 +78,6 @@ export function drawFloor(g: Graphics, id: number, variant: number, p: Paint): v
   const style = FLOOR_STYLES[id] ?? { color: 0x777777, accent: 0x666666 };
   const { color, accent } = style;
   const r = artRng(id * 977 + variant * 131 + 7);
-  // Base colour bleeds 1 px past the diamond so neighbours overlap instead of
-  // leaving anti-aliased seams that read as a dark tile grid.
   g.poly(FLOOR_BLEED).fill(p(color));
 
   switch (id) {

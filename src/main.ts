@@ -71,7 +71,7 @@ class Game {
     window.addEventListener('keydown', unlock);
     window.addEventListener('mousedown', unlock);
     this.applyPrefs(this.prefs);
-    this.input.onWheel = (d) => { this.renderer.zoom = Math.max(0.5, Math.min(2.2, this.renderer.zoom * (d > 0 ? 0.9 : 1.1))); };
+    this.input.onWheel = (d) => { this.renderer.zoom = Math.round(Math.max(0.5, Math.min(2.2, this.renderer.zoom * (d > 0 ? 0.9 : 1.1))) * 16) / 16; }; // 1/16 steps: tile edges land on whole pixels
     this.renderer.app.ticker.add((t) => this.frame(t.deltaMS / 1000));
     const params = new URLSearchParams(location.search);
     const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6);
