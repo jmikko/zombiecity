@@ -7,6 +7,7 @@ import { setCompanionOrder } from '../src/sim/ai/companion_orders';
 import { countOf } from '../src/sim/entities/inventory';
 import { createTutorial, setTutorialStep } from '../src/sim/tutorial';
 import { STEP_DEFS } from '../src/sim/tutorial_steps';
+import { DEFENSE_TOTAL, DEFENSE_WAVES } from '../src/sim/tutorial_defense';
 
 describe('corpses: F buries or burns', () => {
   it('names the corpse and what F will do, then buries it and completes the tutorial page', () => {
@@ -93,5 +94,34 @@ describe('radio and tutorial guides', () => {
       expect(g, step).toBeDefined();
       expect(g!.build.length + g!.use.length, step).toBeGreaterThanOrEqual(5);
     }
+  });
+});
+
+describe('tutorial final test: night defense', () => {
+  it('sends three waves that hunt the player and completes only when all are down', () => {
+    expect(STEP_DEFS.SURVIVE.target).toBe(DEFENSE_TOTAL);
+    const sim = quietSim();
+    placePlayer(sim, 4.5, 4.5);
+    const t = createTutorial();
+    sim.state.tutorial = t;
+    setTutorialStep(t, 'SURVIVE');
+    const leftover = addZombie(sim, 6.5, 6.5);
+    leftover.actor.dead = true;                                  // old corpses must not count as a win
+    run(sim, 60);
+    expect(t.step).toBe('SURVIVE');
+    run(sim, 5 * 60);
+    const attackers = () => sim.state.zombies.filter((z) => !z.actor.dead && z !== leftover);
+    expect(attackers().length).toBe(DEFENSE_WAVES[0]!.types.length);
+    expect(attackers().every((z) => z.ai.mode === 'PURSUE' && z.ai.targetId === sim.state.player.actor.id)).toBe(true);
+    for (const z of attackers()) z.actor.dead = true;
+    run(sim, 1);
+    expect(t.progress).toBe(3);
+    expect(t.step).toBe('SURVIVE');                              // more waves to come
+    for (const w of DEFENSE_WAVES.slice(1)) {
+      run(sim, (w.at - t.defense!.clock + 0.5) * 60);
+      for (const z of attackers()) z.actor.dead = true;
+    }
+    run(sim, 2);
+    expect(t.step).toBe('COMPLETED');
   });
 });

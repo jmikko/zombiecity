@@ -68,7 +68,7 @@ export class TutorialRangeUi {
       !this.lastTutorial ||
       this.lastTutorial.step !== tut.step ||
       this.lastTutorial.completed !== tut.completed ||
-      this.lastTutorial.reviewing !== tut.reviewing ||
+      this.lastTutorial.reviewing !== tut.reviewing || this.lastTutorial.instruction !== tut.instruction ||
       Math.abs(this.lastTutorial.progress - tut.progress) > 0.1;
     if (changed) {
       this.lastTutorial = { ...tut };
@@ -178,8 +178,8 @@ export class TutorialRangeUi {
     const progressText = tut
       ? tut.completed
         ? '✓ Complete'
-        : tut.step === 'STEALTH_LURE'
-        ? `${Math.floor(tut.progress)} / ${tut.target} whistles`
+        : tut.step === 'STEALTH_LURE' || tut.step === 'SURVIVE'
+        ? `${Math.floor(tut.progress)} / ${tut.target} ${tut.step === 'SURVIVE' ? 'zombies down' : 'whistles'}`
         : tut.target > 1
         ? `${tut.progress.toFixed(1)}s / ${tut.target.toFixed(1)}s`
         : pct >= 100

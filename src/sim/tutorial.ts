@@ -1,3 +1,4 @@
+import { runDefense, type DefenseState } from './tutorial_defense';
 import type { GameState } from './game_state';
 import type { SimContext } from './context';
 import { countOf } from './entities/inventory';
@@ -26,6 +27,8 @@ export interface TutorialState {
   maxStepIndex: number;
   reviewing: boolean;
   baselineKills: number;
+  /** Final-test waves (SURVIVE page only). */
+  defense?: DefenseState;
 }
 
 export function createTutorial(): TutorialState {
@@ -63,6 +66,7 @@ export function setTutorialStep(t: TutorialState, next: TutorialStep): void {
   t.maxStepIndex = maxIdx;
   t.reviewing = idx < maxIdx;
   t.baselineKills = -1;
+  delete t.defense;
   if (next === 'COMPLETED') {
     t.completed = true;
     t.progress = def.target;
@@ -155,6 +159,11 @@ function hasBarricade(state: GameState): boolean {
 }
 
 export function stepTutorial(t: TutorialState, state: GameState, dt: number): void {
+  // The night defense runs whenever its page is open, also when replaying it after finishing.
+  if (t.step === 'SURVIVE') {
+    if (runDefense(t, state, dt) && !t.completed && !t.reviewing) advanceTutorialStep(t, 'COMPLETED', state.stats.kills);
+    return;
+  }
   if (t.completed || t.step === 'COMPLETED' || t.reviewing) return;
   if (t.baselineKills < 0) t.baselineKills = state.stats.kills;
   const p = state.player;
@@ -271,9 +280,5 @@ export function stepTutorial(t: TutorialState, state: GameState, dt: number): vo
       if (state.mapNotes.length > 0 || countOf(p.inventory.items, 'EmergencyRadio') > 0) advance();
       break;
 
-    case 'SURVIVE':
-      t.progress += dt;
-      if (t.progress >= t.target || (state.zombies.length > 0 && state.zombies.every((z) => z.actor.dead))) advance('COMPLETED');
-      break;
   }
 }

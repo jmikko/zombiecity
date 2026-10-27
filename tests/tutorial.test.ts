@@ -237,10 +237,15 @@ describe('Comprehensive Game Tutorial Covering All Aspects', () => {
     stepTutorial(tut, sim.state, 0.1);
     expect(tut.step).toBe('SURVIVE');
 
-    // Final Survive step
-    stepTutorial(tut, sim.state, 10.0);
+    // Final Survive step: three waves; it ends only when every attacker is down
+    stepTutorial(tut, sim.state, 21.0);
     expect(tut.step).toBe('SURVIVE');
-    stepTutorial(tut, sim.state, 11.0);
+    for (let i = 0; i < 4; i++) {
+      for (const z of sim.state.zombies) z.actor.dead = true;
+      stepTutorial(tut, sim.state, 40.0);
+    }
+    for (const z of sim.state.zombies) z.actor.dead = true;
+    stepTutorial(tut, sim.state, 0.1);
     expect(tut.step).toBe('COMPLETED');
     expect(tut.completed).toBe(true);
   });

@@ -208,9 +208,9 @@ export const STEP_DEFS: Record<TutorialStep, StepDef> = {
   SURVIVE: {
     title: 'Final Test — Night Defense',
     category: 'Challenge',
-    instruction: 'Put your survival skills to the test! Defend against incoming zombies using combat, barricades, and tactics.',
-    hint: 'Stay calm, keep your back to solid walls, manage your stamina, and prioritize eliminating fast Sprinters.',
-    target: 20.0,
+    instruction: 'They are coming. Three waves converge on you from every side: 3 shamblers, then 4 with a sprinter, then 5 with a sprinter and a brute. Kill all 12 to finish.',
+    hint: 'Get into the shelter, board a window or two and fight at the door, where they come one at a time. Shove (Space) to buy room, stomp the fallen, and kill the fast Sprinters first.',
+    target: 12,   // DEFENSE_TOTAL in tutorial_defense.ts
   },
   COMPLETED: {
     title: 'Master Survivor',
