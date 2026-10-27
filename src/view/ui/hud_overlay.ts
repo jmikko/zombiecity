@@ -157,7 +157,7 @@ function envLine(sim: Simulation): string {
   const air = Math.round(outdoorTemperature(env, s.clock));
   const felt = Math.round(feltTemperature(s, s.player));
   const p = s.player.actor.pos;
-  const power = gridPowered(env, now) ? '⚡ grid' : isPowered(s, p.x, p.y) ? '⚡ generator' : '<span class="warnc">⚡ off</span>';
+  const power = gridPowered(env, now) ? '⚡ grid' : isPowered(s, p.x, p.y, Math.round(p.z)) ? '⚡ powered' : '<span class="warnc">⚡ off</span>';
   const water = mainsWater(env, now) ? '💧 on' : '<span class="warnc">💧 off</span>';
   return `<div class="clock-sub">${sky} · ${air}°C (feels ${felt}°C)</div><div class="clock-sub">${power} · ${water}</div>`;
 }

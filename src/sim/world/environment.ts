@@ -71,20 +71,24 @@ export function gridPowered(env: EnvState, now: number): boolean {
   return env.powerOffAt < 0 || now < env.powerOffAt;
 }
 
-import { isWiredPowered } from '../entities/wiring';
+import { inPowerArea, powerState } from '../entities/wiring';
 
 export function mainsWater(env: EnvState, now: number): boolean {
   return env.waterOffAt < 0 || now < env.waterOffAt;
 }
 
-/** Is this tile powered (grid, a running generator, or a powered wire node nearby)? */
-export function isPowered(state: GameState, x: number, y: number): boolean {
+/**
+ * Is world point (x, y) on storey z powered? The grid powers everything; otherwise it must be
+ * inside a power circle (running generator, live wire node or solar panel), or in a building
+ * any part of which is inside one: power reaches the whole building.
+ */
+export function isPowered(state: GameState, x: number, y: number, z = 0): boolean {
   if (gridPowered(state.env, state.clock.totalSeconds)) return true;
-  for (const g of state.env.generators) {
-    if (g.on && g.fuel > 0 && Math.hypot(g.x + 0.5 - x, g.y + 0.5 - y) <= GENERATOR_RADIUS) return true;
-  }
-  if (isWiredPowered(state, x, y)) return true;
-  return false;
+  const { areas, buildings } = powerState(state);
+  if (areas.length === 0) return false;
+  if (areas.some((a) => inPowerArea(a, x, y, z))) return true;
+  const b = state.world.get('buildingId', Math.floor(x), Math.floor(y), z);
+  return b !== 0 && buildings.has(b);
 }
 
 /** Outdoor air temperature (°C): autumn sliding into winter, warmest mid-afternoon, colder in rain. */

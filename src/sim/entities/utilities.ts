@@ -64,7 +64,7 @@ export function buildCampfire(ctx: SimContext, h: Human, at?: { x: number; y: nu
 /** Can the human cook here (powered stove or a lit campfire in reach)? */
 export function canCook(state: GameState, h: Human): boolean {
   const stove = nearFurniture(state, h, 'STOVE');
-  if (stove && isPowered(state, stove.x + 0.5, stove.y + 0.5)) return true;
+  if (stove && isPowered(state, stove.x + 0.5, stove.y + 0.5, stove.z)) return true;
   return campfireNear(state, h.actor.pos.x, h.actor.pos.y, viewLevel(h.actor), 2.2);
 }
 
@@ -132,7 +132,7 @@ export function useFurniture(ctx: SimContext, h: Human, u: FurnitureUse): void {
     return;
   }
   if (u.key === 'RADIO_CONSOLE') {
-    const powered = isPowered(s, x + 0.5, y + 0.5);
+    const powered = isPowered(s, x + 0.5, y + 0.5, z);
     ctx.bus.emit('RADIO_CONSOLE', { actorId: h.actor.id, x, y, z, powered });
     if (!powered) message(ctx, 'The console is dead. It needs power — a generator would do.', 'warn');
   }
@@ -153,7 +153,7 @@ export function settleCold(state: GameState, c: Container): void {
   if (factor === undefined || now <= from) return;
   const env = state.env;
   let powered = Math.max(0, (env.powerOffAt < 0 ? now : Math.min(now, env.powerOffAt)) - from);
-  if (!gridPowered(env, now) && isPowered(state, c.x + 0.5, c.y + 0.5)) powered += now - Math.max(from, env.powerOffAt);
+  if (!gridPowered(env, now) && isPowered(state, c.x + 0.5, c.y + 0.5, c.z)) powered += now - Math.max(from, env.powerOffAt);
   if (powered <= 0) return;
   for (const st of c.items) if (ITEMS.get(st.itemId)?.perishable) st.bornAt = (st.bornAt ?? 0) + powered * (1 - factor);
 }

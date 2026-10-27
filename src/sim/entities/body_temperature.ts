@@ -44,7 +44,7 @@ export function isIndoors(state: GameState, h: Human): boolean {
 export function feltTemperature(state: GameState, h: Human): number {
   const a = h.actor;
   let t = outdoorTemperature(state.env, state.clock);
-  if (isIndoors(state, h)) t = Math.min(22, t + 7 + (isPowered(state, a.pos.x, a.pos.y) ? 6 : 0));
+  if (isIndoors(state, h)) t = Math.min(22, t + 7 + (isPowered(state, a.pos.x, a.pos.y, Math.round(a.pos.z)) ? 6 : 0));
   if (campfireNear(state, a.pos.x, a.pos.y, viewLevel(a))) t += 15;
   // Clothing matters when it is cold; it cannot make a mild room feel hot.
   const need = Math.max(0, Math.min(1, (24 - t) / 12));

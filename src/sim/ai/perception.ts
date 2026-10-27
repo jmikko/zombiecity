@@ -21,7 +21,7 @@ export function zombieSightRange(state: GameState, z: ZombieState, target: Human
   const t = target.actor;
   const indoors = state.world.has(Math.floor(t.pos.x), Math.floor(t.pos.y), viewLevel(t), TileFlags.INTERIOR_TILE);
   let lit = targetLight(state, target.actor.id, ambientLight(state.clock));
-  if (indoors && isPowered(state, t.pos.x, t.pos.y)) lit = Math.max(lit, 0.75);
+  if (indoors && isPowered(state, t.pos.x, t.pos.y, Math.round(t.pos.z))) lit = Math.max(lit, 0.75);
   const light = 0.35 + 0.65 * lit;
   let r = def.sightRange * light * weatherSightMult(state.env);
   if (t.stance === 'SNEAK') r *= 0.55;

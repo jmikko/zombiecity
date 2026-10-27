@@ -219,7 +219,7 @@ export function updateCampaign(ctx: SimContext): void {
       break;
     case 'POWER_STATION':
       c.consoleAt ??= findConsole(s);
-      if (c.consoleAt && isPowered(s, c.consoleAt.x + 0.5, c.consoleAt.y + 0.5)) advance(ctx, c, 'TRANSMIT', 'The transmitter hums. Use the radio console inside to call Fort Halden.');
+      if (c.consoleAt && isPowered(s, c.consoleAt.x + 0.5, c.consoleAt.y + 0.5, c.consoleAt.z)) advance(ctx, c, 'TRANSMIT', 'The transmitter hums. Use the radio console inside to call Fort Halden.');
       break;
     case 'REACH_BASE':
       if (inSector(landmark(s, 'military'), p.x, p.y) && p.x % SECTOR_SIZE > 8 && p.x % SECTOR_SIZE < 88 && p.y % SECTOR_SIZE > 8 && p.y % SECTOR_SIZE < 88) {

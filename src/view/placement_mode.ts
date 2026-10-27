@@ -6,6 +6,8 @@ import {
   placeLabel, placementProblem, placeShortfall, placeTargetAt, type PlaceAt, type PlaceWhat,
 } from '../sim/entities/placement';
 import { esc } from './ui/dom';
+import { buildingsInArea, POWER_PROPAGATION_RADIUS } from '../sim/entities/wiring';
+import { GENERATOR_RADIUS } from '../sim/world/environment';
 import type { InputController } from './input';
 
 /** What the build overlay draws this frame: the ghost target and why it is red (null = green). */
@@ -69,8 +71,10 @@ export class PlacementMode {
     const problem = at ? placementProblem(s, p, w, at) : 'point at a spot';
     if (click && at) this.send({ type: 'PLACE', what: w, at });
     this.view = { what: w, at, problem };
+    const powers = at && !problem && (w.kind === 'WIRE' || w.kind === 'SOLAR' || w.kind === 'GENERATOR')
+      && buildingsInArea(s, { x: at.x + 0.5, y: at.y + 0.5, z: at.z, r: w.kind === 'GENERATOR' ? GENERATOR_RADIUS : POWER_PROPAGATION_RADIUS, generator: w.kind === 'GENERATOR' }).size > 0;
     const cancelNote = w.kind === 'FURNITURE' ? '' : ' · right-click / Esc: cancel';
     this.hint = `<b>${esc(placeLabel(s, w))}</b> · click a spot within reach${cancelNote}`
-      + (problem ? ` · <span class="bad">${esc(problem)}</span>` : ' · <span class="good">OK here</span>');
+      + (problem ? ` · <span class="bad">${esc(problem)}</span>` : ` · <span class="good">OK here${powers ? ': powers a building (all of it)' : ''}</span>`);
   }
 }

@@ -184,7 +184,7 @@ export class Simulation implements SimContext {
     const inVeh = p.inVehicleId !== null ? this.state.vehicles?.find((v) => v.id === p.inVehicleId) : null;
     let light = flashlightActive(p) || (inVeh && inVeh.engineOn) ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
     const indoors = isIndoors(this.state, p);
-    if (indoors && isPowered(this.state, a.pos.x, a.pos.y)) light = Math.max(light, INDOOR_LIGHT);
+    if (indoors && isPowered(this.state, a.pos.x, a.pos.y, Math.round(a.pos.z))) light = Math.max(light, INDOOR_LIGHT);
     const weather = weatherSightMult(this.state.env);
     const range = visionRange(light, traitBonus(p.skills, 'sightBonus')) * (indoors ? (1 + weather) / 2 : weather);
     const next = a.dead || p.sleeping ? [] : computeFov(this.state.world, a.pos.x, a.pos.y, viewLevel(a), a.facing, range);

@@ -194,24 +194,27 @@ describe('placing wire nodes and solar panels', () => {
     expect(placeWireNode(sim, sim.state.player, false)).toBe(true);
     expect(countOf(sim.state.player.inventory.items, 'CopperWire')).toBe(2);
     expect(wireNodeLabel(sim.state, 0)).toMatch(/^Solar panel \(producing: powers 5 tiles/);
-    expect(wireNodeLabel(sim.state, 1)).toMatch(/^Copper wire node \(powered: lamps/);
+    expect(wireNodeLabel(sim.state, 1)).toMatch(/^Copper wire node \(powered: everything within 5 tiles/);
   });
 });
 
 
 describe('wiring a house', () => {
-  it('powers exactly the tiles inside the 5-tile circle of the last live node', () => {
+  it('powers the whole building as soon as a live circle touches any part of it', () => {
     const sim = quietSim();
     sim.state.env.powerOffAt = 0;                      // grid is dead
-    const kitchen = { x: 14, y: 12, z: 0 };
-    expect(poweredLookup(sim.state, 1)(kitchen.x, kitchen.y, 0)).toBe(false);
-    sim.state.wireNodes.push({ x: 2, y: 12, z: 0, isSolar: true });   // panel far outside
-    expect(poweredLookup(sim.state, 1)(kitchen.x, kitchen.y, 0)).toBe(false);
+    const farCorner = { x: 17, y: 17 };                // inside the house (x, y in [10, 18))
+    expect(poweredLookup(sim.state, 1)(farCorner.x, farCorner.y, 0)).toBe(false);
+    sim.state.wireNodes.push({ x: 0, y: 12, z: 0, isSolar: true });   // panel far outside
+    expect(isPowered(sim.state, farCorner.x + 0.5, farCorner.y + 0.5, 0)).toBe(false);
     const before = powerSignature(sim.state);
-    sim.state.wireNodes.push({ x: 9, y: 12, z: 0 }, { x: 13, y: 13, z: 0 });  // chain into the house
+    sim.state.wireNodes.push({ x: 6, y: 12, z: 0 });   // last node outside, 4 tiles from the west wall
     const lit = poweredLookup(sim.state, 1);
-    expect(lit(kitchen.x, kitchen.y, 0)).toBe(true);
-    expect(lit(19, 13, 0)).toBe(false);                // beyond 5 tiles of the last node
+    expect(lit(farCorner.x, farCorner.y, 0)).toBe(true);           // 11 tiles away, same building
+    expect(lit(farCorner.x, farCorner.y, 1)).toBe(true);           // upstairs too
+    expect(isPowered(sim.state, farCorner.x + 0.5, farCorner.y + 0.5, 1)).toBe(true);
+    expect(lit(20, 25, 0)).toBe(false);                             // the street is not
     expect(powerSignature(sim.state)).not.toBe(before);
   });
 });
+

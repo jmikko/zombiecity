@@ -65,7 +65,54 @@ export interface PowerArea { x: number; y: number; z: number; r: number; generat
 
 /** Every powered circle right now (centres in world tiles). Anything inside one has electricity. */
 export function powerAreas(state: GameState): PowerArea[] {
-  const out: PowerArea[] = state.env.generators.filter((g) => g.on && g.fuel > 0)
+  return powerState(state).areas;
+}
+
+/** Is tile (x, y, z) inside power circle a? Generators reach every storey, wire one storey up / down. */
+export function inPowerArea(a: PowerArea, x: number, y: number, z: number): boolean {
+  return (a.generator || Math.abs(a.z - z) <= 1) && Math.hypot(a.x - x, a.y - y) <= a.r;
+}
+
+interface PowerCache { key: string; areas: PowerArea[]; buildings: Set<number> }
+const powerCache = new WeakMap<GameState, PowerCache>();
+
+/**
+ * Power circles plus every building one of them touches: if any tile of a building
+ * is inside a circle the whole building (all rooms, all floors) has electricity.
+ * Cached until the tick, the wire nodes, running generators or daylight change.
+ */
+export function powerState(state: GameState): { areas: PowerArea[]; buildings: Set<number> } {
+  const gens = state.env.generators.filter((g) => g.on && g.fuel > 0);
+  const key = `${state.tick}|${state.wireNodes?.length ?? 0}|${gens.map((g) => `${g.x},${g.y},${g.z}`).join(';')}|${isSolarProducing(state)}`;
+  const hit = powerCache.get(state);
+  if (hit && hit.key === key) return hit;
+  const areas = collectAreas(state, gens);
+  const buildings = new Set<number>();
+  for (const a of areas) buildingsInArea(state, a, buildings);
+  const out = { key, areas, buildings };
+  powerCache.set(state, out);
+  return out;
+}
+
+/** Add the id of every building with any part of a tile inside circle a to `out` (returned for chaining). */
+export function buildingsInArea(state: GameState, a: PowerArea, out = new Set<number>()): Set<number> {
+  const w = state.world;
+  for (let z = 0; z < w.levels; z++) {
+    if (!a.generator && Math.abs(a.z - z) > 1) continue;
+    for (let y = Math.floor(a.y - a.r); y <= Math.ceil(a.y + a.r); y++) {
+      for (let x = Math.floor(a.x - a.r); x <= Math.ceil(a.x + a.r); x++) {
+        // Distance from the centre to the nearest point of the tile: the circle touches it.
+        if (Math.hypot(Math.max(x - a.x, 0, a.x - x - 1), Math.max(y - a.y, 0, a.y - y - 1)) > a.r) continue;
+        const b = w.get('buildingId', x, y, z);
+        if (b !== 0) out.add(b);
+      }
+    }
+  }
+  return out;
+}
+
+function collectAreas(state: GameState, gens: GameState['env']['generators']): PowerArea[] {
+  const out: PowerArea[] = gens
     .map((g) => ({ x: g.x + 0.5, y: g.y + 0.5, z: g.z, r: GENERATOR_RADIUS, generator: true }));
   for (const i of poweredNodes(state)) {
     const n = state.wireNodes[i]!;
@@ -77,8 +124,8 @@ export function powerAreas(state: GameState): PowerArea[] {
 /** HUD name for a placed node: what it is and whether it carries power right now. */
 export function wireNodeLabel(state: GameState, index: number): string {
   const on = poweredNodes(state).has(index);
-  if (state.wireNodes[index]?.isSolar) return `Solar panel (${on ? 'producing: powers 5 tiles around it and any wire within 8' : 'no sun right now'})`;
-  return `Copper wire node (${on ? 'powered: lamps and appliances within 5 tiles have electricity' : 'no power: link it within 8 tiles of a generator, solar panel or live node'})`;
+  if (state.wireNodes[index]?.isSolar) return `Solar panel (${on ? 'producing: powers 5 tiles around it, any building they touch, and wire within 8' : 'no sun right now'})`;
+  return `Copper wire node (${on ? 'powered: everything within 5 tiles and any building that circle touches' : 'no power: link it within 8 tiles of a generator, solar panel or live node'})`;
 }
 
 /** The tile directly in front of the human (never the one they stand on). */
@@ -120,7 +167,7 @@ export function placeWireNode(ctx: SimContext, h: Human, isSolar = false, at?: {
   s.wireNodes.push(node);
   emitSound(ctx, h.actor.pos, 'HAMMERING', h.actor.id, 8);
   const links = s.wireNodes.filter((n) => n !== node && wireLinked(n, node)).length;
-  const reach = isSolar ? 'It feeds wire nodes within 8 tiles in daylight' : 'It links to nodes within 8 tiles and lights rooms within 5';
+  const reach = isSolar ? 'In daylight it powers 5 tiles around it (and any building they touch) and feeds wire within 8' : 'It links to nodes within 8 tiles and powers 5 tiles around it, plus any building they touch';
   message(ctx, `Placed a ${what}${at ? '' : ' in front of you'}. ${reach}; linked to ${links} node${links === 1 ? '' : 's'}.`, 'good');
   return true;
 }
@@ -129,7 +176,7 @@ export function updateElectrifiedFences(ctx: SimContext): void {
   const s = ctx.state;
   for (const item of s.containers) {
     if (item.name !== 'Electrified Fence Grid') continue;
-    if (!isPowered(s, item.x, item.y)) continue;
+    if (!isPowered(s, item.x + 0.5, item.y + 0.5, item.z)) continue;
     for (const z of s.zombies) {
       if (z.actor.dead || viewLevel(z.actor) !== item.z) continue;
       if (Math.hypot(z.actor.pos.x - (item.x + 0.5), z.actor.pos.y - (item.y + 0.5)) <= 0.8) {

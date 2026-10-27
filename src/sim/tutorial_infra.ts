@@ -38,7 +38,7 @@ export const INFRA_STEP_DEFS: Record<InfraStep, StepDef> = {
     hint: 'The city grid is already dead here, so lamps stay dark until a generator runs. Out in the county the power fails for good on day 3–6.',
     target: 1,
     guide: {
-      what: 'A gasoline generator powers everything within 12 tiles of it: lamps, fridges, freezers and electric stoves work as if the city grid were still on.',
+      what: 'A gasoline generator powers everything within 12 tiles of it, and every building that circle touches is powered throughout: lamps, fridges, freezers and electric stoves work as if the city grid were still on.',
       why: [
         'The county grid fails for good on day 3–6. After that a generator is how you get light, cooking and cold storage back.',
         'Lamps light powered rooms at night. Fridges slow food spoilage to ×0.25 and freezers to ×0.05. Electric stoves cook food and boil tainted water.',
@@ -59,11 +59,11 @@ export const INFRA_STEP_DEFS: Record<InfraStep, StepDef> = {
   SOLAR_POWER: {
     title: 'Solar Panels — Silent Daytime Power',
     category: 'Base Building',
-    instruction: 'Take the supplies and click [☀️ Install Solar Panel]. A ghost panel follows your mouse with a yellow circle: that circle is the area it will power. Click a free spot right next to the shelter so the circle covers the kitchen.',
-    hint: 'Power is not plugged in anywhere: whatever is inside the yellow 5-tile circle has electricity. Out of range? Carry it further with Copper Wire (next page).',
+    instruction: 'Take the supplies and click [☀️ Install Solar Panel]. A ghost panel follows your mouse with a yellow circle: that circle is the area it will power. Click a free spot near the shelter: as soon as the circle touches any part of it, the whole shelter has power.',
+    hint: 'Power is not plugged in anywhere: whatever is inside the yellow 5-tile circle has electricity, and so does every building the circle touches, in every room and on every floor. Too far? Carry it further with Copper Wire (next page).',
     target: 1,
     guide: {
-      what: 'A solar panel is a power source that never needs fuel. From 06:00 to 19:00 everything inside the 5-tile circle around it has electricity (lamps, fridges, freezers, electric stoves), and it feeds any Copper Wire node within 8 tiles.',
+      what: 'A solar panel is a power source that never needs fuel. From 06:00 to 19:00 everything inside the 5-tile circle around it has electricity (lamps, fridges, freezers, electric stoves), any building that circle touches is powered throughout, and it feeds any Copper Wire node within 8 tiles.',
       why: [
         'Completely silent. Unlike a generator it never attracts zombies.',
         'No gasoline to find, carry or siphon. Ever.',
@@ -75,27 +75,27 @@ export const INFRA_STEP_DEFS: Record<InfraStep, StepDef> = {
         'The installation is permanent: it cannot be picked up again, so choose the spot carefully.',
       ],
       use: [
-        'There is nothing to switch on. While the sun is up the 5-tile circle around the panel is powered.',
+        'There is nothing to switch on. While the sun is up the 5-tile circle around the panel is powered, plus every building it touches.',
         'Face the panel to check it: the bottom bar says whether it is producing.',
-        'Is the house further than 5 tiles away? Lay Copper Wire from the panel to the house (next page).',
+        'Does the circle not reach the house? Lay Copper Wire from the panel toward it (next page).',
       ],
     },
   },
   WIRE_GRID: {
     title: 'Copper Wire — Power Lines',
     category: 'Base Building',
-    instruction: 'Click [🔌 Lay Copper Wire Node] and click a tile within 8 tiles of your solar panel: a cable appears and glows yellow when power flows. Keep laying nodes, each within 8 tiles of the last, until the last one stands inside the shelter. Every room inside its yellow 5-tile circle now has power.',
-    hint: 'You never wire into the house itself: the house is "connected" when the last node of the line stands inside it (or right against it), so the rooms you want are in its 5-tile circle.',
+    instruction: 'Click [🔌 Lay Copper Wire Node] and click a tile within 8 tiles of your solar panel: a cable appears and glows yellow when power flows. Keep laying nodes, each within 8 tiles of the last, until a node’s yellow circle touches the shelter: from then on the whole shelter has power.',
+    hint: 'You never wire into the house itself: as soon as the 5-tile circle of a live node touches any part of a building, the whole building has electricity, every room and every floor.',
     target: 1,
     guide: {
-      what: 'Copper Wire carries power from a source to where you need it. Each spool installs one node, a relay post. Nodes link by cable to every source or node within 8 tiles, and a node with power lights up the 5-tile circle around it, exactly like a solar panel does.',
+      what: 'Copper Wire carries power from a source to where you need it. Each spool installs one node, a relay post. Nodes link by cable to every source or node within 8 tiles, and a node with power lights up the 5-tile circle around it, exactly like a solar panel does. Any building that circle touches is powered throughout.',
       why: [
         'Carry power to places a generator or panel cannot reach: into a house, to another building or the far end of a large base.',
         'Keep the noisy generator in a shed far from your bed and still have lights at home.',
         'Combine sources: solar panels by day and a generator at night can feed the same line.',
       ],
       build: [
-        'How to wire a house: 1) put a solar panel (or a running generator) outside. 2) Lay a node within 8 tiles of it: a cable appears between them. 3) Keep laying nodes toward the house, each within 8 tiles of the previous one. 4) Put the last node inside the house, near the kitchen.',
+        'How to wire a house: 1) put a solar panel (or a running generator) outside. 2) Lay a node within 8 tiles of it: a cable appears between them. 3) Keep laying nodes toward the house, each within 8 tiles of the previous one. 4) Stop when a node’s circle touches the house: the bottom bar says "powers a building" while you place it. The node can stand outside, right by the wall.',
         'While placing, the ghost shows its 5-tile power circle and dashed cables to every node it will link to; yellow circles show what already has power.',
         'Copper Wire Spools come from hardware stores. They are light and stack, and one spool makes one node. Nodes are permanent.',
       ],
