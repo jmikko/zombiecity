@@ -83,6 +83,7 @@ project-root/
     │   │   ├── raycast.ts          # Edge-aware DDA traversal: LoS, walkability, occlusion
     │   │   ├── fov.ts              # Vision cone + awareness + vertical sightlines
     │   │   ├── construction.ts     # Doors/windows, barricades, bash damage
+    │   │   ├── fire_spread.ts      # Spreading fire: grass/houses/trees/cars catch, burn out to ash, roofs & floors collapse
     │   │   ├── world_builder.ts    # Carving helpers (shells, walls, furniture)
     │   │   ├── test_map.ts         # Phase 1 hand-made fixture
     │   │   ├── proc_gen.ts  building_gen.ts  furnisher.ts  map_types.ts  # Phase 5 generator

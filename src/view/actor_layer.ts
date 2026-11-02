@@ -151,7 +151,7 @@ export class ActorLayer {
     if (vv.root.parent !== container) container.addChild(vv.root);
 
     vv.gfx.clear();
-    const fKey = v.type === 'POLICE_CRUISER' ? 'CAR_POLICE' : v.type === 'VAN' ? 'VAN' : (v.type === 'PICKUP' || v.type === 'ARMY_TRUCK') ? 'TRUCK' : 'CAR';
+    const fKey = v.parts.body.condition <= 0 ? 'BURNT_CAR' : v.type === 'POLICE_CRUISER' ? 'CAR_POLICE' : v.type === 'VAN' ? 'VAN' : (v.type === 'PICKUP' || v.type === 'ARMY_TRUCK') ? 'TRUCK' : 'CAR';
     const def = furnitureByKey(fKey);
     const draw = VEHICLE_DRAWS[fKey] ?? drawSedan;
     const tint = lightAt(v.x, v.y, v.z);

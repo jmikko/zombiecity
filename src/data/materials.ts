@@ -24,6 +24,8 @@ export const FloorMat = {
   BRIDGE: 18,
   HELIPAD: 19,
   PLOWED: 20,
+  ASH: 21,        // burnt-out building floor
+  SCORCHED: 22,   // burnt grass / forest floor
 } as const;
 
 /** Floors that cannot be walked on (painted with BLOCKS_MOVEMENT). */
@@ -52,6 +54,8 @@ export const FLOOR_STYLES: Record<number, FloorStyle> = {
   [FloorMat.BRIDGE]: { name: 'bridge deck', color: 0x6a6a6e, accent: 0x5a5a5e },
   [FloorMat.HELIPAD]: { name: 'helipad', color: 0x55585c, accent: 0xd8d0b0 },
   [FloorMat.PLOWED]: { name: 'plowed field', color: 0x5e4a32, accent: 0x4e3c28 },
+  [FloorMat.ASH]: { name: 'ash', color: 0x2e2a27, accent: 0x4a4440 },
+  [FloorMat.SCORCHED]: { name: 'scorched ground', color: 0x2f2a20, accent: 0x1c1a16 },
 };
 
 export const WallMat = {

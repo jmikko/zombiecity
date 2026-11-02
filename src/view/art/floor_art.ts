@@ -235,6 +235,20 @@ export function drawFloor(g: Graphics, id: number, variant: number, p: Paint): v
       tufts(g, r, 4 + variant, 0x4f6b35, p);
       if (variant === 3) g.moveTo(...uv(0.18, 0.65)).lineTo(...uv(0.65, 0.42)).stroke({ width: 2.2, color: p(0x4a3420) });
       return;
+    case FloorMat.SCORCHED:
+      // Burnt grass: black char, grey ash drifts, a few singed stubs and dying embers.
+      for (let i = 0; i < 4; i++) blob(g, r, r() < 0.5 ? 0x1a1814 : 0x3a352c, p, 0.5, 7 + r() * 6);
+      speckle(g, r, 18, 0x6a645a, p, 0.55, 1.3);
+      tufts(g, r, 2 + variant, 0x4a3a22, p);
+      if (variant === 0) speckle(g, r, 3, 0xd0602a, p, 0.7, 1.1);
+      return;
+    case FloorMat.ASH:
+      // A burnt-out floor: charred boards, ash heaps and debris.
+      strips(g, 5, 'u', 0x161412, p, 0.6, 1.2);
+      for (let i = 0; i < 3; i++) blob(g, r, r() < 0.5 ? 0x5a544e : 0x1c1916, p, 0.55, 6 + r() * 6);
+      speckle(g, r, 14, 0x8a847c, p, 0.5, 1.2);
+      if (variant === 1) g.moveTo(...uv(0.2, 0.6)).lineTo(...uv(0.7, 0.35)).stroke({ width: 2.4, color: p(0x120f0c) });
+      return;
     case FloorMat.FIELD:
     case FloorMat.PLOWED:
       for (let i = 1; i < 6; i++) {

@@ -157,6 +157,19 @@ const tree: Draw = (g, d, p) => {
   canopy(g, 5, -h + 24, 14, shade(d.color, 0.96), p, 7);
 };
 
+/** A tree after a fire: a charred trunk and a few bare, blackened limbs. */
+const burntTree: Draw = (g, d, p) => {
+  const h = d.height;
+  g.ellipse(0, 16, 14, 7).fill(p(0x141210));
+  g.poly([-6, 17, -2, 15, -3, -h + 30, 0, -h + 22, 2, -h + 30, 2, 15, 6, 17]).fill(p(d.color));
+  g.poly([0, 16, 5, 17, 2, 15, 2, -h + 30, 0, -h + 22]).fill(p(shade(d.color, 0.6)));
+  g.moveTo(-1, -h + 52).lineTo(-13, -h + 36).lineTo(-16, -h + 38)
+    .moveTo(0, -h + 44).lineTo(11, -h + 30).lineTo(15, -h + 31)
+    .moveTo(-1, -h + 36).lineTo(-7, -h + 24)
+    .stroke({ width: 2.2, color: p(shade(d.color, 0.8)), cap: 'round' });
+  for (const [x, y] of [[-2, -10], [1, -26], [-1, 4]] as const) g.circle(x, y, 0.9).fill({ color: p(0xc0542a), alpha: 0.7 });
+};
+
 const bush: Draw = (g, d, p) => {
   g.ellipse(0, 14, 14, 6).fill(p(0x1a2612));
   canopy(g, -7, 10, 13, d.color, p, 9);
@@ -205,5 +218,5 @@ const bell: Draw = (g, d, p) => {
 export const MISC_DRAWS: Record<string, Draw> = {
   SHELF: shelf, PHARMACY_SHELF: pharmacyShelf, CRATE: crate, TOOL_RACK: toolRack, WORKBENCH: workbench,
   CHECKOUT: checkout, HOSPITAL_BED: hospitalBed, FILING_CABINET: filingCabinet, LOCKER: locker,
-  TREE: tree, BUSH: bush, PEW: pew, GUN_LOCKER: gunLocker, PUMP: pump, BELL: bell,
+  TREE: tree, BURNT_TREE: burntTree, BUSH: bush, PEW: pew, GUN_LOCKER: gunLocker, PUMP: pump, BELL: bell,
 };

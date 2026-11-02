@@ -35,6 +35,8 @@ import { cameraToWorld, nextAngle, VIEW_ANGLE_NAMES, worldToRotatedScreen, type 
 
 const LEVELS = 4;
 const DEG = Math.PI / 180;
+const MAX_FIRE_LIGHTS = 40;
+const FIRE_LIGHT_RANGE = 40;
 
 /**
  * PixiJS v8 application: camera (follow + zoom), one container per storey
@@ -137,7 +139,7 @@ export class IsoRenderer {
     this.combat = new CombatOverlay(this.combatLayer, sim);
     this.build ??= new BuildOverlay(this.combatLayer);
     this.fx.bind(sim);
-    this.hazards ??= new HazardLayer(this.combatLayer);
+    this.hazards ??= new HazardLayer(this.combatLayer, (lvl) => (this.levels[lvl] as LevelNodes).objects);
     this.wires ??= new WireLayer(this.combatLayer);
     this.crops ??= new CropLayer((lvl) => (this.levels[lvl] as LevelNodes).objects);
     sim.bus.on('SHOT_FIRED', (e) => {
@@ -169,8 +171,11 @@ export class IsoRenderer {
     const bx = headlights && inVeh ? inVeh.x : a.pos.x;
     const by = headlights && inVeh ? inVeh.y : a.pos.y;
     const pointLights: PointLight[] = [];
+    // The nearest few dozen fires light the scene; a wildfire's far edge does not.
+    let fireLights = 0;
     for (const f of sim.state.fires) {
-      if (Math.round(f.z) === lvl) {
+      if (fireLights < MAX_FIRE_LIGHTS && f.z === lvl && Math.abs(f.x - a.pos.x) + Math.abs(f.y - a.pos.y) < FIRE_LIGHT_RANGE) {
+        fireLights++;
         pointLights.push({ x: f.x + 0.5, y: f.y + 0.5, z: f.z, radius: 4.5, color: [1.0, 0.55, 0.18], intensity: 0.85 });
       }
     }
@@ -240,7 +245,7 @@ export class IsoRenderer {
     const minSY = (0 - this.camera.y) / this.zoom - margin;
     const maxSY = (h - this.camera.y) / this.zoom + margin;
     const key = [
-      sim.worldVersion, this.viewAngle, Math.floor(minSX / 128), Math.floor(minSY / 64), Math.floor(maxSX / 128), Math.floor(maxSY / 64),
+      sim.worldVersion, s.fires.length, this.viewAngle, Math.floor(minSX / 128), Math.floor(minSY / 64), Math.floor(maxSX / 128), Math.floor(maxSY / 64),
       this.cut.active, this.cut.level, this.cut.buildingId, this.cut.occluders.join(','), Math.round(ambient * 40), Math.floor(hour * 4), phase,
       Math.floor(a.pos.x * 2), Math.floor(a.pos.y * 2), rig.lamp ? powerSignature(s) : '',
       on ? `${Math.round(Math.atan2(a.facing.y, a.facing.x) * 12)}:${this.flicker.toFixed(2)}` : 'off',
@@ -271,7 +276,7 @@ export class IsoRenderer {
     this.atmosphere.update(dt, w, h, s, ambient, hour);
     this.combat?.update(sim, dt, this.viewAngle);
     this.build?.update(sim, this.placing, this.viewAngle);
-    this.hazards?.update(sim, dt, this.viewAngle);
+    this.hazards?.update(sim, dt, lvl, this.viewAngle);
     this.wires?.update(sim, dt, lvl, this.viewAngle);
     this.crops?.update(sim, lvl, lightAt, this.viewAngle);
     this.debug.update(sim, this.viewAngle);

@@ -1,3 +1,4 @@
+import { FloorMat } from '../src/data/materials';
 import { describe, it, expect } from 'vitest';
 import { quietSim, run, placePlayer, addZombie, give } from './helpers/sim_helpers';
 import { landingPoint } from '../src/sim/entities/throwables';
@@ -49,8 +50,9 @@ describe('distractions and fire', () => {
     expect(sim.state.fires.length).toBe(9);
     run(sim, 8 * 60);
     expect(z.actor.dead).toBe(true);
+    // The grass catches and burns on, but leaves the patch where it was lit scorched.
     run(sim, 6 * 60);
-    expect(sim.state.fires.length).toBe(0);
+    expect(sim.state.world.get('floorId', 8, 3, 0)).toBe(FloorMat.SCORCHED);
   });
 
   it('crafts a Molotov from bottle + gasoline + rag', () => {

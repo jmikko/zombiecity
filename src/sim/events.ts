@@ -64,6 +64,8 @@ export interface SimEvents {
   VEHICLE_INSPECT: { actorId: number; vehicleId: number };
   EDGE_BROKEN: { edge: EdgeRef; kind: 'WINDOW' | 'DOOR' | 'BARRICADE' | 'FENCE' };
   FURNITURE_CHANGED: { x: number; y: number; z: number; kind: 'BUILT' | 'MOVED' | 'PLACED' | 'BROKEN' };
+  /** A tile burnt out: floor charred (or collapsed above ground), furniture and wooden walls gone. */
+  FIRE_BURNOUT: { x: number; y: number; z: number; collapsed: boolean };
   CRATE_BUILT: { actorId: number; x: number; y: number; z: number };
   SLEEP: { actorId: number; asleep: boolean; reason: string };
   FLASHLIGHT: { actorId: number; on: boolean };

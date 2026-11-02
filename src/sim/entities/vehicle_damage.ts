@@ -1,4 +1,6 @@
 import type { SimContext } from '../context';
+import type { Fire } from '../game_state';
+import { MAX_FIRES } from '../world/fire_spread';
 import { emitSound, message } from '../context';
 import type { VehicleState } from './vehicle';
 import { VEHICLES } from '../../data/vehicles_registry';
@@ -113,6 +115,7 @@ export function burnVehicles(ctx: SimContext, dt: number): void {
     p.body.condition = Math.max(0, p.body.condition - VEHICLE_FIRE_WEAR.body * k);
     p.tires.condition = Math.max(0, p.tires.condition - VEHICLE_FIRE_WEAR.tires * k);
     p.engine.condition = Math.max(0, p.engine.condition - VEHICLE_FIRE_WEAR.engine * k);
+    if (p.body.condition > 0) keepAlight(s.fires, Math.floor(v.x), Math.floor(v.y), v.z);
     if (p.engine.condition > 0 && p.body.condition > 0) continue;
     v.engineOn = false;
     v.sirenOn = false;
@@ -123,6 +126,13 @@ export function burnVehicles(ctx: SimContext, dt: number): void {
       if (v.driverId === s.player.actor.id || s.player.inVehicleId === v.id) message(ctx, 'The vehicle is burning through! Get out!', 'danger');
     }
   }
+}
+
+/** A car that caught fire burns on by itself (setting the grass around alight) until its body is gutted. */
+function keepAlight(fires: Fire[], x: number, y: number, z: number): void {
+  const f = fires.find((o) => o.x === x && o.y === y && o.z === z);
+  if (f) f.remaining = Math.max(f.remaining, 2);
+  else if (fires.length < MAX_FIRES) fires.push({ x, y, z, remaining: 2 });
 }
 
 /** Fire HP of a parked car prop. Molotov-grade fire takes 3/s, scaling with heat² (thermite guts one in ~5 s). */

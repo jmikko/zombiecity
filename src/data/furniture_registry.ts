@@ -67,6 +67,7 @@ const defs: FurnitureDef[] = [
   { id: 49, key: 'VAN', name: 'Cargo Van', color: 0x485a6a, height: 38, blocksVision: false, container: 'Van Cargo', outdoor: true, vehicle: true },
   { id: 50, key: 'SINK', name: 'Kitchen Sink', color: 0x9c8b70, height: 22, blocksVision: false, container: 'Sink Cabinet', fixed: true },
   { id: 52, key: 'BURNT_CAR', name: 'Burnt-out Wreck', color: 0x2c2622, height: 32, blocksVision: false, container: null, outdoor: true, vehicle: true },
+  { id: 53, key: 'BURNT_TREE', name: 'Burnt Tree', color: 0x2a221c, height: 70, blocksVision: false, container: null, outdoor: true },
   { id: 51, key: 'SINK_PLUMBED', name: 'Plumbed Kitchen Sink', color: 0x9c8b70, height: 22, blocksVision: false, container: 'Sink Cabinet', fixed: true },
   { id: 26, key: 'LOCKER', name: 'Locker', color: 0x5c6e80, height: 48, blocksVision: false, container: 'Locker' },
 ];

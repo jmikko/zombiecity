@@ -194,8 +194,8 @@ export interface NoiseMaker {
   pulse: number;             // seconds to the next sound pulse
 }
 
-/** One burning tile (Molotov). */
-export interface Fire { x: number; y: number; z: number; remaining: number; heat?: number; }
+/** One burning tile (Molotov or spreading fire); `spreadIn` = sim seconds to its next spread roll. */
+export interface Fire { x: number; y: number; z: number; remaining: number; heat?: number; spreadIn?: number; }
 
 export interface DirectorState {
   hordes: Horde[];

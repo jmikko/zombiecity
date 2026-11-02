@@ -96,6 +96,7 @@ export class Simulation implements SimContext {
     this.bus.on('EDGE_BROKEN', () => this.worldVersion++);
     this.bus.on('FURNITURE_CHANGED', () => this.worldVersion++);
     this.bus.on('PLANK_NAILED', () => this.worldVersion++);
+    this.bus.on('FIRE_BURNOUT', () => this.worldVersion++);
     this.bus.on('ACTOR_DIED', (e) => {
       if (e.actorId === this.state.player.actor.id) this.state.gameOver = e.cause;
     });

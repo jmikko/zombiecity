@@ -13,6 +13,7 @@ import { smashWindow } from '../world/construction';
 import { damageZombie, killHumanIfDead, HUMAN_DAMAGE_SCALE } from '../combat/damage';
 import { clamp } from '../../core/vec';
 import { burnCarProps, burnVehicles, isCarProp } from './vehicle_damage';
+import { burnOut, fuelOf, spreadFires } from '../world/fire_spread';
 
 /** Thrown distractions and fire: alarm clocks, firecrackers, Molotov cocktails. */
 
@@ -103,36 +104,45 @@ export function igniteArea(ctx: SimContext, cx: number, cy: number, z: number, h
     for (let x = cx - 1; x <= cx + 1; x++) {
       // Parked car props burn too, even though nobody can stand on them.
       if (!tileWalkable(s.world, x, y, z) && !isCarProp(s.world, x, y, z)) continue;
+      // Fuel underfoot (a wooden room, a car) keeps burning after the Molotov's spill is gone.
+      const burn = Math.max(duration, fuelOf(s.world, x, y, z)?.burn ?? 0);
       let f = s.fires.find((o) => o.x === x && o.y === y && o.z === z);
       if (f) {
-        f.remaining = Math.max(f.remaining, duration);
+        f.remaining = Math.max(f.remaining, burn);
         if (heat > (f.heat ?? 1)) f.heat = heat;
       } else {
-        f = heat > 1 ? { x, y, z, remaining: duration, heat } : { x, y, z, remaining: duration };
+        f = heat > 1 ? { x, y, z, remaining: burn, heat } : { x, y, z, remaining: burn };
         s.fires.push(f);
       }
       lit.push(f);
     }
   }
   if (heat <= 1) return;
+  const litAt = indexFires(lit);
   const flash = FLASH_DAMAGE * (heat - 1);
   for (const b of bodies(s)) {
-    if (fireAt(lit, b.actor.pos.x, b.actor.pos.y, viewLevel(b.actor))) b.scorch = Math.min(1, (b.scorch ?? 0) + 0.2 * (heat - 1));
+    if (fireAt(litAt, b.actor.pos.x, b.actor.pos.y, viewLevel(b.actor))) b.scorch = Math.min(1, (b.scorch ?? 0) + 0.2 * (heat - 1));
   }
   for (const zz of s.zombies) {
-    if (!zz.actor.dead && fireAt(lit, zz.actor.pos.x, zz.actor.pos.y, viewLevel(zz.actor))) {
+    if (!zz.actor.dead && fireAt(litAt, zz.actor.pos.x, zz.actor.pos.y, viewLevel(zz.actor))) {
       damageZombie(ctx, zz, flash / HUMAN_DAMAGE_SCALE, s.player.actor.id, 0);
     }
   }
   for (const h of livingHumans(s)) {
-    if (!fireAt(lit, h.actor.pos.x, h.actor.pos.y, viewLevel(h.actor)) || shieldedByVehicle(ctx, h)) continue;
+    if (!fireAt(litAt, h.actor.pos.x, h.actor.pos.y, viewLevel(h.actor)) || shieldedByVehicle(ctx, h)) continue;
     h.body.health = Math.max(0, h.body.health - flash);
     killHumanIfDead(ctx, h, 'Burned to death');
   }
 }
 
-function fireAt(fires: Fire[], x: number, y: number, z: number): Fire | undefined {
-  return fires.find((f) => f.x === Math.floor(x) && f.y === Math.floor(y) && f.z === z);
+type FireIndex = Map<string, Fire>;
+
+function indexFires(fires: Fire[]): FireIndex {
+  return new Map(fires.map((f) => [`${f.x},${f.y},${f.z}`, f]));
+}
+
+function fireAt(fires: FireIndex, x: number, y: number, z: number): Fire | undefined {
+  return fires.get(`${Math.floor(x)},${Math.floor(y)},${z}`);
 }
 
 /** Everyone fire can char: zombies and humans, living or dead. */
@@ -141,10 +151,10 @@ function bodies(s: GameState): { actor: Actor; scorch?: number }[] {
 }
 
 /** Fire chars whoever lies or stands in it; living bodies keep charring while they burn. */
-function scorchBodies(s: GameState, dt: number): void {
+function scorchBodies(s: GameState, fires: FireIndex, dt: number): void {
   for (const b of bodies(s)) {
     if ((b.scorch ?? 0) >= 1 || (b as Human).inVehicleId != null) continue;
-    const f = s.fires.length > 0 ? fireAt(s.fires, b.actor.pos.x, b.actor.pos.y, viewLevel(b.actor)) : undefined;
+    const f = fires.size > 0 ? fireAt(fires, b.actor.pos.x, b.actor.pos.y, viewLevel(b.actor)) : undefined;
     const burning = !b.actor.dead && ((b as { burnTimer?: number }).burnTimer ?? 0) > 0;
     const rate = f ? SCORCH_RATE * (f.heat ?? 1) : burning ? SCORCH_RATE * 0.5 : 0;
     if (rate > 0) b.scorch = Math.min(1, (b.scorch ?? 0) + rate * dt);
@@ -171,13 +181,19 @@ export function updateHazards(ctx: SimContext, dt: number): void {
     }
   }
   s.noiseMakers = s.noiseMakers.filter((nm) => nm.delay > 0 || nm.remaining > 0);
-  scorchBodies(s, dt);
   if (s.fires.length > 0) {
+    spreadFires(s, dt);
     for (const f of s.fires) f.remaining -= dt;
+    const out = s.fires.filter((f) => f.remaining <= 0);
     s.fires = s.fires.filter((f) => f.remaining > 0);
+    for (const f of out) burnOut(ctx, f.x, f.y, f.z);
+  }
+  const fires = indexFires(s.fires);
+  scorchBodies(s, fires, dt);
+  if (fires.size > 0) {
     for (const z of s.zombies) {
       if (z.actor.dead) continue;
-      const f = fireAt(s.fires, z.actor.pos.x, z.actor.pos.y, viewLevel(z.actor));
+      const f = fireAt(fires, z.actor.pos.x, z.actor.pos.y, viewLevel(z.actor));
       if (f) {
         const heat = f.heat ?? 1;
         z.burnTimer = Math.max(z.burnTimer, BURN_TIME * heat);
@@ -185,7 +201,7 @@ export function updateHazards(ctx: SimContext, dt: number): void {
       }
     }
     for (const h of livingHumans(s)) {
-      const f = fireAt(s.fires, h.actor.pos.x, h.actor.pos.y, viewLevel(h.actor));
+      const f = fireAt(fires, h.actor.pos.x, h.actor.pos.y, viewLevel(h.actor));
       if (!f || shieldedByVehicle(ctx, h)) continue;
       const heat = f.heat ?? 1;
       h.burnTimer = Math.max(h.burnTimer ?? 0, HUMAN_BURN_TIME * heat);

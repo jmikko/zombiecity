@@ -24,6 +24,8 @@ export const TUTORIAL_LANDMARKS: MapLandmark[] = [
 
 const FLOOR_COLORS: Record<number, string> = {
   [FloorMat.GRASS]: '#2c4722',
+  [FloorMat.ASH]: '#262321',
+  [FloorMat.SCORCHED]: '#2a2620',
   [FloorMat.SIDEWALK]: '#6b726c',
   [FloorMat.GRAVEL]: '#544d43',
   [FloorMat.DIRT]: '#4a3826',

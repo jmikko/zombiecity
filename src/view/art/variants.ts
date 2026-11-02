@@ -28,6 +28,7 @@ export const FLOOR_VARIANTS: Readonly<Record<number, number>> = {
   [FloorMat.ROOF]: 1, [FloorMat.STAIRS]: 1, [FloorMat.DIRT]: 3, [FloorMat.ROAD_LINE]: 4,
   [FloorMat.WATER]: 3, [FloorMat.SAND]: 2, [FloorMat.FOREST]: 4, [FloorMat.FIELD]: 2, [FloorMat.GRAVEL]: 2,
   [FloorMat.BRIDGE]: 1, [FloorMat.HELIPAD]: 1, [FloorMat.PLOWED]: 2,
+  [FloorMat.ASH]: 3, [FloorMat.SCORCHED]: 4,
 };
 
 export function floorVariantCount(id: number): number {
