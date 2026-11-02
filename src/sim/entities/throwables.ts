@@ -13,7 +13,8 @@ import { smashWindow } from '../world/construction';
 import { damageZombie, killHumanIfDead, HUMAN_DAMAGE_SCALE } from '../combat/damage';
 import { clamp } from '../../core/vec';
 import { burnCarProps, burnVehicles, isCarProp } from './vehicle_damage';
-import { burnOut, fuelOf, spreadFires } from '../world/fire_spread';
+import { burnOut, fuelOf, igniteTile, spreadFires } from '../world/fire_spread';
+import { catchWalls, spillTiles } from '../world/fire_spill';
 
 /** Thrown distractions and fire: alarm clocks, firecrackers, Molotov cocktails. */
 
@@ -95,27 +96,30 @@ export function throwEquipped(ctx: SimContext, p: PlayerState, target: Vec2): bo
   return true;
 }
 
-/** Set a 3x3 patch of walkable tiles on fire. Hotter fires (thermite) burn longer and scorch on ignition. */
+/**
+ * Set the 3x3 patch a fire bomb splashes alight (walls stop the spill but catch fire themselves).
+ * Hotter fires (thermite) burn longer and scorch on ignition.
+ */
 export function igniteArea(ctx: SimContext, cx: number, cy: number, z: number, heat = 1): void {
   const s = ctx.state;
   const duration = FIRE_DURATION * Math.min(2, heat);
   const lit: Fire[] = [];
-  for (let y = cy - 1; y <= cy + 1; y++) {
-    for (let x = cx - 1; x <= cx + 1; x++) {
-      // Parked car props burn too, even though nobody can stand on them.
-      if (!tileWalkable(s.world, x, y, z) && !isCarProp(s.world, x, y, z)) continue;
-      // Fuel underfoot (a wooden room, a car) keeps burning after the Molotov's spill is gone.
-      const burn = Math.max(duration, fuelOf(s.world, x, y, z)?.burn ?? 0);
-      let f = s.fires.find((o) => o.x === x && o.y === y && o.z === z);
-      if (f) {
-        f.remaining = Math.max(f.remaining, burn);
-        if (heat > (f.heat ?? 1)) f.heat = heat;
-      } else {
-        f = heat > 1 ? { x, y, z, remaining: burn, heat } : { x, y, z, remaining: burn };
-        s.fires.push(f);
-      }
-      lit.push(f);
+  const spill = spillTiles(s.world, cx, cy, z);
+  catchWalls(s, spill, z);
+  for (const [x, y] of spill) {
+    // Parked car props burn too, even though nobody can stand on them; splashed furniture catches.
+    if (!tileWalkable(s.world, x, y, z) && !isCarProp(s.world, x, y, z)) { igniteTile(s, x, y, z); continue; }
+    // Fuel underfoot (a wooden room, a car) keeps burning after the Molotov's spill is gone.
+    const burn = Math.max(duration, fuelOf(s.world, x, y, z)?.burn ?? 0);
+    let f = s.fires.find((o) => o.x === x && o.y === y && o.z === z);
+    if (f) {
+      f.remaining = Math.max(f.remaining, burn);
+      if (heat > (f.heat ?? 1)) f.heat = heat;
+    } else {
+      f = heat > 1 ? { x, y, z, remaining: burn, heat } : { x, y, z, remaining: burn };
+      s.fires.push(f);
     }
+    lit.push(f);
   }
   if (heat <= 1) return;
   const litAt = indexFires(lit);

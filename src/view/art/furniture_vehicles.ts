@@ -1,6 +1,6 @@
 import type { Graphics } from 'pixi.js';
-import type { FurnitureDef } from '../../data/furniture_registry';
-import { shade } from '../color';
+import { FURNITURE, furnitureByKey, type FurnitureDef } from '../../data/furniture_registry';
+import { rgb, pack, shade } from '../color';
 import { wallLine, wallQuad, type Paint } from './iso_draw';
 import { boxE, ext, topAt } from './furniture_kit';
 import { carAt, carFrame, endFace, inset, prism, sideFace, span, tyre, type CarFrame } from './vehicle_kit';
@@ -174,16 +174,18 @@ export const drawTractor: Draw = (g, d, p) => {
   tyre(g, f, 0.88, 1, 5.5, p);
 };
 
-/** A car gutted by fire: the sedan shape in soot black, glass gone, rust showing through. */
-const drawBurnt: Draw = (g, d, p, angle = 0) => {
-  const charred: Paint = (c) => p(c === GLASS ? 0x141414 : shade(c, 0.45));
-  drawSedanBase(g, d, charred, angle);
-  const f = carFrame(angle, 1.9, 1.16);
-  for (const [l, w] of [[0.15, 0.3], [0.85, 0.7], [0.9, 0.25]] as const) {
-    const [x, y] = carAt(f, l, w, 15);
-    g.ellipse(x, y, 5, 2.5).fill(p(RUST));
-  }
-};
+const SOOT = 0x241e1a;
+
+/** Paint charred by fire: soot over everything, a trace of the old colour, glass and lamps gone black. */
+function charred(p: Paint): Paint {
+  return (c) => {
+    if (c === GLASS || c === HEADLIGHT || c === TAILLIGHT) return p(0x121110);
+    const [r, g, b] = rgb(c);
+    const [sr, sg, sb] = rgb(SOOT);
+    const k = 0.86;
+    return p(pack(r + (sr - r) * k, g + (sg - g) * k, b + (sb - b) * k));
+  };
+}
 
 export const VEHICLE_DRAWS: Record<string, Draw> = {
   CAR: drawSedan,
@@ -194,5 +196,12 @@ export const VEHICLE_DRAWS: Record<string, Draw> = {
   VAN: drawVan,
   TRUCK: drawTruck,
   TRACTOR: drawTractor,
-  BURNT_CAR: drawBurnt,
 };
+
+// A burnt-out wreck is its own model (same shape) with charred paint.
+for (const d of FURNITURE.values()) {
+  const model = d.burntOf;
+  if (!model) continue;
+  const draw = VEHICLE_DRAWS[model] ?? drawSedan;
+  VEHICLE_DRAWS[d.key] = (g, _d, p, angle) => draw(g, furnitureByKey(model), charred(p), angle);
+}

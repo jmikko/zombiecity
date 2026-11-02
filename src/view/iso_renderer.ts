@@ -276,7 +276,7 @@ export class IsoRenderer {
     this.atmosphere.update(dt, w, h, s, ambient, hour);
     this.combat?.update(sim, dt, this.viewAngle);
     this.build?.update(sim, this.placing, this.viewAngle);
-    this.hazards?.update(sim, dt, lvl, this.viewAngle);
+    this.hazards?.update(sim, dt, lvl, this.viewAngle, this.cut, this.tiles);
     this.wires?.update(sim, dt, lvl, this.viewAngle);
     this.crops?.update(sim, lvl, lightAt, this.viewAngle);
     this.debug.update(sim, this.viewAngle);

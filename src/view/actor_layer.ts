@@ -6,7 +6,7 @@ import { viewLevel, isProne } from '../sim/entities/actor';
 import type { Human } from '../sim/game_state';
 import { ZOMBIES } from '../data/zombies_registry';
 import { weaponOf } from '../data/items_registry';
-import { furnitureDef, furnitureByKey } from '../data/furniture_registry';
+import { burntVariant, furnitureDef, furnitureByKey } from '../data/furniture_registry';
 import { VEHICLE_DRAWS, drawSedan } from './art/furniture_vehicles';
 import type { VehicleState } from '../sim/entities/vehicle';
 import { shade } from './color';
@@ -151,7 +151,8 @@ export class ActorLayer {
     if (vv.root.parent !== container) container.addChild(vv.root);
 
     vv.gfx.clear();
-    const fKey = v.parts.body.condition <= 0 ? 'BURNT_CAR' : v.type === 'POLICE_CRUISER' ? 'CAR_POLICE' : v.type === 'VAN' ? 'VAN' : (v.type === 'PICKUP' || v.type === 'ARMY_TRUCK') ? 'TRUCK' : 'CAR';
+    const model = v.type === 'POLICE_CRUISER' ? 'CAR_POLICE' : v.type === 'VAN' ? 'VAN' : (v.type === 'PICKUP' || v.type === 'ARMY_TRUCK') ? 'TRUCK' : 'CAR';
+    const fKey = v.parts.body.condition <= 0 ? burntVariant(model).key : model;
     const def = furnitureByKey(fKey);
     const draw = VEHICLE_DRAWS[fKey] ?? drawSedan;
     const tint = lightAt(v.x, v.y, v.z);

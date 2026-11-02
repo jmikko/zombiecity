@@ -14,6 +14,7 @@ export interface FurnitureDef {
   outdoor?: boolean;
   fixed?: boolean;         // bolted down: cannot be lifted or smashed
   vehicle?: boolean;
+  burntOf?: string;        // burnt-out wreck of this vehicle key: same model, charred
 }
 
 const defs: FurnitureDef[] = [
@@ -66,7 +67,14 @@ const defs: FurnitureDef[] = [
   { id: 48, key: 'CAR_TAXI', name: 'Taxi Cab', color: 0xd4a024, height: 36, blocksVision: false, container: 'Taxi Trunk', outdoor: true, vehicle: true },
   { id: 49, key: 'VAN', name: 'Cargo Van', color: 0x485a6a, height: 38, blocksVision: false, container: 'Van Cargo', outdoor: true, vehicle: true },
   { id: 50, key: 'SINK', name: 'Kitchen Sink', color: 0x9c8b70, height: 22, blocksVision: false, container: 'Sink Cabinet', fixed: true },
-  { id: 52, key: 'BURNT_CAR', name: 'Burnt-out Wreck', color: 0x2c2622, height: 32, blocksVision: false, container: null, outdoor: true, vehicle: true },
+  { id: 52, key: 'BURNT_CAR', name: 'Burnt-out Sedan', color: 0x2c2622, height: 32, blocksVision: false, container: null, outdoor: true, vehicle: true, burntOf: 'CAR' },
+  { id: 54, key: 'BURNT_CAR_RED', name: 'Burnt-out Sedan', color: 0x2c2622, height: 32, blocksVision: false, container: null, outdoor: true, vehicle: true, burntOf: 'CAR_RED' },
+  { id: 55, key: 'BURNT_CAR_WHITE', name: 'Burnt-out Sedan', color: 0x2c2622, height: 32, blocksVision: false, container: null, outdoor: true, vehicle: true, burntOf: 'CAR_WHITE' },
+  { id: 56, key: 'BURNT_CAR_POLICE', name: 'Burnt-out Police Cruiser', color: 0x2c2622, height: 34, blocksVision: false, container: null, outdoor: true, vehicle: true, burntOf: 'CAR_POLICE' },
+  { id: 57, key: 'BURNT_CAR_TAXI', name: 'Burnt-out Taxi', color: 0x2c2622, height: 34, blocksVision: false, container: null, outdoor: true, vehicle: true, burntOf: 'CAR_TAXI' },
+  { id: 58, key: 'BURNT_VAN', name: 'Burnt-out Van', color: 0x2c2622, height: 36, blocksVision: false, container: null, outdoor: true, vehicle: true, burntOf: 'VAN' },
+  { id: 59, key: 'BURNT_TRUCK', name: 'Burnt-out Pickup', color: 0x2c2622, height: 32, blocksVision: false, container: null, outdoor: true, vehicle: true, burntOf: 'TRUCK' },
+  { id: 60, key: 'BURNT_TRACTOR', name: 'Burnt-out Tractor', color: 0x2c2622, height: 34, blocksVision: false, container: null, outdoor: true, vehicle: true, burntOf: 'TRACTOR' },
   { id: 53, key: 'BURNT_TREE', name: 'Burnt Tree', color: 0x2a221c, height: 70, blocksVision: false, container: null, outdoor: true },
   { id: 51, key: 'SINK_PLUMBED', name: 'Plumbed Kitchen Sink', color: 0x9c8b70, height: 22, blocksVision: false, container: 'Sink Cabinet', fixed: true },
   { id: 26, key: 'LOCKER', name: 'Locker', color: 0x5c6e80, height: 48, blocksVision: false, container: 'Locker' },
@@ -86,4 +94,11 @@ export function furnitureByKey(key: string): FurnitureDef {
 
 export function furnitureDef(id: number): FurnitureDef | undefined {
   return FURNITURE.get(id);
+}
+
+const BURNT: ReadonlyMap<string, FurnitureDef> = new Map(defs.filter((d) => d.burntOf).map((d) => [d.burntOf!, d]));
+
+/** The charred wreck a vehicle (furniture key) leaves when it burns out; unknown models become a sedan wreck. */
+export function burntVariant(vehicleKey: string): FurnitureDef {
+  return BURNT.get(vehicleKey) ?? BURNT.get('CAR')!;
 }

@@ -52,8 +52,8 @@ const Z_SHADOW = 2;
 export class TileLayer {
   private ground: SpritePool[];
   private objects: SpritePool[];
-  private scan = new BuildingScan();
-  private roofs = new RoofCache();
+  readonly scan = new BuildingScan();
+  readonly roofs = new RoofCache();
   private roofTex = new Map<number, TexEntry>();
   private roofWorld: WorldGrid | null = null;
   private aboveTint = 0;

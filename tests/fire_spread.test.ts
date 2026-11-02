@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { quietSim, placePlayer, addZombie } from './helpers/sim_helpers';
 import { igniteArea, updateHazards } from '../src/sim/entities/throwables';
-import { burnOut, edgePassage, fuelOf, igniteTile } from '../src/sim/world/fire_spread';
+import { burnOut, edgePassage, exteriorWalls, fuelOf, igniteTile } from '../src/sim/world/fire_spread';
 import { createVehicle } from '../src/sim/entities/vehicle';
 import { FloorMat, WallMat } from '../src/data/materials';
-import { furnitureByKey } from '../src/data/furniture_registry';
+import { burntVariant, furnitureByKey } from '../src/data/furniture_registry';
+import { placeFurniture } from '../src/sim/world/world_builder';
 import { TileFlags } from '../src/core/types';
 import { setEdgeStructure } from '../src/sim/world/tile_flags';
 import { hashState } from '../src/sim/save_load';
@@ -56,6 +57,43 @@ describe('spreading fire', () => {
     expect(w.has(11, 11, 0, TileFlags.STAIRS_UP)).toBe(true);
   });
 
+  it('never leaves an upper floor hanging over ground that has burnt out', () => {
+    const sim = quietSim();
+    placePlayer(sim, 3.5, 25.5);
+    const w = sim.state.world;
+    igniteArea(sim, 12, 16, 0);
+    for (let i = 0; i < 1200 * 60 && sim.state.fires.length > 0; i++) {
+      updateHazards(sim, 1 / 60);
+      if (i % 60 !== 0) continue;
+      for (let y = 10; y < 18; y++) {
+        for (let x = 10; x < 18; x++) {
+          const burnt = w.get('floorId', x, y, 0) === FloorMat.ASH;
+          if (burnt) expect(w.has(x, y, 1, TileFlags.SOLID_FLOOR) || w.has(x, y, 2, TileFlags.ROOF)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('a Molotov against a wooden wall sets the wall and the room behind it alight', () => {
+    const sim = quietSim();
+    placePlayer(sim, 3.5, 25.5);
+    igniteArea(sim, 12, 18, 0);                                         // just outside the siding south wall
+    const inside = sim.state.fires.find((f) => f.x === 12 && f.y === 17 && f.z === 0);
+    expect(inside).toBeDefined();
+    expect(inside!.remaining).toBeGreaterThan(20);                      // the room burns, not just the spill
+    expect(exteriorWalls(sim.state.world, 12, 17, 0).some((e) => e.edge === 'N' && e.y === 18)).toBe(true);
+    // The spill itself stops at the wall: nothing two tiles in.
+    expect(sim.state.fires.some((f) => f.y < 17)).toBe(false);
+  });
+
+  it('a Molotov against brick only burns outside', () => {
+    const sim = quietSim();
+    placePlayer(sim, 3.5, 25.5);
+    for (let x = 10; x < 18; x++) setEdgeStructure(sim.state.world, { x, y: 18, z: 0, edge: 'N' }, 'WALL', WallMat.BRICK);
+    igniteArea(sim, 12, 18, 0);
+    expect(sim.state.fires.some((f) => f.y < 18)).toBe(false);
+  });
+
   it('brick and concrete stop the flames; wooden walls slow them', () => {
     const sim = quietSim();
     const w = sim.state.world;
@@ -79,6 +117,18 @@ describe('spreading fire', () => {
     expect(w.get('furnitureId', 4, 8, 0)).toBe(furnitureByKey('BURNT_TREE').id);
     expect(w.get('floorId', 4, 8, 0)).toBe(FloorMat.SCORCHED);
     expect(w.get('furnitureId', 20, 25, 0)).toBe(furnitureByKey('BURNT_CAR').id);
+  });
+
+  it('a burnt-out car keeps its model: a van burns into a van wreck', () => {
+    const sim = quietSim();
+    placePlayer(sim, 2.5, 20.5);
+    const w = sim.state.world;
+    placeFurniture(w, 24, 25, 0, furnitureByKey('VAN').id);
+    igniteTile(sim.state, 24, 25, 0);
+    burn(sim, 600);
+    expect(w.get('furnitureId', 24, 25, 0)).toBe(burntVariant('VAN').id);
+    expect(furnitureByKey('BURNT_VAN').burntOf).toBe('VAN');
+    expect(fuelOf(w, 24, 25, 0)).toBeNull();
   });
 
   it('a vehicle that catches fire burns on until it is a gutted wreck', () => {
