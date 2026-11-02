@@ -4,7 +4,7 @@ import type { Simulation } from '../../sim/sim_loop';
 import { isCut, type Cutaway } from '../cutaway';
 import { SpritePool } from '../sprite_pool';
 import { ParticleSim } from './particles';
-import { DecalStore, Shake } from './fx_state';
+import { BulletHoles, DecalStore, Shake } from './fx_state';
 import { FxTextures, PARTICLE_COLORS } from './fx_textures';
 import { attachFx, drainLandings } from './fx_events';
 import { worldToRotatedScreen, type ViewAngle } from '../view_rotation';
@@ -15,6 +15,7 @@ export class FxLayer {
   readonly particles = new ParticleSim();
   readonly decals = new DecalStore();
   readonly shake = new Shake();
+  readonly holes = new BulletHoles();
   private tex: FxTextures;
   private parts: SpritePool[];
   private glow: SpritePool[];
@@ -31,8 +32,9 @@ export class FxLayer {
   bind(sim: Simulation): void {
     this.particles.list.length = 0;
     this.decals.clear();
+    this.holes.clear();
     this.decalSig = '';
-    attachFx(sim, { particles: this.particles, decals: this.decals, shake: this.shake, rand: Math.random });
+    attachFx(sim, { particles: this.particles, decals: this.decals, shake: this.shake, rand: Math.random, holes: this.holes });
   }
 
   get decalCount(): number {

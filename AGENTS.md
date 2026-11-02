@@ -83,7 +83,7 @@ project-root/
     │   │   ├── raycast.ts          # Edge-aware DDA traversal: LoS, walkability, occlusion
     │   │   ├── fov.ts              # Vision cone + awareness + vertical sightlines
     │   │   ├── construction.ts     # Doors/windows, barricades, bash damage
-    │   │   ├── fire_spread.ts      # Spreading fire: grass/houses/trees/cars catch, burn out to ash, roofs & floors collapse
+    │   │   ├── fire_spread.ts  fire_spill.ts  fire_collapse.ts  # Spreading fire; Molotov splash catches walls; burnt floors, stairs & roofs collapse
     │   │   ├── world_builder.ts    # Carving helpers (shells, walls, furniture)
     │   │   ├── test_map.ts         # Phase 1 hand-made fixture
     │   │   ├── proc_gen.ts  building_gen.ts  furnisher.ts  map_types.ts  # Phase 5 generator
@@ -127,6 +127,7 @@ project-root/
         ├── actor_layer.ts          # Layered procedural characters (shared GraphicsContexts, tinted)
         ├── depth_sorter.ts         # zIndex keys for each storey's sorted object layer
         ├── cutaway.ts              # Multi-floor cutaway + occluder fading
+        ├── wall_holes.ts           # Bullet holes on the camera-facing wall face (store in fx/fx_state)
         ├── lighting_mask.ts        # UNSEEN / FOG / VISIBLE / ABOVE visibility rules
         ├── frame_stats.ts          # F2 view / rebuild timing
         ├── combat_overlay.ts       # Aim arc, tracers

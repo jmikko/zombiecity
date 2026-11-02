@@ -25,6 +25,56 @@ export class DecalStore {
   }
 }
 
+/** A bullet hole on a wall edge: `along` 0..1 down the edge, `h` px up, on the face toward tile (fromX, fromY). */
+export interface BulletHole { along: number; h: number; fromX: number; fromY: number; variant: number; }
+
+export const MAX_BULLET_HOLES = 400;
+export const MAX_HOLES_PER_EDGE = 16;
+export const BULLET_HOLE_VARIANTS = 3;
+
+/** Numeric key of a tile edge (x, y < 2048, z < 4). */
+export const holeKey = (x: number, y: number, z: number, edge: 'N' | 'W'): number => ((z * 2 + (edge === 'W' ? 1 : 0)) * 2048 + y) * 2048 + x;
+
+/** Bullet holes per wall edge; the oldest are patched over first. `version` bumps on change. */
+export class BulletHoles {
+  private byEdge = new Map<number, BulletHole[]>();
+  private order: number[] = [];
+  version = 0;
+
+  get count(): number {
+    return this.order.length;
+  }
+
+  at(key: number): readonly BulletHole[] | undefined {
+    return this.byEdge.get(key);
+  }
+
+  add(key: number, h: BulletHole): void {
+    let list = this.byEdge.get(key);
+    if (!list) this.byEdge.set(key, (list = []));
+    if (list.length >= MAX_HOLES_PER_EDGE) this.drop(this.order.indexOf(key));
+    list.push(h);
+    this.order.push(key);
+    if (this.order.length > MAX_BULLET_HOLES) this.drop(0);
+    this.version++;
+  }
+
+  clear(): void {
+    this.byEdge.clear();
+    this.order.length = 0;
+    this.version++;
+  }
+
+  /** Remove the oldest hole of the edge at `order[i]`. */
+  private drop(i: number): void {
+    const k = this.order[i]!;
+    this.order.splice(i, 1);
+    const list = this.byEdge.get(k)!;
+    list.shift();
+    if (list.length === 0) this.byEdge.delete(k);
+  }
+}
+
 /** Trauma-based screen shake: offset grows with trauma squared and decays linearly. */
 export class Shake {
   trauma = 0;

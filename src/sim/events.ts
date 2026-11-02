@@ -53,6 +53,8 @@ export interface SimEvents {
   MELEE_HIT: { attackerId: number; targetId: number; weaponKind: WeaponKind; damage: number; killed: boolean };
   SHOT_FIRED: { shooterId: number; origin: Vec3; angle: number; range: number };
   SHOT_HIT: { shooterId: number; targetId: number; killed: boolean };
+  /** A bullet that hit nobody stopped in a wall, door or boards at (x, y); it came from tile (fromX, fromY). */
+  BULLET_IMPACT: { edge: EdgeRef; x: number; y: number; fromX: number; fromY: number };
   SHOVE: { attackerId: number; targetId: number; knockedDown: boolean };
   STOMP: { attackerId: number; targetId: number; killed: boolean };
   ZOMBIE_KILLED: { zombieId: number; killerId: number };

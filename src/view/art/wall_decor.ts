@@ -21,6 +21,23 @@ function framed(g: Graphics, at: EdgeAt, n: number, t0: number, t1: number, h0: 
   g.circle(sx, sy, 1.6).fill(accent);
 }
 
+/** A bullet hole around the local origin in the wall plane: chipped paint, cracked, or sooty. */
+export function drawBulletHole(g: Graphics, at: EdgeAt, variant: number): void {
+  const ring = (rt: number, rh: number): number[] => {
+    const pts: number[] = [];
+    for (let i = 0; i < 12; i++) pts.push(...at(Math.cos((i / 12) * Math.PI * 2) * rt, Math.sin((i / 12) * Math.PI * 2) * rh));
+    return pts;
+  };
+  if (variant === 2) g.poly(ring(0.12, 4.2)).fill({ color: 0x000000, alpha: 0.25 });
+  else g.poly(ring(0.11, 3.8)).fill({ color: 0xf0e6d4, alpha: 0.5 });
+  if (variant === 1) {
+    for (const [t, h] of [[0.11, 2.4], [-0.09, 3.4], [0.04, -4], [-0.12, -1.6]] as const) {
+      wallLine(g, at, 0, 0, t, h).stroke({ width: 0.7, color: 0x2a2420, alpha: 0.75 });
+    }
+  }
+  g.poly(ring(0.06, 2.1)).fill(0x120f0d);
+}
+
 export function drawWallDecor(g: Graphics, at: EdgeAt, n: number, variant: number): void {
   switch (variant) {
     case 0: framed(g, at, n, 0.28, 0.72, 42, 72, 0x9cc0d8, 0x5a7a3a, 0xf4e0a0); break;

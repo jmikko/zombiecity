@@ -1,13 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { quietSim, placePlayer, run } from './helpers/sim_helpers';
+import { quietSim, placePlayer, run, give } from './helpers/sim_helpers';
+import type { SimEvents } from '../src/sim/events';
 import { ParticleSim, MAX_PARTICLES } from '../src/view/fx/particles';
-import { DecalStore, Shake, MAX_DECALS, nextWeather, weatherAmounts, weatherIntensity } from '../src/view/fx/fx_state';
+import { BulletHoles, DecalStore, Shake, MAX_BULLET_HOLES, MAX_DECALS, MAX_HOLES_PER_EDGE, holeKey, nextWeather, weatherAmounts, weatherIntensity } from '../src/view/fx/fx_state';
 import { attachFx, drainLandings } from '../src/view/fx/fx_events';
 import { artRng } from '../src/view/art/variants';
 import { hashState } from '../src/sim/save_load';
 
 function sinks(seed = 1) {
-  return { particles: new ParticleSim(artRng(seed)), decals: new DecalStore(), shake: new Shake(), rand: artRng(seed + 1) };
+  return { particles: new ParticleSim(artRng(seed)), decals: new DecalStore(), shake: new Shake(), rand: artRng(seed + 1), holes: new BulletHoles() };
 }
 
 describe('particles', () => {
@@ -95,6 +96,40 @@ describe('bus-driven effects', () => {
     sim.bus.emit('EDGE_BROKEN', { edge: { x: 14, y: 18, z: 0, edge: 'N' }, kind: 'WINDOW' });
     expect(fx.particles.list.length).toBe(0);
     expect(fx.decals.list.filter((d) => d.kind === 'GLASS').length).toBeGreaterThan(0);
+  });
+
+  it('a shot that hits nobody leaves a bullet hole on the side of the wall it came from', () => {
+    const sim = quietSim();
+    placePlayer(sim, 12.5, 20.5);
+    give(sim, 'Pistol9mm');
+    const p = sim.state.player;
+    p.equipped = 'Pistol9mm';
+    p.loadedAmmo = 15;
+    sim.refreshFov();
+    const fx = sinks();
+    attachFx(sim, fx);
+    const impacts: SimEvents['BULLET_IMPACT'][] = [];
+    sim.bus.on('BULLET_IMPACT', (e) => impacts.push(e));
+    run(sim, 60, { aim: true, aimAt: { x: 12.5, y: 10 } });             // settle aim at the south wall
+    run(sim, 30, (t) => ({ aim: true, attack: t === 0, aimAt: { x: 12.5, y: 10 } }));
+    expect(impacts.length).toBe(1);
+    const e = impacts[0]!;
+    expect(e.edge).toMatchObject({ y: 18, z: 0, edge: 'N' });
+    expect([e.fromX, e.fromY]).toEqual([e.edge.x, 18]);                  // shot from the yard, south of the wall
+    const list = fx.holes.at(holeKey(e.edge.x, 18, 0, 'N'))!;
+    expect(list.length).toBe(1);
+    expect(list[0]!.along).toBeCloseTo(e.x - e.edge.x, 5);
+    expect(fx.particles.list.some((q) => q.kind === 'DUST' || q.kind === 'SPLINTER')).toBe(true);
+  });
+
+  it('keeps bullet holes capped per wall and overall', () => {
+    const holes = new BulletHoles();
+    const hole = { along: 0.5, h: 30, fromX: 0, fromY: 0, variant: 0 };
+    for (let i = 0; i < MAX_HOLES_PER_EDGE + 5; i++) holes.add(holeKey(1, 1, 0, 'N'), hole);
+    expect(holes.at(holeKey(1, 1, 0, 'N'))!.length).toBe(MAX_HOLES_PER_EDGE);
+    for (let i = 0; i < MAX_BULLET_HOLES; i++) holes.add(holeKey(i % 1000, 2 + Math.floor(i / 1000), 0, 'W'), hole);
+    expect(holes.count).toBe(MAX_BULLET_HOLES);
+    expect(holes.at(holeKey(1, 1, 0, 'N'))).toBeUndefined();            // the oldest went first
   });
 
   it('listening never changes the simulation (hash-identical runs)', () => {

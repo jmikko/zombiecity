@@ -23,7 +23,7 @@ export const DIR_VEC: Record<Dir4, { x: number; y: number }> = {
  * The run is enclosed by walls on both sides and by a wall at the top end on
  * level z / a railing at the bottom end on level z + 1.
  */
-export interface StairRun { x: number; y: number; z: number; dir: Dir4; length: number; }
+export interface StairRun { x: number; y: number; z: number; dir: Dir4; length: number; burnt?: boolean; }
 
 export function runTiles(run: StairRun): { x: number; y: number }[] {
   const d = DIR_VEC[run.dir];

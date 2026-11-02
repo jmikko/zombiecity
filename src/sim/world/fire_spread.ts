@@ -1,15 +1,14 @@
 import { TileFlags, type Edge, type EdgeRef } from '../../core/types';
 import type { SimContext } from '../context';
-import { emitSound } from '../context';
 import type { Fire, GameState } from '../game_state';
-import { livingHumans } from '../game_state';
 import type { WorldGrid } from './chunk_manager';
 import { FloorMat, WallMat } from '../../data/materials';
 import { burntVariant, furnitureByKey, furnitureDef, type FurnitureDef } from '../../data/furniture_registry';
 import { EDGE_MASKS, edgeBetween, edgeStructure, isEdgeOpen, setEdgeStructure } from './tile_flags';
 import { placeFurniture, removeFurniture } from './world_builder';
 import { outdoorTemperature } from './environment';
-import { killHumanIfDead } from '../combat/damage';
+import { findRunAt, runLanding } from './stairs';
+import { burnStairRun, collapse } from './fire_collapse';
 
 /**
  * Spreading fire. Grass, brush, trees, wooden houses and parked cars catch from burning
@@ -46,21 +45,21 @@ const ATTIC_PASSAGE = 0.8;
 const FLAMMABLE_WALLS: ReadonlySet<number> = new Set([WallMat.SIDING, WallMat.PLASTER, WallMat.LOG, WallMat.FENCE]);
 /** Ground fire passes under these see-through fences. */
 const OPEN_FENCES: ReadonlySet<number> = new Set([WallMat.CHAINLINK]);
-/** Metal, stone and story-critical fixtures survive a fire (contents too). */
-const FIREPROOF = new Set([
-  'STOVE', 'FRIDGE', 'FREEZER', 'TOILET', 'SINK', 'SINK_PLUMBED', 'PUMP', 'BELL', 'RADIO_CONSOLE', 'RADIO_MAST',
-  'GENERATOR', 'CAMPFIRE', 'RAIN_BARREL', 'SANDBAGS', 'DUMPSTER', 'GUN_LOCKER', 'BURNT_TREE',
+/** Stone, steel and story-critical fixtures survive a fire (contents too); everything else in a room burns. */
+export const FIREPROOF: ReadonlySet<string> = new Set([
+  'PUMP', 'BELL', 'RADIO_CONSOLE', 'RADIO_MAST', 'GENERATOR', 'CAMPFIRE', 'SANDBAGS', 'DUMPSTER', 'GUN_LOCKER', 'GUN_RACK', 'BURNT_TREE',
 ]);
 const BURNT_TREE = furnitureByKey('BURNT_TREE').id;
 
 function burnable(d: FurnitureDef | undefined): boolean {
-  return !!d && !d.fixed && !d.vehicle && !FIREPROOF.has(d.key);
+  return !!d && !d.vehicle && !FIREPROOF.has(d.key);
 }
 
 /** What would burn on this tile, or null when nothing can. */
 export function fuelOf(w: WorldGrid, x: number, y: number, z: number): Fuel | null {
   if (!w.inBounds(x, y, z)) return null;
   const f = w.flags(x, y, z);
+  if (f & TileFlags.STAIRS_UP) return f & TileFlags.INTERIOR_TILE && woodenStairs(w, x, y, z) ? ROOM : null;
   if (!(f & TileFlags.SOLID_FLOOR) || f & (TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN)) return null;
   const fid = w.get('furnitureId', x, y, z);
   const def = fid ? furnitureDef(fid) : undefined;
@@ -75,6 +74,14 @@ export function fuelOf(w: WorldGrid, x: number, y: number, z: number): Fuel | nu
   return burnable(def) ? PROP : null;
 }
 
+/** Stairs burn with the house unless they lead up to a concrete floor. */
+function woodenStairs(w: WorldGrid, x: number, y: number, z: number): boolean {
+  const i = findRunAt(w, x, y, z);
+  if (i < 0) return false;
+  const top = runLanding(w.stairs[i]!);
+  return w.get('floorId', top.x, top.y, top.z) !== FloorMat.CONCRETE;
+}
+
 /** How readily fire crosses an edge: open ground 1, wooden walls slowly, brick / concrete / metal never. */
 export function edgePassage(w: WorldGrid, ref: EdgeRef): number {
   const s = edgeStructure(w, ref.x, ref.y, ref.z, ref.edge);
@@ -85,7 +92,7 @@ export function edgePassage(w: WorldGrid, ref: EdgeRef): number {
   return FLAMMABLE_WALLS.has(mat) ? 0.5 : 0.3;
 }
 
-const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
+export const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
 
 /** Light a tile that has fuel (no-op if it is already burning or nothing would burn). */
 export function igniteTile(s: GameState, x: number, y: number, z: number, burning?: Set<string>): Fire | null {
@@ -150,7 +157,7 @@ export function spreadFires(s: GameState, dt: number): void {
  * Remove a burnt edge's wood: wooden walls vanish, doors / windows in masonry leave a charred hole.
  * On a `fallen` floor the stair railings go too (they stood on it).
  */
-function burnEdge(w: WorldGrid, ref: EdgeRef, walls: boolean, fallen = false): void {
+export function burnEdge(w: WorldGrid, ref: EdgeRef, walls: boolean, fallen = false): void {
   if (!w.inBounds(ref.x, ref.y, ref.z)) return;
   const s = edgeStructure(w, ref.x, ref.y, ref.z, ref.edge);
   if (s === 'NONE') return;
@@ -181,7 +188,7 @@ export function exteriorWalls(w: WorldGrid, x: number, y: number, z: number): Ed
   return out;
 }
 
-function tileEdges(x: number, y: number, z: number): EdgeRef[] {
+export function tileEdges(x: number, y: number, z: number): EdgeRef[] {
   const e = (ex: number, ey: number, edge: Edge): EdgeRef => ({ x: ex, y: ey, z, edge });
   return [e(x, y, 'N'), e(x, y, 'W'), e(x, y + 1, 'N'), e(x + 1, y, 'W')];
 }
@@ -192,6 +199,10 @@ export function burnOut(ctx: SimContext, x: number, y: number, z: number): void 
   const w = s.world;
   const fuel = fuelOf(w, x, y, z);
   if (!fuel) return;
+  if (w.has(x, y, z, TileFlags.STAIRS_UP)) {
+    burnStairRun(ctx, findRunAt(w, x, y, z));
+    return;
+  }
   const def = furnitureDef(w.get('furnitureId', x, y, z));
   const k = key(x, y, z);
   delete s.furnitureHp[k];
@@ -227,66 +238,4 @@ export function burnOut(ctx: SimContext, x: number, y: number, z: number): void 
     w.set('floorId', x, y, z, FloorMat.SCORCHED);
   }
   ctx.bus.emit('FIRE_BURNOUT', { x, y, z, collapsed: false });
-}
-
-/**
- * A storey tile that lost its support falls in, and so does everything above it: no floor,
- * wall, railing or roof is left hanging in the air. Bolted-down fixtures drop to the floor below.
- */
-function collapse(ctx: SimContext, x: number, y: number, z: number): void {
-  const s = ctx.state;
-  const w = s.world;
-  if (z <= 0 || !w.inBounds(x, y, z)) return;
-  caveInRoof(w, x, y, z);
-  // The roof over a stairwell beside this tile rests on nothing either.
-  for (const [dx, dy] of NEIGHBOURS) {
-    if (!w.has(x + dx, y + dy, z, TileFlags.SOLID_FLOOR)) caveInRoof(w, x + dx, y + dy, z + 1);
-  }
-  if (!w.has(x, y, z, TileFlags.SOLID_FLOOR) || w.has(x, y, z, TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN)) return;
-  s.fires = s.fires.filter((f) => f.x !== x || f.y !== y || f.z !== z);
-  delete s.furnitureHp[key(x, y, z)];
-  const here = (c: { x: number; y: number; z: number }): boolean => c.x === x && c.y === y && c.z === z;
-  const def = furnitureDef(w.get('furnitureId', x, y, z));
-  if (def) {
-    removeFurniture(w, x, y, z);
-    const below = z - 1;
-    if (FIREPROOF.has(def.key) && w.has(x, y, below, TileFlags.SOLID_FLOOR) && !w.get('furnitureId', x, y, below)) {
-      placeFurniture(w, x, y, below, def.id);
-      for (const c of s.containers) if (here(c)) c.z = below;
-    }
-  }
-  s.containers = s.containers.filter((c) => !here(c));
-  for (const c of s.crops ?? []) if (here(c)) c.dead = true;
-  for (const e of tileEdges(x, y, z)) burnEdge(w, e, true, true);
-  w.clearFlags(x, y, z, TileFlags.SOLID_FLOOR | TileFlags.INTERIOR_TILE);
-  w.set('floorId', x, y, z, FloorMat.NONE);
-  dropActors(ctx, x, y, z);
-  emitSound(ctx, { x: x + 0.5, y: y + 0.5, z }, 'BASH', -1, 14);
-  ctx.bus.emit('FIRE_BURNOUT', { x, y, z, collapsed: true });
-  collapse(ctx, x, y, z + 1);
-}
-
-function caveInRoof(w: WorldGrid, x: number, y: number, z: number): void {
-  if (!w.has(x, y, z, TileFlags.ROOF)) return;
-  w.clearFlags(x, y, z, TileFlags.ROOF);
-  if (w.get('floorId', x, y, z) === FloorMat.ROOF) w.set('floorId', x, y, z, FloorMat.NONE);
-}
-
-/** Actors standing on a floor that just fell in drop a storey (humans get hurt). */
-function dropActors(ctx: SimContext, x: number, y: number, z: number): void {
-  const s = ctx.state;
-  const on = (a: { pos: { x: number; y: number }; level: number }): boolean =>
-    a.level === z && Math.floor(a.pos.x) === x && Math.floor(a.pos.y) === y;
-  for (const zz of s.zombies) {
-    if (!on(zz.actor)) continue;
-    zz.actor.level = z - 1;
-    zz.actor.pos.z = z - 1;
-  }
-  for (const h of livingHumans(s)) {
-    if (!on(h.actor) || h.inVehicleId != null) continue;
-    h.actor.level = z - 1;
-    h.actor.pos.z = z - 1;
-    h.body.health = Math.max(0, h.body.health - 12);
-    killHumanIfDead(ctx, h, 'Fell through a burning floor');
-  }
 }

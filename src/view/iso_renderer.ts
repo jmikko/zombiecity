@@ -245,7 +245,7 @@ export class IsoRenderer {
     const minSY = (0 - this.camera.y) / this.zoom - margin;
     const maxSY = (h - this.camera.y) / this.zoom + margin;
     const key = [
-      sim.worldVersion, s.fires.length, this.viewAngle, Math.floor(minSX / 128), Math.floor(minSY / 64), Math.floor(maxSX / 128), Math.floor(maxSY / 64),
+      sim.worldVersion, s.fires.length, this.fx.holes.version, this.viewAngle, Math.floor(minSX / 128), Math.floor(minSY / 64), Math.floor(maxSX / 128), Math.floor(maxSY / 64),
       this.cut.active, this.cut.level, this.cut.buildingId, this.cut.occluders.join(','), Math.round(ambient * 40), Math.floor(hour * 4), phase,
       Math.floor(a.pos.x * 2), Math.floor(a.pos.y * 2), rig.lamp ? powerSignature(s) : '',
       on ? `${Math.round(Math.atan2(a.facing.y, a.facing.x) * 12)}:${this.flicker.toFixed(2)}` : 'off',
@@ -255,7 +255,7 @@ export class IsoRenderer {
       this.rebuildKey = key;
       this.stats.beginRebuild();
       this.tiles.rebuild(s.world, {
-        cut: this.cut, rig, sun, sunBucket: sunBucket(hour), angle: this.viewAngle, phase, powered,
+        cut: this.cut, rig, sun, sunBucket: sunBucket(hour), angle: this.viewAngle, phase, powered, holes: this.fx.holes,
         minSX: minSX - 128, maxSX: maxSX + 128, minSY: minSY - 64, maxSY: maxSY + 64,
       });
       this.stats.endRebuild();

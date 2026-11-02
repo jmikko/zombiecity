@@ -3,14 +3,18 @@ import type { Simulation } from '../../sim/sim_loop';
 import type { Actor } from '../../sim/entities/actor';
 import { findHuman, findZombie } from '../../sim/game_state';
 import type { ParticleSim, Burst } from './particles';
-import type { DecalKind, DecalStore, Shake } from './fx_state';
+import { BULLET_HOLE_VARIANTS, holeKey, type BulletHoles, type DecalKind, type DecalStore, type Shake } from './fx_state';
+import { WallMat } from '../../data/materials';
+import { barricadeHp, edgeStructure } from '../../sim/world/tile_flags';
 
 /**
  * Maps simulation bus events to view effects: blood, glass, splinters, dust,
  * muzzle flashes, persistent decals and camera shake. Listens only (never
  * emits), so the sim stays deterministic. Pixi-free and unit-tested.
  */
-export interface FxSinks { particles: ParticleSim; decals: DecalStore; shake: Shake; rand: () => number; }
+export interface FxSinks { particles: ParticleSim; decals: DecalStore; shake: Shake; rand: () => number; holes?: BulletHoles; }
+
+const WOODEN_WALLS: ReadonlySet<number> = new Set([WallMat.SIDING, WallMat.LOG, WallMat.FENCE]);
 
 export function attachFx(sim: Simulation, fx: FxSinks): void {
   const s = sim.state;
@@ -55,6 +59,20 @@ export function attachFx(sim: Simulation, fx: FxSinks): void {
     burst({ kind: 'FLASH', x, y, z: o.z, h: 24, count: 1, speed: [0, 0], up: [0, 0], size: [1, 1.2] });
     burst({ kind: 'SMOKE', x, y, z: o.z, h: 24, count: 4, dir: e.angle, spread: 1.2, speed: [0.1, 0.5], up: [4, 16], size: [0.25, 0.4] });
     if (e.shooterId === pid()) fx.shake.add(0.28);
+  });
+  bus.on('BULLET_IMPACT', (e) => {
+    const ed = e.edge;
+    const along = Math.min(0.92, Math.max(0.08, ed.edge === 'N' ? e.x - ed.x : e.y - ed.y));
+    const h = 22 + fx.rand() * 26;
+    fx.holes?.add(holeKey(ed.x, ed.y, ed.z, ed.edge), { along, h, fromX: e.fromX, fromY: e.fromY, variant: Math.floor(fx.rand() * BULLET_HOLE_VARIANTS) });
+    // A puff off the face the bullet hit: splinters from wood, plaster / brick dust otherwise.
+    const px = e.x + (e.fromX + 0.5 - e.x) * 0.15;
+    const py = e.y + (e.fromY + 0.5 - e.y) * 0.15;
+    const mat = s.world.get(ed.edge === 'N' ? 'northId' : 'westId', ed.x, ed.y, ed.z);
+    const wood = edgeStructure(s.world, ed.x, ed.y, ed.z, ed.edge) === 'DOOR' || barricadeHp(s.world, ed.x, ed.y, ed.z, ed.edge) > 0 || WOODEN_WALLS.has(mat);
+    const dir = Math.atan2(e.fromY + 0.5 - e.y, e.fromX + 0.5 - e.x);
+    if (wood) burst({ kind: 'SPLINTER', x: px, y: py, z: ed.z, h, count: 4, dir, spread: 1.4, speed: [0.3, 1], up: [10, 40], size: [0.4, 0.7] });
+    burst({ kind: 'DUST', x: px, y: py, z: ed.z, h, count: wood ? 2 : 4, dir, spread: 1.2, speed: [0.1, 0.4], up: [2, 10], size: [0.2, 0.32] });
   });
   bus.on('WOUND_INFLICTED', (e) => {
     const v = actorOf(e.victimId);

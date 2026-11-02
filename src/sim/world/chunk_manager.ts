@@ -231,10 +231,10 @@ export class WorldGrid {
     return this.stairIndex.get((x >> CHUNK_SHIFT) + (y >> CHUNK_SHIFT) * this.chunksX) ?? [];
   }
 
-  /** Rebuild the stair index (after loading); `tilesOf` lists the tiles a run touches. */
+  /** Rebuild the stair index (after loading or a run burning away); `tilesOf` lists the tiles a run touches. */
   reindexStairs(tilesOf: (run: StairRun) => { x: number; y: number }[]): void {
     this.stairIndex.clear();
-    this.stairs.forEach((r, i) => this.indexStair(i, tilesOf(r)));
+    this.stairs.forEach((r, i) => { if (!r.burnt) this.indexStair(i, tilesOf(r)); });
   }
 
   toData(): WorldData {

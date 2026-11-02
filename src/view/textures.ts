@@ -8,13 +8,14 @@ import { shade } from './color';
 import { drawAo, drawFloor, FLOOR_FRAME } from './art/floor_art';
 import { drawLowWall, drawPlanks, drawRailing, drawStairBlock, drawStairwell, drawWall, wallFrame, T, WALL_STATES } from './art/wall_art';
 import { drawWindowGlow } from './art/wall_detail';
-import { drawWallDecor } from './art/wall_decor';
+import { drawBulletHole, drawWallDecor } from './art/wall_decor';
+import { BULLET_HOLE_VARIANTS } from './fx/fx_state';
 import { drawRoof, roofFrame } from './art/roof_art';
 import { drawFurniture, furnitureFrame } from './art/furniture_art';
 import { drawDownpipe, DOWNPIPE_TOP } from './art/furniture_rural';
 import type { Side } from './art/wall_detail';
 import { STAIR_DIRS, type ViewAngle } from './view_rotation';
-import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode, wellCode } from './tex_codes';
+import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, holeCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode, wellCode } from './tex_codes';
 import { bushFrame, drawBush, drawTree, treeFrame } from './art/tree_art';
 import { drawCover } from './art/ground_cover';
 import { COVER_LEAVES, COVER_PATCHY_SNOW, COVER_SNOW, COVER_VARIANTS } from './art/flora';
@@ -111,6 +112,7 @@ export class TextureBank {
     for (const edge of ['N', 'W'] as const) {
       this.bake(`glow:${edge}`, wallFrame(edge), (g) => drawWindowGlow(g, edgeAt(edge), T + 0.005), glowCode(edge));
       for (let k = 0; k < WALL_DECOR_VARIANTS; k++) this.bake(`decor:${edge}:${k}`, wallFrame(edge), (g) => drawWallDecor(g, edgeAt(edge), T + 0.006, k), decorCode(edge, k));
+      for (let k = 0; k < BULLET_HOLE_VARIANTS; k++) this.bake(`hole:${edge}:${k}`, new Rectangle(-8, -8, 16, 16), (g) => drawBulletHole(g, edgeAt(edge), k), holeCode(edge, k));
       for (let n = 1; n <= 4; n++) {
         this.bake(`planks:${edge}:${n}:win`, wallFrame(edge), (g) => drawPlanks(g, edge, n, 'WINDOW'), plankCode(edge, n, false));
         this.bake(`planks:${edge}:${n}:door`, wallFrame(edge), (g) => drawPlanks(g, edge, n, 'DOOR'), plankCode(edge, n, true));

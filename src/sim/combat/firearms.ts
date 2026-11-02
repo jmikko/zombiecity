@@ -10,7 +10,7 @@ import { viewLevel, facingAngle, type Actor } from '../entities/actor';
 import { traverse } from '../world/raycast';
 import { edgeBlocksMovement, edgeStructure, barricadeHp } from '../world/tile_flags';
 import { smashWindow } from '../world/construction';
-import { TileFlags } from '../../core/types';
+import { TileFlags, type EdgeRef } from '../../core/types';
 import { degToRad } from '../../core/vec';
 import { damageZombie, weaponWoundsHuman } from './damage';
 import { damageAnimal } from '../entities/animals';
@@ -31,12 +31,13 @@ export function scatterHalfAngle(h: Human, weapon: WeaponStats): number {
   return degToRad(weapon.spreadDeg ?? 5) * aimScatterMult(h.body) * settle * moving * skill * panic;
 }
 
-/** Distance along a ray until a movement-blocking edge (bullets punch through glass). */
-function rayWallDistance(ctx: SimContext, ox: number, oy: number, angle: number, range: number, z: number, shooterId: number): number {
+/** Distance along a ray until a movement-blocking edge (bullets punch through glass), and that edge. */
+function rayWallDistance(ctx: SimContext, ox: number, oy: number, angle: number, range: number, z: number, shooterId: number): { d: number; edge: EdgeRef | null } {
   const world = ctx.state.world;
   const ex = ox + Math.cos(angle) * range;
   const ey = oy + Math.sin(angle) * range;
   let hitT = 1;
+  let hitEdge: EdgeRef | null = null;
   let lastX = ox;
   let lastY = oy;
   traverse(ox, oy, ex, ey, (tx, ty, edge) => {
@@ -55,13 +56,21 @@ function rayWallDistance(ctx: SimContext, ox: number, oy: number, angle: number,
       return false;
     }
     hitT = Math.max(0, Math.min(1, t));
+    hitEdge = { x: tx, y: ty, z, edge };
     return true;
   }, (tx, ty) => {
     lastX = tx + 0.5;
     lastY = ty + 0.5;
     return !world.has(tx, ty, z, TileFlags.BLOCKS_VISION);
   });
-  return hitT * range;
+  return { d: hitT * range, edge: hitEdge };
+}
+
+/** Tell the view where a bullet that hit nobody stopped in a wall, door or boards. */
+function bulletImpact(ctx: SimContext, e: EdgeRef, ox: number, oy: number, angle: number, d: number): void {
+  const fromX = e.edge === 'W' && ox < e.x ? e.x - 1 : e.x;
+  const fromY = e.edge === 'N' && oy < e.y ? e.y - 1 : e.y;
+  ctx.bus.emit('BULLET_IMPACT', { edge: e, x: ox + Math.cos(angle) * d, y: oy + Math.sin(angle) * d, fromX, fromY });
 }
 
 /** Ray-circle intersection distance along a unit ray, or null. */
@@ -99,7 +108,7 @@ export function fireWeapon(ctx: SimContext, h: Human, includeHumans: boolean): b
     const dy = Math.sin(angle);
     const ox = a.pos.x + dx * (a.radius + 0.05);
     const oy = a.pos.y + dy * (a.radius + 0.05);
-    const wallD = rayWallDistance(ctx, ox, oy, angle, weapon.range, z, a.id);
+    const { d: wallD, edge: wallEdge } = rayWallDistance(ctx, ox, oy, angle, weapon.range, z, a.id);
     ctx.bus.emit('SHOT_FIRED', { shooterId: a.id, origin: { x: ox, y: oy, z }, angle, range: wallD });
     let best: { d: number; zi: number; hi: number; ai: number } | null = null;
     ctx.state.zombies.forEach((zz, zi) => {
@@ -121,7 +130,10 @@ export function fireWeapon(ctx: SimContext, h: Human, includeHumans: boolean): b
       });
     }
     const hit = best as { d: number; zi: number; hi: number; ai: number } | null;
-    if (!hit) continue;
+    if (!hit) {
+      if (wallEdge) bulletImpact(ctx, wallEdge, ox, oy, angle, wallD);
+      continue;
+    }
     const s = skillsOf(h);
     const headshot = ctx.state.rng.chance(0.12 + 0.02 * skillLevel(s, 'Firearms'));
     const dmg = weapon.damage * ctx.state.rng.range(0.8, 1.2) * (headshot ? 3 : 1);

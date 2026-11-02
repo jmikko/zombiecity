@@ -16,6 +16,7 @@ import { floorVariantCount, roofPalette, variantOf, wallDecorOf } from './art/va
 import { roadLineVariant, stairAlpha, sunPool } from './tile_rules';
 import { ROOF_PALETTES } from './art/roof_art';
 import { SpritePool } from './sprite_pool';
+import { putBulletHoles, type BulletHoles } from './wall_holes';
 import { aoCode, coverCode, decorCode, floorCode, furnCode, glowCode, lowCode, plankCode, railCode, stairCode, wallCode, wellCode } from './tex_codes';
 import { BuildingScan, RoofCache, forEachInView, type ViewRect } from './tile_scan';
 import { aboveLight, sunlitTint, toTint, visibleTint, FOG_BRIGHTNESS, type LightRig } from './light/light_math';
@@ -35,6 +36,7 @@ export interface TileView extends ViewRect {
   phase: number;
   /** Does the building on this tile have power (lamps lit)? Only asked at night. */
   powered: (x: number, y: number, z: number) => boolean;
+  holes?: BulletHoles;
 }
 
 const TREE_FADE_ALPHA = 0.32;
@@ -288,6 +290,7 @@ export class TileLayer {
       const isDoor = s === 'DOOR';
       this.put(O, this.bank.at(plankCode(re.edge, n, isDoor)), re.u, re.v, z, tint, alpha, depthPlanks(re.u, re.v, z));
     }
+    if (v.holes?.count && (st === 'solid' || st === 'door' || barricadeHp(world, x, y, z, edge) > 0)) putBulletHoles(O, this.bank, v.holes, x, y, z, edge, re, v.angle, tint, alpha, depthPlanks(re.u, re.v, z) + 0.1);
   }
 
   destroy(): void {

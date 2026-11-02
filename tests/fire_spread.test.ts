@@ -8,12 +8,21 @@ import { burntVariant, furnitureByKey } from '../src/data/furniture_registry';
 import { placeFurniture } from '../src/sim/world/world_builder';
 import { TileFlags } from '../src/core/types';
 import { setEdgeStructure } from '../src/sim/world/tile_flags';
-import { hashState } from '../src/sim/save_load';
+import { deserializeGameState, hashState, serializeGameState } from '../src/sim/save_load';
+import { findRunAt } from '../src/sim/world/stairs';
+import { burnStairRun } from '../src/sim/world/fire_collapse';
 import type { Simulation } from '../src/sim/sim_loop';
 
 /** Advance hazards in 1/60 s steps until nothing burns (or `maxSeconds` pass). */
 function burn(sim: Simulation, maxSeconds: number): void {
   for (let i = 0; i < maxSeconds * 60 && sim.state.fires.length > 0; i++) updateHazards(sim, 1 / 60);
+}
+
+function furnitureIn(sim: Simulation, key: string, x0: number, y0: number, x1: number, y1: number): number {
+  const id = furnitureByKey(key).id;
+  let n = 0;
+  for (let z = 0; z < 3; z++) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (sim.state.world.get('furnitureId', x, y, z) === id) n++;
+  return n;
 }
 
 function count(sim: Simulation, mat: number, x0: number, y0: number, x1: number, y1: number, z = 0): number {
@@ -38,6 +47,7 @@ describe('spreading fire', () => {
     const sim = quietSim();
     placePlayer(sim, 3.5, 25.5);
     const w = sim.state.world;
+    placeFurniture(w, 15, 13, 0, furnitureByKey('SINK').id);
     igniteArea(sim, 12, 16, 0);
     burn(sim, 1200);
     expect(count(sim, FloorMat.ASH, 10, 10, 18, 18)).toBeGreaterThan(40);
@@ -53,8 +63,33 @@ describe('spreading fire', () => {
     }
     expect(upper).toBeLessThan(12);
     expect(roof).toBe(0);
-    // The stair run survives.
-    expect(w.has(11, 11, 0, TileFlags.STAIRS_UP)).toBe(true);
+    // The wooden stairs burn too: no steps up to a floor that is gone, no stairwell walls left in the air.
+    for (let y = 11; y < 14; y++) {
+      expect(w.has(11, y, 0, TileFlags.STAIRS_UP)).toBe(false);
+      expect(w.has(11, y, 1, TileFlags.STAIRS_DOWN)).toBe(false);
+      expect(w.get('floorId', 11, y, 0)).toBe(FloorMat.ASH);
+    }
+    expect(findRunAt(w, 11, 12, 0)).toBe(-1);
+    expect(w.has(11, 14, 1, TileFlags.SOLID_FLOOR)).toBe(false);       // the landing fell in
+    // Kitchen fixtures burn with the house.
+    for (const k of ['SINK', 'STOVE', 'FRIDGE']) expect(furnitureIn(sim, k, 10, 10, 18, 18)).toBe(0);
+    // A reload keeps the burnt run out of the stair index.
+    expect(findRunAt(deserializeGameState(serializeGameState(sim.state)).world, 11, 12, 0)).toBe(-1);
+  });
+
+  it('someone on burning stairs ends up at the bottom, not stuck in the air', () => {
+    const sim = quietSim();
+    const w = sim.state.world;
+    placePlayer(sim, 11.5, 12.5);
+    const a = sim.state.player.actor;
+    const i = findRunAt(w, 11, 12, 0);
+    a.stairRun = i;
+    a.pos.z = 0.5;
+    burnStairRun(sim, i);
+    expect(a.stairRun).toBe(-1);
+    expect(a.level).toBe(0);
+    expect(a.pos.z).toBe(0);
+    expect(w.has(11, 12, 0, TileFlags.SOLID_FLOOR)).toBe(true);
   });
 
   it('never leaves an upper floor hanging over ground that has burnt out', () => {
