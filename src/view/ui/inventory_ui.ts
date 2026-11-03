@@ -12,6 +12,7 @@ import { renderTrade } from './trade_view';
 import { btn, rows, playerItemButtons, wornSection } from './item_rows';
 import { skillLevel } from '../../sim/entities/skills_tracker';
 import { containerInReach } from '../../sim/entities/ui_commands';
+import type { ItemGroup } from '../../sim/entities/inventory_commands';
 import { CRATE_PLANKS, CRATE_NAILS } from '../../sim/entities/carpentry';
 import { placeWhatForItem, type PlaceWhat } from '../../sim/entities/placement';
 import { structureShortfall } from '../../sim/entities/building';
@@ -20,8 +21,12 @@ import { canTrade } from '../../sim/ai/npc_trade';
 import { isVehicleUnlocked } from '../../sim/entities/vehicle';
 import { renderVehicle } from './vehicle_view';
 import { el, esc, setHtml, onAction } from './dom';
+import { INV_SORT_KEYS, savePrefs, type InvSortKey, type Prefs } from '../prefs';
+import { orderStacks, planDrop, primaryAction, hotbarSlotForKey, type DragPayload, type DropTarget } from './inv_sort';
+import { attachInventoryDrag } from './inv_drag';
+import { hotbarStrip, putAllBar, takeAllBar, toolbarHtml, weightBar } from './inv_parts';
 
-/** I: inventory + container looting; T: NPC barter window. */
+/** I: inventory + container looting; T: NPC barter window. Rows drag between lists. */
 export class InventoryUi {
   readonly root: HTMLElement;
   containerId: number | null = null;
@@ -29,24 +34,66 @@ export class InventoryUi {
   private vehicleId: number | null = null;
   private give: ItemStack[] = [];
   private take: ItemStack[] = [];
+  private readonly headEl: HTMLElement;
+  private readonly bodyEl: HTMLElement;
+  private sim: Simulation | null = null;
+  /** Container the player can actually reach right now (drop target for the right column). */
+  private reachId: number | null = null;
+  private dragging = false;
+  private query = '';
+  private localSort: InvSortKey = 'none';
 
-  constructor(parent: HTMLElement, private send: (cmd: UiCommand) => void, private onPlace?: (w: PlaceWhat) => void) {
+  constructor(parent: HTMLElement, private send: (cmd: UiCommand) => void, private onPlace?: (w: PlaceWhat) => void, private prefs?: Prefs) {
     this.root = el('div', 'panel inv-panel', parent);
-    onAction(this.root, (action, d) => this.handle(action, d.item ?? '', Number(d.count ?? 1)));
+    this.headEl = el('div', '', this.root);
+    const tools = el('div', 'inv-tools', this.root);
+    tools.innerHTML = toolbarHtml(this.sort);
+    this.bodyEl = el('div', '', this.root);
+    onAction(this.root, (action, d) => {
+      if (action === 'hotbar') this.useHotbar(Number(d.slot));
+      else this.handle(action, d.item ?? '', Number(d.count ?? 1));
+    });
+    tools.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.name === 'inv-filter') this.query = t.value;
+    });
+    tools.addEventListener('change', (e) => {
+      const t = e.target as HTMLSelectElement;
+      if (t.name !== 'inv-sort' || !INV_SORT_KEYS.includes(t.value as InvSortKey)) return;
+      this.sort = t.value as InvSortKey;
+      t.blur();
+    });
+    tools.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLElement).blur(); });
+    attachInventoryDrag(this.root, {
+      setDragging: (on) => { this.dragging = on; },
+      drop: (pl, t) => this.drop(pl, t),
+      activate: (row) => this.activate(row),
+    });
   }
 
   get open(): boolean {
     return this.root.classList.contains('open');
   }
 
+  private get sort(): InvSortKey {
+    return this.prefs?.invSort ?? this.localSort;
+  }
+
+  private set sort(k: InvSortKey) {
+    this.localSort = k;
+    if (this.prefs) { this.prefs.invSort = k; savePrefs(this.prefs); }
+  }
+
   show(containerId: number | null = null): void {
     this.containerId = containerId;
     this.npcId = null;
+    this.dragging = false;
     this.root.classList.add('open');
   }
 
   /** Open on containers the player searches, and on the panel of a vehicle they inspect. */
   bind(sim: Simulation): void {
+    this.sim = sim;
     const me = (id: number): boolean => id === sim.state.player.actor.id;
     sim.bus.on('CONTAINER_SEARCHED', (e) => { if (me(e.actorId)) this.show(e.containerId); });
     sim.bus.on('VEHICLE_INSPECT', (e) => {
@@ -71,12 +118,69 @@ export class InventoryUi {
     this.root.classList.remove('open');
   }
 
+  /** Number keys 1–9 use the hotbar item (panel open or not); false when the slot is empty. */
+  hotkey(code: string): boolean {
+    const slot = hotbarSlotForKey(code);
+    if (slot < 0 || !this.sim?.state.player.hotbar?.[slot]) return false;
+    this.useHotbar(slot);
+    return true;
+  }
+
+  private useHotbar(slot: number): void {
+    const p = this.sim?.state.player;
+    const id = p?.hotbar?.[slot];
+    if (!p || !id || countOf(p.inventory.items, id) < 1) return;
+    const a = primaryAction(p, id);
+    if (a) this.handle(a.action, a.item, 1);
+  }
+
+  /** Double-click: the row's natural action. */
+  private activate(row: DragPayload): void {
+    const p = this.sim?.state.player;
+    if (!p) return;
+    const { itemId, count } = row;
+    switch (row.from) {
+      case 'inv': {
+        if (this.npcId !== null) { this.handle('offer', itemId, 1); return; }
+        const a = primaryAction(p, itemId);
+        if (a) this.handle(a.action, a.item, 1);
+        return;
+      }
+      case 'cont': this.handle('take', itemId, count); return;
+      case 'worn': this.handle('unwear', row.slot ?? '', 1); return;
+      case 'hotbar': this.useHotbar(Number(row.slot)); return;
+      case 'npc': this.handle('want', itemId, 1); return;
+      case 'offer': this.handle('unoffer', itemId, 1); return;
+      case 'want': this.handle('unwant', itemId, 1); return;
+      default:
+    }
+  }
+
+  private drop(pl: DragPayload, t: DropTarget): void {
+    const s = this.sim?.state;
+    if (!s) return;
+    const plan = planDrop(s.player, pl, t, this.reachId);
+    for (const cmd of plan.cmds) this.send(cmd);
+    const npc = this.npcId !== null ? s.npcs.find((n) => n.actor.id === this.npcId) : undefined;
+    if (plan.give) this.adjust(this.give, s.player.inventory.items, pl.itemId, plan.give);
+    if (plan.take && npc) this.adjust(this.take, npc.inventory.items, pl.itemId, plan.take);
+  }
+
+  /** Add (or remove, n < 0) up to |n| units on a trade pile, never more than the owner has. */
+  private adjust(pile: ItemStack[], owner: readonly ItemStack[], itemId: string, n: number): void {
+    if (n < 0) { removeItem(pile, itemId, Math.min(-n, countOf(pile, itemId))); return; }
+    const room = countOf(owner, itemId) - countOf(pile, itemId);
+    if (room > 0) addItem(pile, itemId, Math.min(n, room));
+  }
+
   private handle(action: string, item: string, count: number): void {
     const cid = this.containerId;
     switch (action) {
       case 'close': this.close(); return;
       case 'take': if (cid !== null) this.send({ type: 'TAKE', containerId: cid, itemId: item, count }); return;
       case 'put': if (cid !== null) this.send({ type: 'PUT', containerId: cid, itemId: item, count }); return;
+      case 'takeall': if (cid !== null) this.send({ type: 'TAKE_ALL', containerId: cid, ...(item ? { group: item as ItemGroup } : {}) }); return;
+      case 'putall': if (cid !== null) this.send({ type: 'PUT_ALL', containerId: cid, ...(item ? { group: item as ItemGroup } : {}) }); return;
       case 'equip': this.send({ type: 'EQUIP', itemId: item || null }); return;
       case 'use': { const w = placeWhatForItem(item); if (w && this.onPlace) this.onPlace(w); else this.send({ type: 'USE', itemId: item }); return; }
       case 'build': this.onPlace?.({ kind: 'STRUCTURE', id: item as StructureId }); return;
@@ -108,19 +212,23 @@ export class InventoryUi {
   }
 
   update(sim: Simulation): void {
-    if (!this.open) return;
+    this.sim = sim;
+    if (!this.open || this.dragging) return;
     const s = sim.state;
     const p = s.player;
     const inv = p.inventory;
     const now = s.clock.totalSeconds;
     const str = skillLevel(p.skills, 'Strength');
-    const head = `<div class="panel-head"><span>Inventory — ${carriedWeight(p).toFixed(1)} / ${carryCapacity(p, str).toFixed(1)} kg</span><button data-action="close">✕</button></div>`;
+    const order = (items: readonly ItemStack[]): ItemStack[] => orderStacks(items, this.sort, this.query, now);
+    const empty = this.query.trim() ? 'No matching items' : 'Empty';
+    setHtml(this.headEl, `<div class="panel-head"><span>Inventory ${weightBar(carriedWeight(p), carryCapacity(p, str))}</span><button data-action="close">✕</button></div>`);
     if (this.npcId !== null) {
       const npc = s.npcs.find((n) => n.actor.id === this.npcId);
       if (!npc || !canTrade(s, npc)) { this.close(); return; }
+      this.reachId = null;
       this.give = this.give.filter((g) => countOf(inv.items, g.itemId) >= g.count);
       this.take = this.take.filter((t) => countOf(npc.inventory.items, t.itemId) >= t.count);
-      setHtml(this.root, renderTrade(s, npc, this.give, this.take, head));
+      setHtml(this.bodyEl, renderTrade(s, npc, this.give, this.take, '', order));
       return;
     }
     const c = this.containerId !== null ? s.containers.find((it) => it.id === this.containerId) : undefined;
@@ -129,11 +237,15 @@ export class InventoryUi {
     this.vehicleId = nearVeh && veh ? veh.id : null;
     const reach = c ? (veh ? nearVeh && isVehicleUnlocked(p, veh) : containerInReach(p, c) && c.searched) : false;
     if (c && !reach && !nearVeh) this.containerId = null;
+    this.reachId = reach && c ? c.id : null;
     const ictx = { reach, stove: canCook(s, p), toilet: !!waterSource(s, p) };
-    const mine = rows(inv.items, now, p, (st) => playerItemButtons(p, st, ictx));
-    const items = reach && c ? rows(c.items, now, p, (st) => btn('take', 'Take', st.itemId, st.count)) : '<div class="dim">Locked: you need the key or to hotwire it.</div>';
-    const theirs = veh && nearVeh ? `<div class="col">${renderVehicle(veh, p)}<h4>Trunk</h4>${items}</div>`
-      : reach && c ? `<div class="col"><h3>${esc(c.name)}</h3>${items}</div>` : '';
+    const mine = rows(order(inv.items), now, p, (st) => playerItemButtons(p, st, ictx), 'inv', empty);
+    const items = reach && c ? `${takeAllBar(c.items)}${putAllBar(p)}${rows(order(c.items), now, p, (st) => btn('take', 'Take', st.itemId, st.count), 'cont', empty)}`
+      : '<div class="dim">Locked: you need the key or to hotwire it.</div>';
+    const zone = reach ? ' data-drop="cont"' : '';
+    const theirs = veh && nearVeh ? `<div class="col"${zone}>${renderVehicle(veh, p)}<h4>Trunk</h4>${items}</div>`
+      : reach && c ? `<div class="col"${zone}><h3>${esc(c.name)}</h3>${items}</div>`
+      : '<div class="col drop-ground" data-drop="ground"><h3>Ground</h3><div class="dim">Drag items here to drop them at your feet.</div></div>';
     const canCrate = countOf(inv.items, 'Hammer') > 0 && countOf(inv.items, 'WoodenPlank') >= CRATE_PLANKS && countOf(inv.items, 'Nails') >= CRATE_NAILS;
     const molotov = RECIPES.find((r) => r.id === 'MOLOTOV');
     const craft = `<h4>Craft</h4><div class="buttons">${btn('crate', `Build crate (Hammer, ${CRATE_PLANKS} planks, ${CRATE_NAILS} nails)`, '', 1, canCrate, 'Pick a spot to build it')}` +
@@ -145,7 +257,7 @@ export class InventoryUi {
       const cost = d.materials.map((m) => `${m.count} ${ITEMS.get(m.itemId)?.name ?? m.itemId}`).join(', ');
       return btn('build', esc(d.name), d.id, 1, !why, `${d.requiresTool} · ${cost} · Carpentry ${d.skillLevel}${why ? ` — ${why}` : ''}`);
     }).join('')}</div>`;
-    setHtml(this.root, `${head}<div class="cols"><div class="col"><h3>You${holding}</h3>${mine}${wornSection(p)}${craft}${build}</div>${theirs}</div>`);
+    setHtml(this.bodyEl, `<div class="cols"><div class="col" data-drop="inv"><h3>You${holding}</h3>${hotbarStrip(p)}${mine}${wornSection(p)}${craft}${build}</div>${theirs}</div>`);
   }
 }
 
@@ -160,4 +272,3 @@ function vehicleCommand(vehicleId: number, action: string): UiCommand {
   if (kind === 'ARMOR') return { type: 'INSTALL_ARMOR', vehicleId, part: part === 'front' ? 'front' : 'windows' };
   return { type: 'REPAIR_VEHICLE', vehicleId, part: part as 'engine' | 'tires' | 'body' | 'battery' };
 }
-

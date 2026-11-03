@@ -15,7 +15,8 @@ const ORDERS: [CompanionOrder, string, string][] = [
 ];
 
 /** Barter / recruitment / companion-orders view (HTML string). */
-export function renderTrade(state: GameState, npc: NpcState, give: ItemStack[], take: ItemStack[], head: string): string {
+export function renderTrade(state: GameState, npc: NpcState, give: ItemStack[], take: ItemStack[], head: string,
+  order: (items: readonly ItemStack[]) => ItemStack[] = (items) => items.slice()): string {
   const p = state.player;
   const now = state.clock.totalSeconds;
   const q = quoteTrade(npc, give, take);
@@ -35,12 +36,12 @@ export function renderTrade(state: GameState, npc: NpcState, give: ItemStack[], 
   const tradeLabel = npc.companion ? 'Swap items' : 'Propose trade';
   return `${head}
     <div class="cols">
-      <div class="col"><h3>You</h3>${rows(p.inventory.items, now, p, (st) => btn('offer', 'Offer', st.itemId))}</div>
-      <div class="col"><h3>${title}</h3>${rows(npc.inventory.items, now, p, (st) => btn('want', 'Want', st.itemId))}</div>
+      <div class="col" data-drop="inv"><h3>You</h3>${rows(order(p.inventory.items), now, p, (st) => btn('offer', 'Offer', st.itemId), 'inv')}</div>
+      <div class="col" data-drop="npc"><h3>${title}</h3>${rows(order(npc.inventory.items), now, p, (st) => btn('want', 'Want', st.itemId), 'npc')}</div>
     </div>
     <div class="cols trade">
-      <div class="col"><h4>Your offer (value ${stacksValue(give).toFixed(0)})</h4>${rows(give, now, p, (st) => btn('unoffer', '−', st.itemId))}</div>
-      <div class="col"><h4>Their goods (value ${stacksValue(take).toFixed(0)}, asks ${q.required.toFixed(0)})</h4>${rows(take, now, p, (st) => btn('unwant', '−', st.itemId))}</div>
+      <div class="col" data-drop="offer"><h4>Your offer (value ${stacksValue(give).toFixed(0)})</h4>${rows(give, now, p, (st) => btn('unoffer', '−', st.itemId), 'offer', 'Drag your items here')}</div>
+      <div class="col" data-drop="want"><h4>Their goods (value ${stacksValue(take).toFixed(0)}, asks ${q.required.toFixed(0)})</h4>${rows(take, now, p, (st) => btn('unwant', '−', st.itemId), 'want', 'Drag their items here')}</div>
     </div>
     <div class="buttons">${btn('trade', tradeLabel, '', 1, q.ok)}${extra.join('')}</div>`;
 }

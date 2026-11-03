@@ -40,7 +40,12 @@ export interface Prefs {
   bindings: Record<ActionId, string>;
   seenHints: string[];
   spatialOrientation?: 'screen' | 'character';
+  /** Inventory / container list order ('none' = as picked up). */
+  invSort?: InvSortKey;
 }
+
+export type InvSortKey = 'none' | 'name' | 'category' | 'weight' | 'value' | 'freshness';
+export const INV_SORT_KEYS: readonly InvSortKey[] = ['none', 'name', 'category', 'weight', 'value', 'freshness'];
 
 const KEY = 'zombiecity.prefs.v4';
 const KEY_V3 = 'zombiecity.prefs.v3';
@@ -59,6 +64,7 @@ export function loadPrefs(): Prefs {
     if (raw) {
       const saved = JSON.parse(raw) as Partial<Prefs>;
       Object.assign(p, saved, { bindings: { ...DEFAULT_BINDINGS, ...(saved.bindings ?? {}) } });
+      if (p.invSort !== undefined && !INV_SORT_KEYS.includes(p.invSort)) delete p.invSort;
       // Migrate legacy bindings: Q and E are strictly reserved for rotation
       if (p.bindings.sprint === 'KeyQ' || p.bindings.sprint === 'KeyE') p.bindings.sprint = 'ShiftLeft';
       if (p.bindings.interact === 'KeyE') p.bindings.interact = 'KeyF';

@@ -11,6 +11,7 @@ import type { RecipeId } from './entities/crafting';
 import type { CookingRecipeId } from './entities/cooking';
 import type { TutorialStep } from './tutorial';
 import type { MapNoteIcon } from './world/map_notes';
+import type { ItemGroup } from './entities/inventory_commands';
 
 /**
  * Device-independent player input for one sim tick. The view layer translates
@@ -101,7 +102,10 @@ export type UiCommand =
   | { type: 'BURY_CORPSE'; zombieId: number }
   | { type: 'BURN_CORPSE'; zombieId: number }
   | { type: 'ADD_MAP_NOTE'; note: { x: number; y: number; text: string; icon?: MapNoteIcon; color?: string } }
-  | { type: 'REMOVE_MAP_NOTE'; noteId: number };
+  | { type: 'REMOVE_MAP_NOTE'; noteId: number }
+  | { type: 'TAKE_ALL'; containerId: number; group?: ItemGroup }
+  | { type: 'PUT_ALL'; containerId: number; group?: ItemGroup }
+  | { type: 'SET_HOTBAR'; slot: number; itemId: string | null };
 
 export function emptyIntent(): PlayerIntent {
   return {
