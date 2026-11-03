@@ -22,6 +22,7 @@ import { CompendiumUi } from './view/ui/compendium_ui';
 import { HintsUi } from './view/ui/hints_ui';
 import { SettingsForm } from './view/ui/settings_ui';
 import { PlacementMode } from './view/placement_mode';
+import { ContextMenu } from './view/ui/context_menu';
 import { TutorialRangeUi } from './view/ui/tutorial_ui';
 import { SoundDirector } from './view/audio/sound_director';
 import type { ZombieType } from './data/zombies_registry';
@@ -44,7 +45,7 @@ class Game {
   sim: Simulation | null = null;
   input!: InputController; hud!: HudOverlay; body!: BodyDiagramUi; inv!: InventoryUi; placer!: PlacementMode;
   char!: CharacterUi; menu!: MenuUi; map!: WorldMapUi; pause!: PauseUi;
-  journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi; guide!: CompendiumUi;
+  journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi; guide!: CompendiumUi; ctxMenu!: ContextMenu;
   paused = false; private acc = 0; private uiTimer = 0; private mapRefresh = 0;
   private fps = 60; private endShown = false; private autosavedDay = 0;
 
@@ -66,10 +67,8 @@ class Game {
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
     this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
     this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); }, () => this.map.toggle(true), (w) => this.placer.start(w));
-    this.input.onHotkey = (code) => this.hotkey(code);
-    const unlock = (): void => this.audio.unlock();
-    window.addEventListener('keydown', unlock);
-    window.addEventListener('mousedown', unlock);
+    this.ctxMenu = new ContextMenu(ui, { input: this.input, renderer: this.renderer, sim: () => this.sim, bindings: () => this.prefs.bindings, openTrade: (id) => this.inv.showTrade(id), blocked: () => this.menu.open || this.pause.open || this.settings.capturing || this.placer.what !== null }); this.input.onHotkey = (code) => this.ctxMenu.key(code) || this.hotkey(code);
+    for (const ev of ['keydown', 'mousedown']) window.addEventListener(ev, () => this.audio.unlock());
     this.applyPrefs(this.prefs);
     this.input.onWheel = (d) => { this.renderer.zoom = Math.round(Math.max(0.5, Math.min(2.2, this.renderer.zoom * (d > 0 ? 0.9 : 1.1))) * 16) / 16; }; // 1/16 steps: tile edges land on whole pixels
     this.renderer.app.ticker.add((t) => this.frame(t.deltaMS / 1000));
@@ -226,7 +225,7 @@ class Game {
         const m = this.input.mouseScreen;
         const curWorld = this.renderer.screenToWorldAt(m.x, m.y, a.pos.z);
         this.renderer.cursorWorld = curWorld;
-        sim.step(this.input.buildIntent(this.placer.aim(curWorld)));
+        sim.step(this.input.buildIntent(this.ctxMenu.aim(this.placer.aim(curWorld))));
         this.acc -= SIM_DT;
         steps++;
       }
@@ -251,6 +250,7 @@ class Game {
       this.journal.update(sim);
       this.hints.update(sim, UI_INTERVAL);
       this.tutorialRange.update(sim);
+      this.ctxMenu.update(sim);
       this.mapRefresh -= UI_INTERVAL;
       const obj = campaignObjective(sim.state);
       this.map.markers = obj?.marker ? [{ ...obj.marker, label: obj.title, color: '#e8c050' }] : [];
