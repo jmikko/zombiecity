@@ -1,12 +1,9 @@
 import './style.css';
-import { SIM_DT, getTimeOfDay, formatTime } from './core/clock';
+import { SIM_DT, getTimeOfDay } from './core/clock';
 import { createGameState, type NewGameOptions } from './sim/spawn';
 import { Simulation } from './sim/sim_loop';
-import { serializeGameState, deserializeGameState } from './sim/save_load';
 import { nearestTalkableNpc } from './sim/ai/npc_trade';
 import { campaignObjective } from './sim/campaign';
-import { survivedSeconds } from './sim/stats';
-import { difficultyOf } from './sim/settings';
 import type { MapKind } from './sim/game_state';
 import { IsoRenderer } from './view/iso_renderer';
 import { InputController } from './view/input';
@@ -14,7 +11,7 @@ import { HudOverlay } from './view/ui/hud_overlay';
 import { BodyDiagramUi } from './view/ui/body_diagram_ui';
 import { InventoryUi } from './view/ui/inventory_ui';
 import { CharacterUi } from './view/ui/character_ui';
-import { MenuUi, fmtSurvived } from './view/ui/menu_ui';
+import { MenuUi } from './view/ui/menu_ui';
 import { WorldMapUi } from './view/ui/world_map_ui';
 import { PauseUi } from './view/ui/pause_ui';
 import { JournalUi } from './view/ui/journal_ui';
@@ -26,7 +23,10 @@ import { TutorialRangeUi } from './view/ui/tutorial_ui';
 import { SoundDirector } from './view/audio/sound_director';
 import type { ZombieType } from './data/zombies_registry';
 import { loadPrefs, actionFor, keyName, type Prefs, type ActionId } from './view/prefs';
-import { writeSave, readSave, addRecord, type SlotId } from './view/storage';
+import type { SlotId } from './view/storage';
+import { ReplayRecorder, type ReplayBase } from './sim/replay';
+import { serializeGameState } from './sim/save_load';
+import { saveSim, loadSim, endInfo } from './view/game_saves';
 
 /** App entry point: fixed-step Sim -> View loop, input, UI, save slots and the menus. */
 
@@ -47,6 +47,8 @@ class Game {
   journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi; guide!: CompendiumUi;
   paused = false; private acc = 0; private uiTimer = 0; private mapRefresh = 0;
   private fps = 60; private endShown = false; private autosavedDay = 0;
+  /** Input since the last new game / load / dawn autosave, for bug reports (pause menu, end screen). */
+  replay: ReplayRecorder | null = null;
 
   async boot(): Promise<void> {
     const host = document.getElementById('game') as HTMLElement;
@@ -96,11 +98,12 @@ class Game {
   }
 
   start(opts: NewGameOptions): void {
-    this.attach(new Simulation(createGameState(opts)));
+    this.attach(new Simulation(createGameState(opts)), { kind: 'new', options: opts });
   }
 
-  private attach(sim: Simulation): void {
+  private attach(sim: Simulation, base?: ReplayBase): void {
     this.sim = sim;
+    this.replay = new ReplayRecorder(base ?? { kind: 'save', json: serializeGameState(sim.state) });
     this.renderer.bind(sim);
     this.input.viewAngle = this.renderer.viewAngle;
     this.audio.viewAngle = this.renderer.viewAngle;
@@ -131,30 +134,16 @@ class Game {
   }
 
   async saveTo(slot: SlotId, quiet = false): Promise<boolean> {
-    const sim = this.sim;
-    if (!sim || sim.state.gameOver) return false;
-    const s = sim.state;
-    const json = serializeGameState(s);
-    const ok = await writeSave({
-      slot, savedAt: Date.now(), mode: s.settings.mode, difficulty: s.settings.difficulty, map: s.mapKind,
-      when: formatTime(s.clock), objective: campaignObjective(s)?.title ?? '', size: json.length,
-    }, json);
-    if (!quiet || !ok) sim.bus.emit('MESSAGE', { text: ok ? (slot === 'auto' ? 'Autosaved.' : 'Game saved.') : 'Save failed (storage full or blocked).', tone: ok ? 'good' : 'danger' });
-    return ok;
+    return this.sim ? saveSim(this.sim, slot, quiet) : false;
   }
 
   async loadFrom(slot: SlotId): Promise<boolean> {
-    const json = await readSave(slot);
-    if (!json) { this.sim?.bus.emit('MESSAGE', { text: 'No save in that slot.', tone: 'warn' }); return false; }
-    try {
-      this.attach(new Simulation(deserializeGameState(json)));
-    } catch (err) {
-      this.sim?.bus.emit('MESSAGE', { text: `Could not load: ${String(err)}`, tone: 'danger' });
-      return false;
-    }
+    const sim = await loadSim(slot);
+    if (typeof sim === 'string') { this.sim?.bus.emit('MESSAGE', { text: sim, tone: 'warn' }); return false; }
+    this.attach(sim);
     this.menu.hide();
     this.pause.toggle(false);
-    this.sim?.bus.emit('MESSAGE', { text: 'Game loaded.', tone: 'good' });
+    sim.bus.emit('MESSAGE', { text: 'Game loaded.', tone: 'good' });
     return true;
   }
 
@@ -226,7 +215,9 @@ class Game {
         const m = this.input.mouseScreen;
         const curWorld = this.renderer.screenToWorldAt(m.x, m.y, a.pos.z);
         this.renderer.cursorWorld = curWorld;
-        sim.step(this.input.buildIntent(this.placer.aim(curWorld)));
+        const intent = this.input.buildIntent(this.placer.aim(curWorld));
+        this.replay?.record(intent);
+        sim.step(intent);
         this.acc -= SIM_DT;
         steps++;
       }
@@ -265,29 +256,13 @@ class Game {
     if (t.day > this.autosavedDay && t.hour >= AUTOSAVE_HOUR && !sim.state.player.sleeping) {
       this.autosavedDay = t.day;
       void this.saveTo('auto', true);
+      this.replay = new ReplayRecorder({ kind: 'save', json: serializeGameState(sim.state) });
     }
   }
 
   private showEnd(sim: Simulation): void {
     this.endShown = true;
-    const s = sim.state;
-    const won = s.campaign?.step === 'WON';
-    const survived = survivedSeconds(s);
-    const st = s.stats;
-    const rank = !won && s.settings.mode === 'SANDBOX'
-      ? addRecord({ survived, day: getTimeOfDay(s.clock).day, kills: st.kills, cause: s.gameOver ?? '', difficulty: s.settings.difficulty, date: Date.now() })
-      : 0;
-    this.menu.showEnd({
-      won,
-      title: won ? 'EVACUATED' : 'YOU DIED',
-      cause: won ? 'You reached the last flight out of the county.' : s.gameOver ?? '',
-      rank,
-      rows: [
-        ['Survived', fmtSurvived(survived)], ['Until', formatTime(s.clock)], ['Zombies killed', String(st.kills)],
-        ['Distance walked', `${(st.distance / 1000).toFixed(2)} km`], ['Containers searched', String(st.containersSearched)],
-        ['Wounds taken', `${st.wounds} (${st.bites} bites)`], ['Mode', `${s.settings.mode.toLowerCase()} · ${difficultyOf(s.settings).name}`],
-      ],
-    });
+    this.menu.showEnd(endInfo(sim));
   }
 }
 

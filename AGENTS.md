@@ -304,7 +304,7 @@ Feed phases sequentially; do not advance until every verification criterion pass
 front door `DOOR_NORTH (14,18,0)`, 3-tile stair run ascending south from `(11,11,0)` to the
 landing `(11,14,1)`, furnished z=1, roof at z=2.
 **Verify:** `npm run dev` shows a PixiJS v8 canvas at 60 fps · WASD movement collides with thin
-walls and passes open doorways (E opens doors) · entering the ground floor hides z ≥ 1 ·
+walls and passes open doorways (F opens doors) · entering the ground floor hides z ≥ 1 ·
 climbing the stairs elevates smoothly to z = 1, reveals that storey and still hides the roof.
 **Tests:** `iso_math`, `chunk_manager`, `movement`.
 
@@ -332,7 +332,7 @@ INVESTIGATE_SOUND. **Tests:** `pathfinder`, `zombie_ai`, `meta_director`.
 
 ### PHASE 5 — Hybrid Procedural Map, Looting & Carpentry/Barricading
 **Build:** `buildings_registry`, `furniture_registry`, `proc_gen`, `building_gen`, `furnisher`,
-`inventory`, `interactions` (E: 2.0 s scavenge, rummage radius 4), `construction` (B: hammer +
+`inventory`, `interactions` (F: 2.0 s scavenge, rummage radius 4), `construction` (B: hammer +
 2 nails + 1 plank → +25 HP, max 4 planks, hammering radius 18), `inventory_ui` (I).
 **Neighbourhood:** 96×96 tiles (3×3 chunks), minor roads at 20–22 / 73–75 and a 5-lane main cross
 at 44–48 (all reach the map edge), 16 lots → 9 two-storey houses, a 2-storey clinic, a 2-storey
@@ -345,7 +345,7 @@ tools from the hardware store, medicine from the clinic · B boards ground-floor
 
 ### PHASE 6 — Learn-by-Doing Progression, Rare Human NPCs, Save/Load
 **Build:** `skills_registry`, `skills_tracker`, `skill_hooks`, `npc_brain`, `npc_trade`,
-`save_load`, `character_ui` (C), barter mode of `inventory_ui` (T), F5/F9 in `main.ts`.
+`save_load`, `character_ui` (K), barter mode of `inventory_ui` (T), F5/F9 in `main.ts`.
 XP thresholds `[0,60,160,320,560,900,1350,1950,2700,3600,4800]`; awards in `skills_registry`.
 NPCs (1–2): FRIENDLY_TRADER (markup 1.15), CAUTIOUS_NEUTRAL (1.5), HOSTILE_RAIDER; flee when > 3
 zombies within 5 tiles, fight closer threats, bandage themselves when safe.
@@ -357,12 +357,12 @@ continuation). **Tests:** `skills`, `npc`, `save_load`, `architecture`.
 
 ### PHASE 7 — v0.2 Gap Fixes: Sleep, Flashlight, Audio, Crates & Furniture
 **Build:** `rest_and_light`, `carpentry`, `view/audio/*`, HUD/inventory additions.
-- **Sleep:** E on a bed (fatigue ≥ 25, not bleeding, no zombie in sight within 12 tiles).
+- **Sleep:** F on a bed (fatigue ≥ 25, not bleeding, no zombie in sight within 12 tiles).
   Fatigue −100 per 8 game hours; the view fast-forwards time ×40 (`main.ts`). Wakes at
   fatigue ≤ 1, on any movement, on injury, or on a sound within 50 % of its radius
   (×0.6 per floor) — sirens and helicopters included. FoV is empty while asleep. Fatigue > 70
   now also lowers the endurance cap (−0.5 per point).
-- **Flashlight** (everyone starts with one at 70 %; Flashlight/Battery in loot): F toggles;
+- **Flashlight** (everyone starts with one at 70 %; Flashlight/Battery in loot): V toggles;
   drains 100 % per 8 game hours; Battery (Use) refills. While on, FoV range uses light
   `max(ambient, 0.85)`, a 60° / 14-tile beam is drawn warm-lit, and zombies see the carrier as
   if in full daylight.
@@ -374,7 +374,7 @@ continuation). **Tests:** `skills`, `npc`, `save_load`, `architecture`.
   multiplier), leaving a lootable "Wreckage" container.
 - **Audio:** every sim sound type maps to a synthesized recipe, positioned by distance
   (audible to `clamp(1.2·radius, 8, 60)` tiles), floors (×0.6 each) and screen-x pan; zombie
-  groans, horde moans, siren/helicopter cues, hurt grunts and a wind bed. M mutes (remembered).
+  groans, horde moans, siren/helicopter cues, hurt grunts and a wind bed. N mutes (remembered).
 - Saves are version 2; version-1 saves are migrated on load.
 **Tests:** `rest_light_carpentry`, `audio_spatial`.
 
@@ -451,7 +451,7 @@ enforced by `tests/architecture.test.ts` and unit-tested in `tests/view_*.test.t
   fire take 4/s). Throws stop at walls and shatter glass. Molotov = Empty Bottle + Gasoline + Rag.
 **Buildings.** Police station (armory with guaranteed pistol/ammo/vest/riot helmet, locker room,
 riot-cop zombies), gas station (pumps outside, gasoline/firecrackers/duct tape), school
-(classrooms, cafeteria, nurse), church (pews and a bell: E rings it, radius 120). Lot mix: 7 civic
+(classrooms, cafeteria, nurse), church (pews and a bell: F rings it, radius 120). Lot mix: 7 civic
 buildings, 6 houses, 3 parks.
 **Enemies.** Riot Cop (armour: blunt ×0.5, blade/firearm ×0.6; headshots ignore it; needs 2 shoves),
 Bloater (bursts on death: +30 sickness and 35 % infection within 1.8 tiles unless a face-guard
@@ -501,7 +501,7 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   interiors at night (light ≥ 0.75 for both sides), fridges ×0.25 / freezers ×0.05 food ageing,
   stoves need power. After the water shut-off a toilet tank holds 2 bottles; rain barrels collect rain
   (10 bottles); rivers and lakes give Tainted Water (boil on a stove or campfire).
-- **Generators** (item; set down, refuel +50 % per Gasoline, start/stop with E): power a 12-tile
+- **Generators** (item; set down, refuel +50 % per Gasoline, start/stop with F): power a 12-tile
   radius, burn 100 % per 12 game hours, emit a 20-tile hum every 6 s. **Campfires:** 2 planks + lighter,
   3 game hours, cook / boil / warm (+15 °C within 3.5 tiles) / dry ×4.
 - **Weather:** hourly rolls (30 % rain spells of 1–6 h, intensity 0.35–1), morning fog (30 %).
@@ -540,7 +540,7 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   - Tripwire: alarm sound (radius 25) when stepped on by zombies or non-companion humans.
   - Spike strips: 30s durability, slows movement (×0.4) and damages actors walking over it.
   - Bear trap: breaks leg / fractures foot on humans; immobilizes zombie for 6 seconds (prone) with heavy damage.
-  - Lure post: wound up with E, emits periodic alarm pulses (radius 30) for 12 seconds to draw hordes and zombies away.
+  - Lure post: wound up with F, emits periodic alarm pulses (radius 30) for 12 seconds to draw hordes and zombies away.
 - Save version 8 with lossless v7→v8 migration. **Tests:** `scent_memory`, `traps`.
 
 ### PHASE 15 — Base Building, Farming & Seasons
@@ -558,7 +558,7 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 ### PHASE 16 — Drivable Vehicles
 - **Vehicles Registry (`vehicles_registry.ts`):** 5 vehicle archetypes (Sedan, Pickup Truck, Delivery Van, Police Cruiser, Army Truck) with mass, horsepower, top speed, turn rate, seats, storage capacity, and fuel capacity.
 - **Vehicle Mechanics & Controls (`vehicle.ts`, `vehicle_physics.ts`):**
-  - Enter/exit with `E` when standing adjacent to driver door.
+  - Enter/exit with `Z` (or `F`) when standing adjacent to driver door.
   - Ignition (`toggleEngine`), hotwiring via Mechanics skill with spark/alarm risk on failure, key requirement if not hotwired.
   - Bicycle steering model with forward acceleration, braking, reverse, tire grip degradation in mud/snow/low tire condition.
   - Fuel consumption while moving/idling; refuel with Gasoline cans (+20L).
@@ -713,7 +713,7 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 `Q`/`E` rotate view · `WASD` move · `Shift` sprint · `C` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
 shove / stomp · `F` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
 `R` reload · `V` flashlight · `G` lift / place furniture · `L` lock door · `M` map · `J` journal · `N` mute · `H` health ·
-`I` inventory (wear, cook, repair, craft, build) · placing: `LMB` place, `RMB`/`Esc` cancel · `K` skills · `T` trade / recruit · `X` whistle / siren ·
+`I` inventory (wear, cook, repair, craft, build) · placing: `LMB` place, `RMB`/`Esc` cancel · `K` skills · `T` trade / recruit · `X` whistle / siren · `Z` enter / exit vehicle · `U` guide · `/` help ·
 `F2` debug · `F4` weather (view only) · `F5`/`F9` quick save/load ·
 `P` freeze time · `Esc` close panels / pause menu · mouse wheel zoom. All keys are rebindable in Settings.
 URL: `?seed=N&map=county|neighborhood|test&mode=campaign&living=0&autostart`.
@@ -736,7 +736,7 @@ URL: `?seed=N&map=county|neighborhood|test&mode=campaign&living=0&autostart`.
 9. Player sprint (4.6) > Sprinter (4.2) so escape is possible but costly.
 10. UI panels are DOM overlays (accessible, cheap) — PixiJS draws only the world.
 11. Save/load produces strings in the sim; `localStorage` lives in `main.ts` (headless rule).
-12. Sneak is `Q` (C is the character sheet; Ctrl+W closes browser tabs); `E` also opens doors.
+12. Current defaults: sneak `C`, interact `F` (doors, containers, beds), character sheet `K`, mute `N`; `Q`/`E` rotate the view (Ctrl+W closes browser tabs, so W is never a modifier chord).
 13. Crate building and furniture moving were deferred from v0.1 and landed in Phase 7.
 14. Headless and 300-line rules are machine-enforced (`tsconfig.sim.json`, architecture tests).
 15. Defined how upper storeys render from outside (building discovery) and indoors (wall
