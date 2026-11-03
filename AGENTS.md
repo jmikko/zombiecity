@@ -646,7 +646,8 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   - Emits only `SNEAK_STEP` level noise (radius 2 tiles instead of 8) so nearby zombies remain unaware.
 - **Whisper & Whistle Lure (`player_controller.ts`, `events.ts`):**
   - Dedicated acoustic lure hotkey (`X` by default on foot; siren in vehicle).
-  - Standing whistle emits `WHISTLE` acoustic sound (radius 6 tiles) to draw individual zombies out of clusters.
+  - Standing whistle emits `WHISTLE` acoustic sound (radius 10 tiles) to draw individual zombies out of clusters;
+    dormant zombies hear whistles and whispers at full range (no ×0.6 dormant penalty).
   - Sneaking whisper emits subtle `WHISPER` click/hiss (radius 3 tiles).
   - Fully synthesized via Web Audio (`whistle` swept sine, `whisper` filtered noise).
 - **Weapon Modifications & Crafting (`crafting.ts`, `items_guns.ts`):**

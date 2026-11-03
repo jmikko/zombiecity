@@ -74,7 +74,9 @@ export function findVisibleTarget(state: GameState, z: ZombieState): Human | nul
 export function effectiveHearing(state: GameState, z: ZombieState, s: SoundEvent): number {
   const def = ZOMBIES[z.type];
   let r = s.radius * def.hearing * weatherHearingMult(state.env);
-  if (z.ai.mode === 'DORMANT') r *= DORMANT_HEARING_MULT;
+  // A whistle or whisper is a deliberate call: dormant zombies hear it at full range.
+  const lure = s.sourceType === 'WHISTLE' || s.sourceType === 'WHISPER';
+  if (z.ai.mode === 'DORMANT' && !lure) r *= DORMANT_HEARING_MULT;
   if (s.sourceType === 'SHRIEK' || s.sourceType === 'META_EVENT') return s.radius;
   const lvl = viewLevel(z.actor);
   const dz = Math.abs(lvl - s.origin.z);

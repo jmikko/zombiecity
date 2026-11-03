@@ -69,7 +69,7 @@ describe('Phase 21: Stealth & Tactical Combat', () => {
     run(sim, 1, { whistle: true, sneak: false });
     const whistleSound = sounds.find((s) => s.sourceType === 'WHISTLE');
     expect(whistleSound).toBeDefined();
-    expect(whistleSound!.radius).toBe(6);
+    expect(whistleSound!.radius).toBe(10);
 
     sounds.length = 0;
     // Sneaking whisper
@@ -77,6 +77,16 @@ describe('Phase 21: Stealth & Tactical Combat', () => {
     const whisperSound = sounds.find((s) => s.sourceType === 'WHISPER');
     expect(whisperSound).toBeDefined();
     expect(whisperSound!.radius).toBe(3);
+  });
+
+  it('a whistle wakes a dormant shambler 7 tiles away; a walk step at that range does not', () => {
+    const sim = quietSim();
+    placePlayer(sim, 20, 25, 0); // open street
+    const z = addZombie(sim, 13, 25, 0, 'SHAMBLER', false);
+    sim.bus.emit('SOUND_EMITTED', { origin: { x: 20, y: 25, z: 0 }, radius: 5, intensity: 0.5, sourceType: 'WALK_STEP', sourceId: sim.state.player.actor.id });
+    expect(z.ai.mode).toBe('DORMANT');
+    run(sim, 1, { whistle: true, sneak: false });
+    expect(z.ai.mode).toBe('INVESTIGATE_SOUND');
   });
 
   it('crafts weapon modifications: SuppressedPistol, SpikedBat, FlashlightShotgun', () => {
