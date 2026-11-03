@@ -82,6 +82,7 @@ export type UiCommand =
   | { type: 'JUMP_START'; vehicleId: number }
   | { type: 'FORAGE' }
   | { type: 'FISH' }
+  | { type: 'EXERCISE' }
   | { type: 'BUTCHER'; animalId: number }
   | { type: 'SPAWN_TUTORIAL_ZOMBIE'; zombieType: ZombieType; offset: Vec2; mode: 'DORMANT' | 'PURSUE' }
   | { type: 'CLEAR_TUTORIAL_ZOMBIES' }

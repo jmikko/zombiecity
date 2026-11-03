@@ -40,6 +40,8 @@ import { attachStats, trackDistance } from './stats';
 import { attachCampaign, updateCampaign } from './campaign';
 import { attachRadioSos } from './world/radio_sos';
 import { stepTutorial, attachTutorial } from './tutorial';
+import { attachBodyCondition, updateBodyCondition } from './entities/body_condition_update';
+import { healMultOf } from './entities/body_condition';
 
 export interface DebugSound { origin: Vec3; radius: number; type: SoundType; age: number; }
 export interface LogMessage { text: string; tone: MessageTone; tick: number; }
@@ -55,6 +57,7 @@ function causeOfDeath(h: Human): string {
   if (v.hunger >= 100) return 'Starved to death';
   if (v.thirst >= 100) return 'Died of thirst';
   if (v.sickness > 50) return 'Succumbed to sickness';
+  if (((h as { condition?: { weight: number } }).condition?.weight ?? 80) < 55) return 'Wasted away';
   return 'Bled out';
 }
 const MAX_CORPSES = 80;
@@ -82,6 +85,7 @@ export class Simulation implements SimContext {
     attachCampaign(this);
     attachRadioSos(this);
     attachTutorial(this);
+    attachBodyCondition(this);
     this.bus.on('SOUND_EMITTED', (s) => {
       this.sounds.push({ origin: s.origin, radius: s.radius, type: s.sourceType, age: 0 });
       if (this.sounds.length > 64) this.sounds.shift();
@@ -153,17 +157,19 @@ export class Simulation implements SimContext {
     if (h.actor.dead) return;
     const moving = Math.abs(h.actor.vel.x) + Math.abs(h.actor.vel.y) > 0.05;
     const s = skillsOf(h);
-    updateBody(h.body, dt, GAME_SECONDS_PER_TICK);
+    updateBody(h.body, dt, GAME_SECONDS_PER_TICK, healMultOf(h));
     const diff = difficultyOf(this.state.settings);
+    const e0 = h.vitals.endurance;
     updateVitals(h.vitals, h.body, dt, GAME_SECONDS_PER_TICK, {
       moving, sprinting: h.actor.stance === 'SPRINT' && moving, aiming: h.actor.stance === 'AIM_STANCE',
       sleeping: h === this.state.player && this.state.player.sleeping,
     }, skillLevel(s, 'Fitness'), { hunger: diff.hungerMult, infection: diff.infectionMult });
     updateBodyTemperature(this.state, h, dt, GAME_SECONDS_PER_TICK);
     updateMentalState(this, h, dt, GAME_SECONDS_PER_TICK);
+    if (h === this.state.player) updateBodyCondition(this, this.state.player, e0, dt, GAME_SECONDS_PER_TICK, moving);
     if (h.vitals.zombieInfection >= 100) h.body.health = 0;
     killHumanIfDead(this, h, h.vitals.zombieInfection >= 100 ? 'Succumbed to the infection' : causeOfDeath(h));
-    if (!h.actor.dead) regenerateHealth(h.body, dt, isWellFed(h.vitals));
+    if (!h.actor.dead) regenerateHealth(h.body, dt * healMultOf(h), isWellFed(h.vitals));
   }
 
   private pruneCorpses(dt: number): void {

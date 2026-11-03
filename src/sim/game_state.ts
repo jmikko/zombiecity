@@ -25,6 +25,7 @@ import { createDefaultFactions, type FactionState } from './ai/factions';
 import type { MapNote, MapNoiseRecord } from './world/map_notes';
 import type { WireNode } from './entities/wiring';
 import type { TutorialState } from './tutorial';
+import type { BodyCondition } from './entities/body_condition';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -45,7 +46,7 @@ export interface UndergroundRegion {
   z: number;
 }
 
-export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE' | 'VAULT';
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE' | 'VAULT' | 'EXERCISE';
 
 export interface TimedAction {
   kind: ActionKind;
@@ -100,6 +101,7 @@ export interface PlayerState extends Human {
   flashlightCharge: number;  // 0..100, drains while on
   carrying: CarriedFurniture | null;
   hotbar?: (string | null)[];
+  condition?: BodyCondition;  // weight, mood, medicines (created lazily, body_condition.ts)
 }
 
 export type NpcArchetype = 'FRIENDLY_TRADER' | 'CAUTIOUS_NEUTRAL' | 'HOSTILE_RAIDER';

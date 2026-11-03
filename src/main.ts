@@ -58,7 +58,7 @@ class Game {
     this.body = new BodyDiagramUi(ui, send);
     this.inv = new InventoryUi(ui, send, (w) => this.placer.start(w));
     this.placer = new PlacementMode(this.input, send, () => this.inv.open || [this.body, this.char, this.map, this.journal, this.guide].some((p) => p.open), () => this.inv.close());
-    this.char = new CharacterUi(ui);
+    this.char = new CharacterUi(ui, send);
     this.map = new WorldMapUi(ui, send);
     this.journal = new JournalUi(ui, () => this.guide.toggle());
     this.guide = new CompendiumUi(ui);

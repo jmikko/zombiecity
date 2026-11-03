@@ -1,6 +1,7 @@
 import { FloorMat } from './materials';
 import { magazineLoot, skillBookLoot } from './books_registry';
 import { weaponLootFor } from './rooms_weapons_loot';
+import { medicineLootFor } from './items_medicine';
 
 /** Room programs: floor material, furniture rules and loot tables per room type. */
 
@@ -20,7 +21,7 @@ export interface RoomDef { type: RoomType; name: string; floor: number; furnitur
 export const L = (itemId: string, weight: number, min = 1, max = 1): LootEntry => ({ itemId, weight, min, max });
 const F = (key: string, min: number, max: number): FurnitureRule => ({ key, min, max });
 const room = (type: RoomType, name: string, floor: number, furniture: FurnitureRule[], rolls: [number, number], entries: LootEntry[]): RoomDef =>
-  ({ type, name, floor, furniture, loot: { rolls, entries: [...entries, ...weaponLootFor(type)] } });
+  ({ type, name, floor, furniture, loot: { rolls, entries: [...entries, ...weaponLootFor(type), ...medicineLootFor(type)] } });
 
 export const ROOMS: Record<RoomType, RoomDef> = {
   LIVING_ROOM: room('LIVING_ROOM', 'Living Room', FloorMat.WOOD, [F('SOFA', 1, 1), F('TV_STAND', 1, 1), F('BOOKSHELF', 0, 1), F('TABLE', 0, 1)], [0, 2],

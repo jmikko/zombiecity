@@ -34,6 +34,8 @@ import { cookDish } from './cooking';
 import { buryCorpse, burnCorpse } from './sanitation';
 import { setTutorialStep, advanceTutorialStep, prevTutorialStep } from '../tutorial';
 import { addMapNote, removeMapNote } from '../world/map_notes';
+import { useConditionItem } from './medicine';
+import { startExercise } from './exercise';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -90,7 +92,7 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     }
     case 'USE': {
       const def = ITEMS.get(cmd.itemId);
-      if (!def || countOf(p.inventory.items, cmd.itemId) < 1) return;
+      if (!def || countOf(p.inventory.items, cmd.itemId) < 1 || useConditionItem(ctx, p, cmd.itemId)) return;
       if (def.food) eatItem(ctx, p, cmd.itemId);
       else if (def.repair) repairWeapon(ctx, p, cmd.itemId);
       else if (def.reading) startReading(ctx, p, cmd.itemId);
@@ -110,11 +112,6 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       else if (cmd.itemId === 'SolarPanel') placeWireNode(ctx, p, true);
       else if (cmd.itemId === 'PipeWrench') plumbSink(ctx, p);
       else if (cmd.itemId.startsWith('Seeds')) sowCrop(ctx, p, cmd.itemId.slice(5) as any, frontTile(p));
-      else if (def.medical === 'PAINKILLERS') {
-        removeItem(p.inventory.items, cmd.itemId, 1);
-        p.body.painkillerTimer = 4 * 3600;
-        message(ctx, 'You take painkillers.', 'good');
-      }
       return;
     }
     case 'READ': {
@@ -218,6 +215,7 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
     case 'JUMP_START': { const v = ctx.state.vehicles?.find((veh) => veh.id === cmd.vehicleId); if (v) jumpStartVehicle(ctx, p, v); return; }
     case 'FORAGE': startForage(ctx, p); return;
     case 'FISH': startFishing(ctx, p); return;
+    case 'EXERCISE': startExercise(ctx, p); return;
     case 'BUTCHER': { const a = ctx.state.animals?.find((it) => it.id === cmd.animalId); if (a) startButcher(ctx, p, a); return; }
     case 'SPAWN_TUTORIAL_ZOMBIE': {
       const pos = { x: p.actor.pos.x + cmd.offset.x, y: p.actor.pos.y + cmd.offset.y, z: viewLevel(p.actor) };

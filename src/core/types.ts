@@ -85,6 +85,8 @@ export interface Wound {
   age: number;            // game seconds since infliction
   bandageAge: number;     // game seconds since the current bandage was applied
   healRemaining: number;  // game seconds of healing left (scaled by treatment)
+  dirt?: number;          // 0..100 ordinary (non-zombie) infection exposure; infected at 100
+  infected?: boolean;     // dirty wound gone septic: fever, pain, slow healing until antibiotics
 }
 
 export type Stance = 'STAND' | 'WALK' | 'SNEAK' | 'SPRINT' | 'AIM_STANCE' | 'PRONE';
