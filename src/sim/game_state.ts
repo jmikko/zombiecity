@@ -248,6 +248,8 @@ export interface GameState {
   activeSos: SosMission | null;
   undergroundRegions: UndergroundRegion[];
   tutorial: TutorialState | null;
+  /** Notable run moments for the death recap (created on first entry). */
+  runLog?: import('./run_log').RunLog;
 }
 
 export const SAVE_VERSION = 19;

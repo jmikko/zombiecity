@@ -40,6 +40,7 @@ import { attachStats, trackDistance } from './stats';
 import { attachCampaign, updateCampaign } from './campaign';
 import { attachRadioSos } from './world/radio_sos';
 import { stepTutorial, attachTutorial } from './tutorial';
+import { attachRunLog, updateRunLog } from './run_log';
 
 export interface DebugSound { origin: Vec3; radius: number; type: SoundType; age: number; }
 export interface LogMessage { text: string; tone: MessageTone; tick: number; }
@@ -82,6 +83,7 @@ export class Simulation implements SimContext {
     attachCampaign(this);
     attachRadioSos(this);
     attachTutorial(this);
+    attachRunLog(this);
     this.bus.on('SOUND_EMITTED', (s) => {
       this.sounds.push({ origin: s.origin, radius: s.radius, type: s.sourceType, age: 0 });
       if (this.sounds.length > 64) this.sounds.shift();
@@ -143,6 +145,7 @@ export class Simulation implements SimContext {
     trackDistance(s);
     updateCampaign(this);
     if (s.tutorial) stepTutorial(s.tutorial, s, dt);
+    updateRunLog(this);
     this.pruneCorpses(dt);
     if (s.tick % FOV_INTERVAL_TICKS === 0 || viewLevel(s.player.actor) !== lvlBefore) this.refreshFov();
     for (const snd of this.sounds) snd.age += dt;

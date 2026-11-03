@@ -4,9 +4,9 @@
  * GameState string plus a small metadata record for the load screen.
  */
 
-export type SlotId = 'auto' | 'quick' | 'slot1' | 'slot2' | 'slot3';
-export const SLOTS: SlotId[] = ['auto', 'quick', 'slot1', 'slot2', 'slot3'];
-export const SLOT_NAMES: Record<SlotId, string> = { auto: 'Autosave', quick: 'Quick save', slot1: 'Slot 1', slot2: 'Slot 2', slot3: 'Slot 3' };
+export type SlotId = 'auto' | 'quick' | 'slot1' | 'slot2' | 'slot3' | 'import';
+export const SLOTS: SlotId[] = ['auto', 'quick', 'slot1', 'slot2', 'slot3', 'import'];
+export const SLOT_NAMES: Record<SlotId, string> = { auto: 'Autosave', quick: 'Quick save', slot1: 'Slot 1', slot2: 'Slot 2', slot3: 'Slot 3', import: 'Imported file' };
 
 export interface SaveMeta {
   slot: SlotId;

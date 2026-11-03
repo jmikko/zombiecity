@@ -58,7 +58,7 @@ export interface SimEvents {
   SHOVE: { attackerId: number; targetId: number; knockedDown: boolean };
   STOMP: { attackerId: number; targetId: number; killed: boolean };
   ZOMBIE_KILLED: { zombieId: number; killerId: number };
-  WOUND_INFLICTED: { victimId: number; region: BodyRegionId; type: WoundType; infectious: boolean };
+  WOUND_INFLICTED: { victimId: number; region: BodyRegionId; type: WoundType; infectious: boolean; source?: string };
   MEDICAL_APPLIED: { actorId: number; action: string; region: BodyRegionId };
   PLANK_NAILED: { actorId: number; edge: EdgeRef; hp: number };
   CONTAINER_SEARCHED: { actorId: number; containerId: number };

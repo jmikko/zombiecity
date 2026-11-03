@@ -27,6 +27,8 @@ import type { SlotId } from './view/storage';
 import { ReplayRecorder, type ReplayBase } from './sim/replay';
 import { serializeGameState } from './sim/save_load';
 import { saveSim, loadSim, endInfo } from './view/game_saves';
+import { downloadReplay } from './view/save_files';
+import { registerServiceWorker } from './view/pwa';
 
 /** App entry point: fixed-step Sim -> View loop, input, UI, save slots and the menus. */
 
@@ -65,8 +67,9 @@ class Game {
     this.journal = new JournalUi(ui, () => this.guide.toggle());
     this.guide = new CompendiumUi(ui);
     this.hints = new HintsUi(ui, () => this.prefs);
-    this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
-    this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
+    const replay = (): string | null => downloadReplay(this.sim, this.replay);
+    this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings, replay });
+    this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings, replay });
     this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); }, () => this.map.toggle(true), (w) => this.placer.start(w));
     this.input.onHotkey = (code) => this.hotkey(code);
     const unlock = (): void => this.audio.unlock();
@@ -268,6 +271,7 @@ class Game {
 
 const game = new Game();
 (globalThis as unknown as { __zc: Game }).__zc = game;
+registerServiceWorker();
 game.boot().catch((err) => {
   document.body.insertAdjacentHTML('beforeend', `<pre class="fatal">Failed to start: ${String(err)}</pre>`);
   throw err;
