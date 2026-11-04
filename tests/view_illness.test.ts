@@ -67,6 +67,8 @@ describe('illness look: healthy and stages', () => {
 
   it('pallor, cast, rings, sweat and veins never decrease as infection rises', () => {
     let prev = illnessLook(bitten(), calm);
+    const warmth = (c: number) => rgb(c)[0] - rgb(c)[2]; // healthy skin is warm; infection drains it
+    const prevWarmth = SKINS.map(warmth);
     const base = 0xc8936a;
     let prevDist = 0;
     for (let inf = 1; inf <= 100; inf++) {
@@ -78,9 +80,12 @@ describe('illness look: healthy and stages', () => {
       expect(il.veinLevel).toBeGreaterThanOrEqual(prev.veinLevel);
       expect(il.stage).toBeGreaterThanOrEqual(prev.stage);
       expect(il.twitch).toBeGreaterThanOrEqual(prev.twitch);
-      const d = dist(illSkin(base, il), base);
-      expect(d).toBeGreaterThanOrEqual(prevDist - 1.5); // rounding only
-      prevDist = Math.max(prevDist, d);
+      SKINS.forEach((s, i) => {
+        const w = warmth(illSkin(s, il));
+        expect(w).toBeLessThanOrEqual(prevWarmth[i]! + 1); // rounding only
+        prevWarmth[i] = w;
+      });
+      prevDist = Math.max(prevDist, dist(illSkin(base, il), base));
       prev = { ...il };
     }
     expect(prevDist).toBeGreaterThan(40);

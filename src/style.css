@@ -244,7 +244,7 @@ button.primary { background: #6a2a22; border-color: #a04030; }
 .binds { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin: 6px 0; }
 .bind { display: flex; justify-content: space-between; align-items: center; font-size: 12px; } .bind button { min-width: 80px; }
 .menu.pause { background: rgba(0,0,0,0.55); }
-.hint-toast { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); max-width: min(560px, 70vw); background: var(--panel); border: 1px solid #6a5a34;
+.hint-toast { position: absolute; top: 108px; left: 50%; transform: translateX(-50%); max-width: min(560px, 70vw); background: var(--panel); border: 1px solid #6a5a34;
   border-radius: 8px; padding: 6px 12px; font-size: 13px; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
 .hint-toast.show { opacity: 1; } .hint-tag { color: var(--warn); font-weight: 600; margin-right: 4px; }
 .hud-objective { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 3px #000; }

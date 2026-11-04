@@ -72,7 +72,7 @@ export class ActorMarksArt {
         const facing = Math.cos(a) + Math.sin(a);
         if (kind === 'rips') this.rips(c, P, near, variant);
         else if (kind === 'gore') this.gore(c, build, P, s.head, a, near, facing, variant);
-        else if (kind === 'veins') drawVeins(c, build, P, near, variant);
+        else if (kind === 'veins') drawVeins(c, build, P, near, variant, facing);
         else if (kind === 'face') drawFace(c, s.head, P, a, variant);
         else this.bandages(c, build, P, near, variant);
       }

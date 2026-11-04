@@ -169,9 +169,9 @@ export function illSkin(base: number, il: IllnessLook): number {
   let c = base;
   if (il.pallor > 0) {
     const l = luminance(base);
-    const ash = Math.min(255, l * 1.05 + 8);
+    const ash = Math.min(255, l * 1.08 + 14);
     const grey = (Math.round(ash * 0.97) << 16) | (Math.round(ash) << 8) | Math.round(Math.min(255, ash * 1.03));
-    c = mixColor(base, grey, il.pallor * 0.7);
+    c = mixColor(base, grey, il.pallor * 0.85);
   }
   return il.castAmount > 0 ? mixColor(c, il.cast, il.castAmount) : c;
 }

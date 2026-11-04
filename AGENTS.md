@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 659 Vitest tests.
+> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 707 Vitest tests.
 
 ---
 
@@ -766,7 +766,16 @@ Built as ten parallel feature branches plus mods and i18n, merged into one relea
   sieges (`ai/faction_*.ts`, `raider_siege.ts`); headlights (`V` while driving, engine moved to `R`), Tow Strap towing,
   fuel/battery warnings (`vehicle_extras.ts`, `vehicle_tow.ts`).
 - **View polish:** puddles and wet ground, wind sway, injury limp/hunch/shiver and bandages, zombie decay/damage
-  variety, footsteps by surface, photo mode (`F8`).
+  variety, footsteps by surface, photo mode (`F8`). **Illness looks** on living humans (`view/anim/illness.ts`, PURE;
+  overlays in `art/illness_art.ts` via `ActorMarksArt` kinds `veins` / `face`, applied by `actor_decor.ts`): zombie
+  infection drains the skin toward an ashen grey of the person's own brightness (tones keep their order), rings the eyes
+  (≥ 10), spreads dark veins from the infectious wound's region (≥ 15, wider at 45 / > 75; a healed bite or the last
+  stage shows them on the neck), sweats (≥ 40), and above 75 adds a green-grey cast, bloodshot eyes, a walking stagger
+  and a brief twitch every ~3 s. Food sickness: bile-green cast, retch every ~7.5 s above 50; septic wounds: flushed
+  cheeks + sweat; cold ≥ 45: blue lips and cast; fatigue > 80: slump + rings. Looks are written into one reused object
+  per actor; contexts are cached per build/pose/frame/dir/variant; only VISIBLE actors draw. HUD portrait
+  (`view/ui/face_portrait.ts`, canvas, redrawn only when the quantised look changes, never animated) shows the
+  player's own look with a text caption (`face.*`) so the cue never relies on hue alone. **Tests:** `view_illness`.
 - **Mods (`sim/mods/`, `mods/README.md`):** JSON items/loot/recipes/zombie stat overrides/tweaks with strict validation;
   `applyMods` before creating or loading a game; `state.mods` fingerprint warns on mismatch; unknown item ids resolve to
   an inert "Missing item".

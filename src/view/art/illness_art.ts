@@ -44,7 +44,7 @@ export function drawFace(c: GraphicsContext, head: P3, P: Pts, a: number, code: 
   for (const e of eyes) {
     if (f.rings > 0) c.ellipse(e[0], e[1] + 1.0, 1.35, 0.6).fill({ color: RING, alpha: f.rings > 1 ? 0.62 : 0.36 });
     if (f.bloodshot) {
-      c.ellipse(e[0], e[1], 1.2, 0.8).fill({ color: BLOOD_EYE, alpha: 0.85 });
+      c.ellipse(e[0], e[1], 1.15, 0.75).fill({ color: BLOOD_EYE, alpha: 0.7 });
       c.circle(e[0] + (side ? 0.1 : 0), e[1], 0.42).fill(PUPIL);
     }
   }
@@ -97,7 +97,7 @@ function patch(c: GraphicsContext, p: Pt, r: number, rnd: () => number): void {
 }
 
 /** Vein overlay; `code` = region mask (7 bits) + level * 128 (see anim/illness.veinCode). */
-export function drawVeins(c: GraphicsContext, build: Build, P: Pts, near: 'L' | 'R', code: number): void {
+export function drawVeins(c: GraphicsContext, build: Build, P: Pts, near: 'L' | 'R', code: number, facing = 1): void {
   const mask = code & 127;
   const level = code >> 7;
   if (mask === 0 || level === 0) return;
@@ -127,8 +127,10 @@ export function drawVeins(c: GraphicsContext, build: Build, P: Pts, near: 'L' | 
     const jaw: Pt = [P.head[0], P.head[1] + b.head * 0.7, P.head[2]];
     branches(c, base, jaw, n, 0.5 + level * 0.15, rnd, 3.2);
   }
-  if (mask & BANDAGE.HEAD || level >= 3) {
-    const temple: Pt = [P.head[0] - b.head * 0.45, P.head[1] + b.head * 0.1, P.head[2]];
-    branches(c, temple, [P.head[0] - b.head * 0.1, P.head[1] - b.head * 0.6, 0], level >= 3 ? 2 : 1, 0.7, rnd, 2.4);
+  if ((mask & BANDAGE.HEAD || level >= 3) && facing >= -0.2) {
+    // Side views face +x (the eye sits there): the temple is just behind the eye; front views use the left temple.
+    const sx = facing <= 0.5 ? 0.2 : -0.5;
+    const temple: Pt = [P.head[0] + b.head * sx, P.head[1] + b.head * 0.15, P.head[2]];
+    branches(c, temple, [P.head[0] + b.head * (sx + 0.25), P.head[1] - b.head * 0.55, 0], level >= 3 ? 2 : 1, 0.6, rnd, 2.2);
   }
 }
