@@ -85,5 +85,7 @@
 /* Minimap: below the clock, top right. */
 .a11y-minimap { display: none; position: absolute; top: 96px; right: 12px; padding: 4px; line-height: 0; }
 .a11y-minimap.open { display: block; }
+/* Open panels (inventory, K, H, map...) always sit above the minimap and HUD boxes. */
+.panel.open { z-index: 3; }
 .a11y-minimap canvas { width: 168px; height: 168px; image-rendering: pixelated; border-radius: 4px; }
 .a11y-minimap-n { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); font: 700 11px/12px system-ui, sans-serif; color: #f0ece2; text-shadow: 0 0 3px #000; }
