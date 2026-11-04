@@ -12,12 +12,13 @@ import type { TextureBank, TexEntry, WallState } from './textures';
 import { visibilityOf, bestSeen, type TileVisibility } from './lighting_mask';
 import { isCut, isLowWall, occludesViewer, tallOccludes, FADE_ALPHA, CUTAWAY_DOOR_ALPHA, type Cutaway } from './cutaway';
 import { depthFloor, depthStairs, depthWall, depthPlanks, depthFurniture } from './depth_sorter';
-import { floorVariantCount, roofPalette, variantOf, wallDecorOf } from './art/variants';
+import { floorVariantCount, roofPalette, variantOf } from './art/variants';
 import { roadLineVariant, stairAlpha, sunPool } from './tile_rules';
 import { ROOF_PALETTES } from './art/roof_art';
 import { SpritePool } from './sprite_pool';
 import { putBulletHoles, type BulletHoles } from './wall_holes';
-import { aoCode, coverCode, decorCode, floorCode, furnCode, glowCode, lowCode, plankCode, railCode, stairCode, wallCode, wellCode } from './tex_codes';
+import { mulTint, wallMarkOf, type GraffitiWorld } from './wall_marks';
+import { aoCode, coverCode, floorCode, furnCode, glowCode, lowCode, plankCode, railCode, stairCode, wallCode, wellCode } from './tex_codes';
 import { BuildingScan, RoofCache, forEachInView, type ViewRect } from './tile_scan';
 import { aboveLight, sunlitTint, toTint, visibleTint, FOG_BRIGHTNESS, type LightRig } from './light/light_math';
 import { shadowScreen, type ShadowBank, type Sun } from './light/shadows';
@@ -37,6 +38,7 @@ export interface TileView extends ViewRect {
   /** Does the building on this tile have power (lamps lit)? Only asked at night. */
   powered: (x: number, y: number, z: number) => boolean;
   holes?: BulletHoles;
+  marks?: GraffitiWorld;   // facts behind wall graffiti (absent = no graffiti)
 }
 
 const TREE_FADE_ALPHA = 0.32;
@@ -45,11 +47,9 @@ const FOG_TINT = toTint([FOG_BRIGHTNESS * 0.92, FOG_BRIGHTNESS * 1.04, FOG_BRIGH
 const N_EDGE = TileFlags.WALL_NORTH | TileFlags.WINDOW_NORTH | TileFlags.DOOR_NORTH;
 const W_EDGE = TileFlags.WALL_WEST | TileFlags.WINDOW_WEST | TileFlags.DOOR_WEST;
 const STATE_INDEX: Record<WallState, number> = { solid: 0, window: 1, window_open: 2, window_broken: 3, door: 4, door_open: 5, door_broken: 6 };
-const Z_FLOOR = 0;
-const Z_COVER = 0.5;
+const Z_FLOOR = 0, Z_COVER = 0.5;
 const NATURAL_GROUND = new Set<number>([FloorMat.GRASS, FloorMat.FOREST, FloorMat.DIRT, FloorMat.FIELD, FloorMat.PLOWED]);
-const Z_AO = 1;
-const Z_SHADOW = 2;
+const Z_AO = 1, Z_SHADOW = 2;
 
 export class TileLayer {
   private ground: SpritePool[];
@@ -280,8 +280,8 @@ export class TileLayer {
       return;
     }
     this.put(O, this.bank.at(wallCode(re.edge, mat, STATE_INDEX[st], side, t)), re.u, re.v, z, tint, alpha, depthWall(re.u, re.v, z, re.edge));
-    const decor = s === 'WALL' && side === 1 ? wallDecorOf(x, y, edge) : -1;
-    if (decor >= 0) this.put(O, this.bank.at(decorCode(re.edge, decor)), re.u, re.v, z, tint, alpha, depthWall(re.u, re.v, z, re.edge) + 0.4);
+    const mark = wallMarkOf(v.marks, world, x, y, z, edge, s, mat, re, side, t === 1);
+    if (mark) this.put(O, this.bank.at(mark.code), re.u, re.v, z, mulTint(tint, mark.color), alpha, depthWall(re.u, re.v, z, re.edge) + 0.4);
     // Lamp-lit rooms glow through their windows at night, seen from outside.
     if (lit && s === 'WINDOW' && side === 0) this.put(O, this.bank.at(glowCode(re.edge)), re.u, re.v, z, 0xffffff, alpha * v.rig.lamp!, depthWall(re.u, re.v, z, re.edge) + 0.5);
     if (v.sun.alpha > 0 && !above && v.angle === 0) this.wallShadow(world, v, x, y, z, edge, re.u, re.v);

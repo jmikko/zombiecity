@@ -39,7 +39,7 @@ describe('architecture rules', () => {
     const pure = [
       'view/art/variants.ts', 'view/art/flora.ts', 'view/anim/pose.ts', 'view/anim/skeleton.ts', 'view/anim/looks.ts', 'view/light/light_math.ts',
       'view/fx/particles.ts', 'view/fx/fx_state.ts', 'view/fx/fx_events.ts', 'view/tex_codes.ts',
-      'view/anim/injury.ts', 'view/fx/wet_ground.ts', 'view/fx/wind.ts', 'view/audio/footsteps.ts', 'view/photo_math.ts',
+      'view/anim/injury.ts', 'view/fx/wet_ground.ts', 'view/fx/wind.ts', 'view/audio/footsteps.ts', 'view/photo_math.ts', 'view/art/graffiti.ts',
     ].map((f) => join(ROOT, f));
     const bad = pure.filter((f) => /from\s+['"]pixi\.js['"]|\b(window|document)\s*\./.test(readFileSync(f, 'utf8')));
     expect(bad).toEqual([]);

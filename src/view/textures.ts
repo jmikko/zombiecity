@@ -1,5 +1,5 @@
 import { Graphics, Rectangle, type Renderer, type Texture } from 'pixi.js';
-import { FLOOR_STYLES, WALL_STYLES, isLowWall } from '../data/materials';
+import { FLOOR_STYLES, WALL_STYLES, WallMat, isLowWall } from '../data/materials';
 import { FURNITURE } from '../data/furniture_registry';
 import { FLOOR_HEIGHT_PX } from '../core/iso_math';
 import { floorVariantCount, roofKey, WALL_DECOR_VARIANTS, type RoofShape } from './art/variants';
@@ -9,13 +9,17 @@ import { drawAo, drawFloor, FLOOR_FRAME } from './art/floor_art';
 import { drawLowWall, drawPlanks, drawRailing, drawStairBlock, drawStairwell, drawWall, wallFrame, T, WALL_STATES } from './art/wall_art';
 import { drawWindowGlow } from './art/wall_detail';
 import { drawBulletHole, drawWallDecor } from './art/wall_decor';
+import { BARS_HEIGHT, drawBars } from './art/compound_art';
+import { drawGraffiti } from './art/graffiti_art';
+import { GRAFFITI_TEXT, GRAFFITI_VARIANTS } from './art/graffiti';
+import { t as tr } from '../i18n';
 import { BULLET_HOLE_VARIANTS } from './fx/fx_state';
 import { drawRoof, roofFrame } from './art/roof_art';
 import { drawFurniture, furnitureFrame } from './art/furniture_art';
 import { drawDownpipe, DOWNPIPE_TOP } from './art/furniture_rural';
 import type { Side } from './art/wall_detail';
 import { STAIR_DIRS, type ViewAngle } from './view_rotation';
-import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, holeCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode, wellCode } from './tex_codes';
+import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, graffitiCode, holeCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode, wellCode } from './tex_codes';
 import { bushFrame, drawBush, drawTree, treeFrame } from './art/tree_art';
 import { drawCover } from './art/ground_cover';
 import { COVER_LEAVES, COVER_PATCHY_SNOW, COVER_SNOW, COVER_VARIANTS, TREE_VARIANTS, isConifer } from './art/flora';
@@ -90,7 +94,9 @@ export class TextureBank {
         for (const edge of ['N', 'W'] as const) {
           if (isLowWall(mat)) {
             const s = WALL_STYLES[mat]!;
-            this.bake(`rail:${edge}:${mat}:${tone}`, edge === 'N' ? new Rectangle(-4, -40, 41, 60) : new Rectangle(-37, -40, 41, 60), (g) => drawRailing(g, edge, s.color, s.trim, p), railCode(edge, mat, t));
+            const top = mat === WallMat.BARS ? BARS_HEIGHT + 8 : 40;
+            this.bake(`rail:${edge}:${mat}:${tone}`, new Rectangle(edge === 'N' ? -4 : -37, -top, 41, top + 20),
+              (g) => (mat === WallMat.BARS ? drawBars : drawRailing)(g, edge, s.color, s.trim, p), railCode(edge, mat, t));
             continue;
           }
           for (const side of SIDES) {
@@ -117,6 +123,8 @@ export class TextureBank {
     for (const edge of ['N', 'W'] as const) {
       this.bake(`glow:${edge}`, wallFrame(edge), (g) => drawWindowGlow(g, edgeAt(edge), T + 0.005), glowCode(edge));
       for (let k = 0; k < WALL_DECOR_VARIANTS; k++) this.bake(`decor:${edge}:${k}`, wallFrame(edge), (g) => drawWallDecor(g, edgeAt(edge), T + 0.006, k), decorCode(edge, k));
+      const gf = edge === 'N' ? new Rectangle(-4, -72, 42, 80) : new Rectangle(-38, -72, 42, 80);
+      for (let k = 0; k < GRAFFITI_VARIANTS; k++) this.bake(`graffiti:${edge}:${k}`, gf, (g) => drawGraffiti(g, edgeAt(edge), T + 0.007, k, (id) => tr(GRAFFITI_TEXT[id] ?? '')), graffitiCode(edge, k));
       for (let k = 0; k < BULLET_HOLE_VARIANTS; k++) this.bake(`hole:${edge}:${k}`, new Rectangle(-8, -8, 16, 16), (g) => drawBulletHole(g, edgeAt(edge), k), holeCode(edge, k));
       for (let n = 1; n <= 4; n++) {
         this.bake(`planks:${edge}:${n}:win`, wallFrame(edge), (g) => drawPlanks(g, edge, n, 'WINDOW'), plankCode(edge, n, false));

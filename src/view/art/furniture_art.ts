@@ -8,6 +8,7 @@ import { MISC_DRAWS } from './furniture_misc';
 import { RURAL_DRAWS } from './furniture_rural';
 import { VEHICLE_DRAWS } from './furniture_vehicles';
 import { WORLD_DRAWS } from './furniture_world';
+import { COMPOUND_DRAWS } from './compound_art';
 
 /** Furniture silhouettes baked per registry entry (one texture per id and tone). */
 
@@ -26,10 +27,11 @@ export const FURNITURE_ART_KEYS = new Set([
   ...Object.keys(RURAL_DRAWS),
   ...Object.keys(VEHICLE_DRAWS),
   ...Object.keys(WORLD_DRAWS),
+  ...Object.keys(COMPOUND_DRAWS),
 ]);
 
 export function drawFurniture(g: Graphics, def: FurnitureDef, p: Paint, angle: ViewAngle = 0): void {
-  const draw = VEHICLE_DRAWS[def.key] ?? HOME_DRAWS[def.key] ?? MISC_DRAWS[def.key] ?? RURAL_DRAWS[def.key] ?? WORLD_DRAWS[def.key];
+  const draw = VEHICLE_DRAWS[def.key] ?? HOME_DRAWS[def.key] ?? MISC_DRAWS[def.key] ?? RURAL_DRAWS[def.key] ?? WORLD_DRAWS[def.key] ?? COMPOUND_DRAWS[def.key];
   if (!def.outdoor) footShadow(g, ext(0.1, 0.9, 0.1, 0.9));
   if (draw) draw(g, def, p, angle);
   else box(g, 0.12, def.height, def.color, p);

@@ -25,6 +25,7 @@ import { LightMap, bakeLightDiamond } from './light/light_map';
 import { ShadowBank, sunBucket } from './light/shadows';
 import { flickerFactor, gradeColor, lampLevel, sunShadow, visibleTint, type LightRig, type PointLight } from './light/light_math';
 import { poweredLookup, powerSignature } from './light/power_lookup';
+import { graffitiSource } from './graffiti_source';
 import { FrameStats } from './frame_stats';
 import { seasonPhase } from './art/flora';
 import { FxLayer, type FxLevel } from './fx/fx_layer';
@@ -34,8 +35,7 @@ import { ScenePolish } from './scene_polish';
 import { isIndoors } from '../sim/entities/body_temperature';
 import { cameraToWorld, nextAngle, VIEW_ANGLE_NAMES, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
-const LEVELS = 4;
-const DEG = Math.PI / 180;
+const LEVELS = 4, DEG = Math.PI / 180;
 const MAX_FIRE_LIGHTS = 40;
 const FIRE_LIGHT_RANGE = 40;
 
@@ -254,7 +254,7 @@ export class IsoRenderer {
       this.rebuildKey = key;
       this.stats.beginRebuild();
       this.tiles.rebuild(s.world, {
-        cut: this.cut, rig, sun, sunBucket: sunBucket(hour), angle: this.viewAngle, phase, powered, holes: this.fx.holes,
+        cut: this.cut, rig, sun, sunBucket: sunBucket(hour), angle: this.viewAngle, phase, powered, holes: this.fx.holes, marks: graffitiSource(s),
         minSX: minSX - 128, maxSX: maxSX + 128, minSY: minSY - 64, maxSY: maxSY + 64,
       });
       this.stats.endRebuild();
