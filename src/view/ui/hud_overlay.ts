@@ -88,7 +88,7 @@ export class HudOverlay {
     const cap = carryCapacity(p, skillLevel(p.skills, 'Strength'));
     const load = kg >= cap * IMMOBILE_LOAD_RATIO ? ' <span class="bad">too heavy to move — drop something</span>'
       : kg > cap ? ' <span class="warnc">overloaded</span>' : '';
-    setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}</div>${condLine}<div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${kg.toFixed(1)}/${cap.toFixed(1)} kg${load}</div>${light}${carry}${action}`);
+    setHtml(this.weapon, `<div class="weapon-name">${esc(name)}${esc(ammo)}${held?.jammed ? ` <span class="bad">JAMMED — ${esc(this.key('reload'))}</span>` : ''}</div>${condLine}<div class="clock-sub">${esc(p.actor.stance.replace('_', ' '))} · ${kg.toFixed(1)}/${cap.toFixed(1)} kg${load}</div>${light}${carry}${action}`);
     const veh = vehicleNear(s, p.actor.pos.x, p.actor.pos.y, viewLevel(p.actor), 2.5);
     const npc = nearestTalkableNpc(s);
     const prompts: string[] = [];

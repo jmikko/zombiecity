@@ -58,7 +58,7 @@ export const SFX_DURATION: Record<SfxName, number> = {
   step: 0.12, stepHeavy: 0.15, stepSoft: 0.1, gunshot: 0.7, shotgun: 1.0, hit: 0.25, glass: 0.9, door: 0.4,
   rummage: 0.6, hammer: 0.5, bash: 0.4, shriek: 1.4, scrape: 0.6, groan: 1.4, hurt: 0.35, siren: 4.2,
   helicopter: 4.2, horde: 2.6, click: 0.08, whoosh: 0.25, chime: 0.6, alarm: 0.9, crack: 0.15, fire: 1.2,
-  bell: 4.5, pry: 0.7, splat: 0.6, hum: 1.6, rain: 2.2, whistle: 0.25, whisper: 0.2,
+  bell: 4.5, pry: 0.7, splat: 0.6, hum: 1.6, rain: 2.2, whistle: 0.25, whisper: 0.2, bark: 0.45,
 };
 
 export function playRecipe(e: AudioEngine, name: SfxName, out: AudioNode): void {
@@ -177,6 +177,10 @@ export function playRecipe(e: AudioEngine, name: SfxName, out: AudioNode): void 
       return;
     case 'whisper':
       noiseBurst(e, out, t, 0.18, 'bandpass', 2400, 3, 0.15, 0.02);
+      return;
+    case 'bark': // two short gruff yaps
+      voiceTone(e, out, t, 420, 260, 0.12, 0.6, 1800, 4);
+      voiceTone(e, out, t + 0.2, 450, 280, 0.12, 0.55, 1800, 4);
       return;
   }
 }

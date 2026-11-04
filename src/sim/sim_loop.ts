@@ -29,6 +29,7 @@ import { updateVehiclePhysics } from './entities/vehicle_physics';
 import { attachDirector, updateDirector } from './ai/meta_director';
 import { updateNpcs } from './ai/npc_brain';
 import { updateHazards } from './entities/throwables';
+import { updateProjectiles } from './combat/projectiles';
 import { attachStreaming, updateStreaming } from './world/streaming';
 import { updateEnvironment, weatherSightMult, isPowered } from './world/environment';
 import { updateBodyTemperature, isIndoors } from './entities/body_temperature';
@@ -124,6 +125,7 @@ export class Simulation implements SimContext {
     updateFlashlight(this, s.player, GAME_SECONDS_PER_TICK);
     trackPassiveSkills(this, dt);
     updateHazards(this, dt);
+    updateProjectiles(this, dt);
     if (s.vehicles) {
       for (const v of s.vehicles) {
         if (v.driverId === null && (Math.abs(v.speed) > 0.01 || v.sirenOn)) {

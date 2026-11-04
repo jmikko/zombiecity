@@ -116,7 +116,7 @@ export function meleeTargets(ctx: SimContext, h: Human, range: number, arcDeg: n
   }
   if (ctx.state.animals) {
     for (const an of ctx.state.animals) {
-      if (an.dead) continue;
+      if (an.dead || an.owned) continue;
       const d = inArc(a, an.actor, range, arcDeg);
       if (d !== null && lineOfSight(ctx.state.world, a.pos.x, a.pos.y, an.actor.pos.x, an.actor.pos.y, lvl)) out.push({ animal: an, actor: an.actor, d });
     }

@@ -14,6 +14,7 @@ import { findVaultTarget, tryVaultFence } from './vault';
 import { angleTo, clamp, dist } from '../../core/vec';
 import { furnitureUse, useFurniture, type FurnitureUse } from './utilities';
 import { corpseLabel, useCorpse } from './sanitation';
+import { dogInteractable, interactDog } from './dog_companion';
 
 /** Context-sensitive E / B / T interactions. */
 
@@ -21,7 +22,7 @@ export const INTERACT_REACH = 1.5;
 export const TALK_REACH = 2.5;
 
 export interface Interactable {
-  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL' | 'FURNITURE' | 'LOW_FENCE' | 'CORPSE';
+  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL' | 'FURNITURE' | 'LOW_FENCE' | 'CORPSE' | 'DOG';
   label: string;
   score: number;
   containerId?: number;
@@ -29,6 +30,7 @@ export interface Interactable {
   tile?: { x: number; y: number; z: number };
   use?: FurnitureUse;
   zombieId?: number;
+  animalId?: number;
 }
 
 function containerScore(h: Human, cx: number, cy: number): number {
@@ -99,6 +101,8 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
       best = { kind: 'LOW_FENCE', label: 'Vault fence', score, edge: vault.edge };
     }
   }
+  const dog = dogInteractable(state, h);
+  if (dog && (!best || dog.score - 0.3 < best.score)) best = { kind: 'DOG', label: dog.label, score: dog.score, animalId: dog.animalId };
   return best;
 }
 
@@ -107,6 +111,10 @@ export function interact(ctx: SimContext, h: Human): void {
   if (!t) return;
   if (t.kind === 'BED') {
     if (h === ctx.state.player) tryStartSleep(ctx, ctx.state.player);
+    return;
+  }
+  if (t.kind === 'DOG' && t.animalId !== undefined) {
+    interactDog(ctx, h, t.animalId);
     return;
   }
   if (t.kind === 'LOW_FENCE') {

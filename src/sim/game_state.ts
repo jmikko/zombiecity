@@ -21,6 +21,7 @@ import type { StructureId } from '../data/structures_registry';
 import type { CropPlot } from './entities/farming';
 import type { VehicleState } from './entities/vehicle';
 import type { AnimalState } from './entities/animals';
+import type { Projectile } from './combat/projectiles';
 import { createDefaultFactions, type FactionState } from './ai/factions';
 import type { MapNote, MapNoiseRecord } from './world/map_notes';
 import type { WireNode } from './entities/wiring';
@@ -248,6 +249,8 @@ export interface GameState {
   activeSos: SosMission | null;
   undergroundRegions: UndergroundRegion[];
   tutorial: TutorialState | null;
+  /** Arrows / bolts in flight (absent in older saves). */
+  projectiles?: Projectile[];
 }
 
 export const SAVE_VERSION = 19;

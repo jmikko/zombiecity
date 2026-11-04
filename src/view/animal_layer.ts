@@ -1,0 +1,103 @@
+import { Graphics, type Container } from 'pixi.js';
+import type { Simulation } from '../sim/sim_loop';
+import type { AnimalState } from '../sim/entities/animals';
+import { viewLevel } from '../sim/entities/actor';
+import { DepthLayer } from '../core/iso_math';
+import { rotateVector, rotatedDepthKey, worldToRotatedScreen, type ViewAngle } from './view_rotation';
+
+/**
+ * Wildlife: deer, rabbits, feral dogs and crows as small procedural silhouettes, depth-sorted in
+ * their storey's objects. The player's dog wears a red collar (and a tag while told to stay).
+ * Like every dynamic actor, animals only show on VISIBLE tiles.
+ */
+
+interface Look { fur: number; dark: number; len: number; height: number; leg: number; }
+const LOOKS: Record<AnimalState['type'], Look> = {
+  DEER: { fur: 0x9a6a3e, dark: 0x5e3e22, len: 15, height: 22, leg: 12 },
+  RABBIT: { fur: 0x8a7a66, dark: 0x5a4c3e, len: 6, height: 6, leg: 2 },
+  FERAL_DOG: { fur: 0x6e5a44, dark: 0x3e3226, len: 11, height: 13, leg: 7 },
+  CROW: { fur: 0x1c1c22, dark: 0x0c0c10, len: 4, height: 4, leg: 1 },
+};
+const COLLAR = 0xd8302a;
+
+export class AnimalLayer {
+  private views = new Map<number, Graphics>();
+
+  constructor(private containerFor: (level: number) => Container) {}
+
+  update(sim: Simulation, viewLvl: number, lightAt: (x: number, y: number, z: number) => number, angle: ViewAngle = 0): void {
+    const seen = new Set<number>();
+    for (const an of sim.state.animals ?? []) {
+      const a = an.actor;
+      const lvl = viewLevel(a);
+      if (lvl > viewLvl || an.butchered || (an.type === 'CROW' && an.dead) || !sim.isVisible(a.pos.x, a.pos.y, lvl)) continue;
+      seen.add(an.id);
+      let g = this.views.get(an.id);
+      if (!g) { g = new Graphics(); this.views.set(an.id, g); }
+      g.clear();
+      const cam = rotateVector(a.facing.x, a.facing.y, angle);
+      const flip = cam.u - cam.v >= 0 ? 1 : -1;
+      if (an.dead) this.carcass(g, LOOKS[an.type], flip);
+      else this.body(g, an, LOOKS[an.type], flip);
+      const p = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, angle);
+      g.position.set(p.x, p.y);
+      g.tint = lightAt(a.pos.x, a.pos.y, a.pos.z);
+      g.zIndex = rotatedDepthKey(a.pos.x, a.pos.y, lvl, an.dead ? DepthLayer.CORPSE : DepthLayer.ACTOR, angle);
+      const layer = this.containerFor(Math.max(0, Math.min(3, lvl)));
+      if (g.parent !== layer) layer.addChild(g);
+      g.visible = true;
+    }
+    for (const [id, g] of this.views) {
+      if (seen.has(id)) continue;
+      if ((sim.state.animals ?? []).some((an) => an.id === id)) { g.visible = false; continue; }
+      g.destroy();
+      this.views.delete(id);
+    }
+  }
+
+  private body(g: Graphics, an: AnimalState, k: Look, flip: number): void {
+    const fly = an.type === 'CROW' && an.state === 'FLEE' ? 18 : 0;
+    g.ellipse(0, 0, k.len * 0.8, k.len * 0.3).fill({ color: 0x000000, alpha: 0.22 });
+    const top = k.height - k.leg;
+    if (!fly) {
+      for (const dx of [-0.55, -0.35, 0.35, 0.55]) {
+        g.moveTo(dx * k.len, -k.leg).lineTo(dx * k.len, 0).stroke({ width: Math.max(1, k.len / 8), color: k.dark });
+      }
+    }
+    g.ellipse(0, -k.leg - top / 2 - fly, k.len * 0.6, top / 2 + 1).fill(k.fur);
+    const hx = flip * k.len * 0.62;
+    const hy = -k.height - fly;
+    g.circle(hx, hy, Math.max(1.6, k.len * 0.3)).fill(k.fur);
+    if (an.type === 'CROW') {
+      g.poly([hx + flip * 1.5, hy, hx + flip * 4, hy + 0.8, hx + flip * 1.5, hy + 1.6]).fill(0x3a3428);
+      if (fly) for (const s of [-1, 1]) g.poly([0, -fly - 2, s * 7, -fly - 7, s * 4, -fly]).fill(k.fur);
+      return;
+    }
+    g.ellipse(hx + flip * k.len * 0.25, hy + 1, k.len * 0.18, k.len * 0.12).fill(k.dark);  // snout
+    if (an.type === 'DEER') {
+      for (const s of [-2, 2]) g.moveTo(hx + s, hy - 3).lineTo(hx + s * 2, hy - 9).stroke({ width: 1.2, color: 0xd8c8a8 });
+    }
+    if (an.type === 'RABBIT') g.ellipse(hx - flip, hy - 4, 0.9, 3).fill(k.fur);
+    if (an.type === 'FERAL_DOG') {
+      g.moveTo(-flip * k.len * 0.6, -k.height + 3).lineTo(-flip * k.len * 0.95, -k.height - 1).stroke({ width: 1.5, color: k.dark });
+      g.poly([hx - 2, hy - 2, hx - 1, hy - 6, hx + 1, hy - 2]).fill(k.dark);                  // ear
+      if (an.owned) {
+        g.moveTo(hx - flip * 3, hy + 1).lineTo(hx - flip * 1, hy + 3.5).stroke({ width: 2.2, color: COLLAR });
+        if (an.stay) g.circle(hx - flip * 1.5, hy + 5, 1.3).fill(0xf0d060);
+      } else if ((an.tame ?? 0) > 0) {
+        g.circle(hx, hy - 9, 1.5).fill({ color: 0xf0d060, alpha: 0.8 });                      // warming to you
+      }
+    }
+  }
+
+  private carcass(g: Graphics, k: Look, flip: number): void {
+    g.ellipse(0, -2, k.len * 0.75, Math.max(2, k.height * 0.18)).fill(k.dark);
+    g.circle(flip * k.len * 0.7, -2, Math.max(1.4, k.len * 0.22)).fill(k.dark);
+    g.ellipse(0, 1, k.len * 0.6, 2).fill({ color: 0x5a0e0e, alpha: 0.5 });
+  }
+
+  destroy(): void {
+    for (const g of this.views.values()) g.destroy();
+    this.views.clear();
+  }
+}
