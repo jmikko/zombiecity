@@ -41,6 +41,7 @@ export class AnimalLayer {
       else this.body(g, an, LOOKS[an.type], flip);
       const p = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, angle);
       g.position.set(p.x, p.y);
+      g.scale.set(1.3);
       g.tint = lightAt(a.pos.x, a.pos.y, a.pos.z);
       g.zIndex = rotatedDepthKey(a.pos.x, a.pos.y, lvl, an.dead ? DepthLayer.CORPSE : DepthLayer.ACTOR, angle);
       const layer = this.containerFor(Math.max(0, Math.min(3, lvl)));
@@ -82,7 +83,7 @@ export class AnimalLayer {
       g.moveTo(-flip * k.len * 0.6, -k.height + 3).lineTo(-flip * k.len * 0.95, -k.height - 1).stroke({ width: 1.5, color: k.dark });
       g.poly([hx - 2, hy - 2, hx - 1, hy - 6, hx + 1, hy - 2]).fill(k.dark);                  // ear
       if (an.owned) {
-        g.moveTo(hx - flip * 3, hy + 1).lineTo(hx - flip * 1, hy + 3.5).stroke({ width: 2.2, color: COLLAR });
+        g.moveTo(hx - flip * 3, hy + 1).lineTo(hx - flip * 1, hy + 3.5).stroke({ width: 2.8, color: COLLAR });
         if (an.stay) g.circle(hx - flip * 1.5, hy + 5, 1.3).fill(0xf0d060);
       } else if ((an.tame ?? 0) > 0) {
         g.circle(hx, hy - 9, 1.5).fill({ color: 0xf0d060, alpha: 0.8 });                      // warming to you

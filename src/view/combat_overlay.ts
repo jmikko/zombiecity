@@ -66,8 +66,8 @@ export class CombatOverlay {
       if (pr.z > viewLevel(a) || !sim.isVisible(pr.x, pr.y, pr.z)) continue;
       const head = worldToRotatedScreen(pr.x, pr.y, pr.z, angle);
       const tail = worldToRotatedScreen(pr.x - pr.dx * 0.55, pr.y - pr.dy * 0.55, pr.z, angle);
-      g.moveTo(tail.x, tail.y - 24).lineTo(head.x, head.y - 24).stroke({ width: 1.6, color: 0x6b4a2a });
-      g.circle(tail.x, tail.y - 24, 1.6).fill({ color: 0xe8e2d0, alpha: 0.9 });
+      g.moveTo(tail.x, tail.y - 24).lineTo(head.x, head.y - 24).stroke({ width: 2.5, color: 0xd8c090 });
+      g.circle(tail.x, tail.y - 24, 2.4).fill({ color: 0xf4f0e4, alpha: 0.95 });
     }
     this.tracers = this.tracers.filter((t) => t.age < 0.15 && viewLevel(a) >= t.z - 1);
   }
