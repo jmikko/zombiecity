@@ -8,7 +8,7 @@ import {
 /**
  * Corner minimap: explored ground around the player (north-up, like the M map),
  * player arrow, campaign objective (pinned to the edge when off-map), map notes
- * and fading pings for recent loud noises. Redrawn at 4 Hz to a small canvas.
+ * fading pings for recent loud noises and the scent your tracking dog follows. Redrawn at 4 Hz to a small canvas.
  */
 const REDRAW = 0.25;
 
@@ -79,6 +79,17 @@ export class MinimapUi {
       g.strokeStyle = '#000';
       g.lineWidth = 1;
       g.beginPath(); g.arc(m.x, m.y, 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+    // Your tracking dog: where it is and a pulsing ping on the scent it follows (pinned to the edge).
+    const dog = s.animals?.find((a) => a.owned && !a.dead);
+    if (dog?.dogOrder === 'TRACK' && dog.dogTask) {
+      const m = clampToEdge(at(dog.dogTask.tx, dog.dogTask.ty));
+      const ph = (s.tick % 90) / 90;
+      g.strokeStyle = `rgba(224, 207, 152, ${(1 - ph).toFixed(2)})`;
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(m.x, m.y, 3 + 7 * ph, 0, Math.PI * 2); g.stroke();
+      const d = at(dog.actor.pos.x, dog.actor.pos.y);
+      if (d.inside) { g.fillStyle = '#e0cf98'; g.beginPath(); g.arc(d.x, d.y, 2.5, 0, Math.PI * 2); g.fill(); }
     }
     const obj = campaignObjective(s);
     if (obj?.marker) {

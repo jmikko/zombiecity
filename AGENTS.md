@@ -734,7 +734,17 @@ Built as ten parallel feature branches plus mods and i18n, merged into one relea
   Blockers, overdoses, comfort items.
 - **Combat:** bows/crossbows as projectiles (`combat/projectiles.ts`), spears, gun wear + jams + casings and Gun Oil /
   Cleaning Kit (`combat/gun_condition.ts`), Reloading Bench ammo; tameable dog (`dog_companion.ts`); animals render
-  (`view/animal_layer.ts`) and strays spawn.
+  (`view/animal_layer.ts`) and strays spawn. **Dog skills** (`dog_orders.ts`, `dog_hunt.ts`, `dog_mood.ts`,
+  `dog_shared.ts`; orders from the action menu, `context_dog.ts`, via the `DOG_ORDER` command): your living dog within
+  15 tiles counts as a companion for unhappiness; petting (Sneak + F or the menu; fed, no awake zombie within 10 tiles,
+  once per game hour) −10 stress / −8 unhappiness / −5 boredom; its death adds +25 unhappiness. **Track:** nearest
+  wounded animal you hit (≤ 120 tiles), else deer/rabbit (≤ 60), else the nearest zombie group (3+ within 6 tiles, ≤ 80);
+  the dog paths ahead (no doors), waits nose-down ≤ 12 tiles ahead, soft barks (radius 3) every 6 s, notes direction /
+  distance every 20 s; ends when you are within 3 tiles, after 4 sim minutes, or > 40 tiles apart. Minimap pings the
+  scent; the view draws a dotted trail. **Hunt:** chases rabbits / grounded crows within 30 tiles of you at 1.25× speed
+  (prey flee it), kills them and drops the carcass at your feet (`fetched`: even crows can be butchered; +8 Foraging,
+  +6 Trapping XP); deer are bitten and slowed to 45 % while harried; chasing doubles its hunger and each kill costs
+  an hour of its meal; a hungry dog will not track or hunt. It never attacks zombies unless defending you.
 - **World:** hospital, strip mall, library, bar, gun store, fire station, motel, warehouse in towns; story notes and
   annotated stash maps (`world/story_*.ts`); zombie outfits by location (`world/outfits.ts`); day 1–3 broadcasts +
   forecasts; sprinter escalation from day 5 and horde nights from day 4 (`escalation.ts`).
@@ -763,13 +773,13 @@ Built as ten parallel feature branches plus mods and i18n, merged into one relea
 - **UI text (`core/i18n.ts`, `src/i18n/`):** the game is **English only** (no language setting, no browser-language
   detection). UI strings live in the `en_*` tables and are read with `t()`; view-only, so sim, core and data never import it.
 **Tests:** `golden_saves`, `perf_budget`, `soak_replay`, `run_log`, `context_actions`, `inventory_qol`, `view_a11y`,
-`alarms_escape`, `body_condition`, `ranged_and_dog`, `world_content`, `factions_vehicles_2`, `view_polish`, `mods`, `i18n`.
+`alarms_escape`, `body_condition`, `ranged_and_dog`, `dog_skills`, `world_content`, `factions_vehicles_2`, `view_polish`, `mods`, `i18n`.
 
 ---
 
 ## 6. CONTROLS
 `Q`/`E` rotate view · `WASD` move · `Shift` sprint · `C` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
-shove / stomp · `F` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
+shove / stomp · `F` interact (doors, windows, containers, sleep in beds; Sneak+F pets your dog) · `B` barricade ·
 `R` reload · `V` flashlight · `G` lift / place furniture · `L` lock door · `M` map · `J` journal · `N` mute · `H` health ·
 `I` inventory (wear, cook, repair, craft, build) · placing: `LMB` place, `RMB`/`Esc` cancel · `K` skills · `T` trade / recruit · `X` whistle / siren · `Z` enter / exit vehicle · `U` guide · `/` help ·
 `F2` debug · `F4` weather (view only) · `F5`/`F9` quick save/load ·

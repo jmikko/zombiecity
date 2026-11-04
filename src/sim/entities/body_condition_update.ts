@@ -17,6 +17,7 @@ import {
 } from './body_condition';
 import { updateMedicines, updateWoundInfection } from './medicine';
 import { exerciseTick } from './exercise';
+import { dogNearby } from './dog_mood';
 
 /** Per-tick body weight, fitness decay, unhappiness and fever for the player (see body_condition.ts). */
 
@@ -90,9 +91,10 @@ function updateWeight(ctx: SimContext, p: PlayerState, c: BodyCondition, dtSim: 
   if (c.weight < VERY_UNDERWEIGHT) p.body.health = Math.max(0, p.body.health - EMACIATED_DAMAGE * dtSim);
 }
 
-function companionNearby(ctx: SimContext, p: PlayerState): boolean {
+/** A human companion, or your living dog, within 15 tiles. */
+export function companionNearby(ctx: SimContext, p: PlayerState): boolean {
   return ctx.state.npcs.some((n) => n.companion && !n.actor.dead &&
-    dist(n.actor.pos.x, n.actor.pos.y, p.actor.pos.x, p.actor.pos.y) <= COMPANION_RANGE);
+    dist(n.actor.pos.x, n.actor.pos.y, p.actor.pos.x, p.actor.pos.y) <= COMPANION_RANGE) || dogNearby(ctx.state, p);
 }
 
 function comfortPassive(p: PlayerState): number {

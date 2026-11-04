@@ -17,6 +17,7 @@ import { hasButcherBlade } from './animals';
 import { canTillAt, carriedSeed } from './farming';
 import { placementProblem, placeShortfall, type PlaceWhat } from './placement';
 import { action, cmdRun, interactAction, keyRun, playerDist, withFacing, TOO_FAR, type ContextAction } from './context_base';
+import { dogActions } from './context_dog';
 
 /** Context actions for vehicles, survivors, bodies, carcasses and garden plots (see context_actions.ts). */
 
@@ -110,7 +111,7 @@ function npcActions(state: GameState, n: NpcState): ContextAction[] {
 const canDig = (state: GameState): boolean => ['Shovel', 'Trowel'].some((id) => countOf(state.player.inventory.items, id) > 0 || state.player.equipped === id);
 const canBurn = (state: GameState): boolean => countOf(state.player.inventory.items, 'Lighter') > 0 || countOf(state.player.inventory.items, 'Matches') > 0 || canCook(state, state.player);
 
-/** Survivors, corpses and carcasses under the cursor. */
+/** Survivors, dogs, corpses and carcasses under the cursor. */
 export function actorActions(state: GameState, at: Vec3): ContextAction[] {
   const near = <T extends { actor: Actor }>(list: readonly T[], ok: (it: T) => boolean): T | null => {
     let best: T | null = null;
@@ -124,6 +125,7 @@ export function actorActions(state: GameState, at: Vec3): ContextAction[] {
   const out: ContextAction[] = [];
   const npc = near(state.npcs, (n) => !n.actor.dead);
   if (npc) out.push(...npcActions(state, npc));
+  out.push(...dogActions(state, at));
   const z = near(state.zombies, (it) => it.actor.dead);
   if (z) {
     const face = { x: z.actor.pos.x, y: z.actor.pos.y };
@@ -138,7 +140,7 @@ export function actorActions(state: GameState, at: Vec3): ContextAction[] {
     else if (byF && burn.enabled) burn.key = 'interact';
     out.push(bury, burn);
   }
-  const carcass = near(state.animals ?? [], (an) => an.dead && !an.butchered && an.type !== 'CROW');
+  const carcass = near(state.animals ?? [], (an) => an.dead && !an.butchered && (an.type !== 'CROW' || !!an.fetched));
   if (carcass) {
     const face = { x: carcass.actor.pos.x, y: carcass.actor.pos.y };
     const no = playerDist(state, face) > 1.8 ? TOO_FAR : hasButcherBlade(state.player) ? null : 'needs a knife, machete or axe';

@@ -12,6 +12,7 @@ import { grantXp } from './skills_tracker';
 import { skillsOf } from '../combat/combat_resolver';
 import { startAction } from './actions';
 import { updateDogs } from './dog_companion';
+import type { DogOrder, DogTask } from './dog_shared';
 
 export type AnimalStateKind = 'IDLE' | 'FLEE' | 'ATTACK' | 'DEAD';
 
@@ -37,6 +38,12 @@ export interface AnimalState {
   fedAt?: number;        // game second of its last meal
   barkCooldown?: number;
   hurtCooldown?: number;
+  dogOrder?: DogOrder;   // TRACK / HUNT (dog_orders.ts)
+  dogTask?: DogTask;
+  // ---- Prey ----
+  hitByPlayer?: number;  // tick the player last wounded it (a dog can track it)
+  harriedUntil?: number; // tick: a hunting dog slows it until then
+  fetched?: boolean;     // carcass brought back by your dog
 }
 
 const BUTCHER_BLADES = ['KitchenKnife', 'HuntingKnife', 'Machete', 'FireAxe'];
@@ -80,6 +87,7 @@ export function damageAnimal(
   }
   a.state = 'FLEE';
   a.stateTimer = 5.0;
+  if (attackerId === ctx.state.player.actor.id) a.hitByPlayer = ctx.state.tick;
   if (attackerId !== undefined) {
     const attacker = ctx.state.player.actor.id === attackerId
       ? ctx.state.player.actor
@@ -103,7 +111,7 @@ export function hasButcherBlade(h: Human): boolean {
 }
 
 export function canButcher(h: Human, a: AnimalState): boolean {
-  if (!a.dead || a.butchered || a.type === 'CROW') return false;
+  if (!a.dead || a.butchered || (a.type === 'CROW' && !a.fetched)) return false;
   if (dist(h.actor.pos.x, h.actor.pos.y, a.actor.pos.x, a.actor.pos.y) > 1.8) return false;
   return hasButcherBlade(h);
 }
