@@ -67,6 +67,7 @@ project-root/
     │   ├── buildings_registry.ts   # Building archetypes, guaranteed loot, lot mix, car loot
     │   ├── rooms_registry.ts       # Room types: floor, furniture rules, loot tables
     │   ├── furniture_registry.ts  structures_registry.ts   # Furniture & buildable carpentry defs
+    │   ├── buildings_county.ts  rooms_county.ts  # Prison buildings/rooms, farm co-op
     │   └── materials.ts            # Floor / wall material ids and colours
     ├── sim/
     │   ├── game_state.ts           # Root serializable state + entity interfaces
@@ -91,7 +92,7 @@ project-root/
     │   │   ├── streaming.ts  stream_types.ts  # Sector generation on approach, chunk (de)activation, migrants
     │   │   ├── environment.ts  seasons.ts  map_notes.ts # Weather, utilities, seasons, custom map notes & noise
     │   │   └── county/             # County plan (12×12 sectors), terrain fields, road routing,
-    │   │                           #   sector generators: town, rural, special (+ shared helpers / props)
+    │   │                           #   sector generators: town, rural, special, prison, co-op (+ helpers / props)
     │   ├── entities/
     │   │   ├── actor.ts  movement.ts  separation.ts   # Spatial entity, collision, stairs
     │   │   ├── player_controller.ts                   # Intent → stance/move/combat/actions
@@ -128,6 +129,7 @@ project-root/
         ├── depth_sorter.ts         # zIndex keys for each storey's sorted object layer
         ├── cutaway.ts              # Multi-floor cutaway + occluder fading
         ├── wall_holes.ts           # Bullet holes on the camera-facing wall face (store in fx/fx_state)
+        ├── wall_marks.ts  graffiti_source.ts  # Decor/graffiti per wall face; read-only sim facts for warnings
         ├── lighting_mask.ts        # UNSEEN / FOG / VISIBLE / ABOVE visibility rules
         ├── frame_stats.ts          # F2 view / rebuild timing
         ├── combat_overlay.ts       # Aim arc, tracers
@@ -736,6 +738,20 @@ Built as ten parallel feature branches plus mods and i18n, merged into one relea
 - **World:** hospital, strip mall, library, bar, gun store, fire station, motel, warehouse in towns; story notes and
   annotated stash maps (`world/story_*.ts`); zombie outfits by location (`world/outfits.ts`); day 1–3 broadcasts +
   forecasts; sprinter escalation from day 5 and horde nights from day 4 (`escalation.ts`).
+  - **Prison, farm co-op, graffiti:** `county/county_landmarks.ts` adds (own `prison:<seed>` RNG, run after the rest of
+    the plan so older plans are unchanged) one `PRISON` special sector on open ground, preferably the southern plain, with
+    its own road to the net, plus a `coop` flag on 1–2 farm sectors. `sector_prison.ts`: chain-link outer fence + concrete
+    wall with gates only where the road enters, `GUARD_TOWER`s, two cell blocks (`prison_blocks.ts`: 3×3 cells behind
+    `WallMat.BARS` — low, see-through, never vaulted — metal cell doors mostly open, some locked, a sally port to the dirt
+    yard, guard post), `PRISON_ADMIN` (armory: shotgun, shells, 9mm, riot helmets/vests; warden's office upstairs) and
+    `PRISON_SERVICES` (canteen, infirmary); dense dead in orange `INMATE` outfits, `POLICE` guards and riot cops.
+    `sector_coop.ts`: `FARM_COOP` (feed & seed store with seeds for every crop, Twine, Watering Can, Trowel; stockroom
+    with Shovel/Pitchfork/Hoe; farm office), concrete loading dock with a bay door, pickup and crates, two `SILO`s.
+    Wall graffiti (`view/art/graffiti.ts`, PURE picker; `graffiti_art.ts` stroke font baked white and tinted; facts from
+    `view/graffiti_source.ts`): ≈3 % of exterior / 1.2 % of interior plain walls, never openings or low walls, exterior
+    ones on the ground floor only; faction tags inside territories; "ALARM!" anchored mid-south/north on alarmed
+    buildings, "INFECTED INSIDE" / "DON'T GO IN" / red crosses on buildings holding ≥ 5 dead (memoised at first sight).
+    Words live in `i18n/en_world.ts`. **Tests:** `county_landmarks`, `view_graffiti`.
 - **Factions & vehicles:** faction bases with camps, traders that restock every 2 days with stance pricing, jobs, raider
   sieges (`ai/faction_*.ts`, `raider_siege.ts`); headlights (`V` while driving, engine moved to `R`), Tow Strap towing,
   fuel/battery warnings (`vehicle_extras.ts`, `vehicle_tow.ts`).
