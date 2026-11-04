@@ -6,7 +6,7 @@ import { ITEMS, itemDef } from '../../data/items_registry';
  * carry their own `condition` (durability); perishables carry `bornAt`
  * (game second they were produced; merged stacks keep the oldest).
  */
-export interface ItemStack { itemId: string; count: number; condition?: number; bornAt?: number; }
+export interface ItemStack { itemId: string; count: number; condition?: number; bornAt?: number; seed?: number; /* story items: text / stash seed */ }
 
 export interface Inventory {
   items: ItemStack[];

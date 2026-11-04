@@ -1,3 +1,5 @@
+import { WORLD_FURNITURE } from './furniture_world';
+
 /**
  * Furniture definitions. All furniture occupies exactly one tile and blocks
  * movement; tall pieces also block vision. `container` names the loot
@@ -78,6 +80,7 @@ const defs: FurnitureDef[] = [
   { id: 53, key: 'BURNT_TREE', name: 'Burnt Tree', color: 0x2a221c, height: 70, blocksVision: false, container: null, outdoor: true },
   { id: 51, key: 'SINK_PLUMBED', name: 'Plumbed Kitchen Sink', color: 0x9c8b70, height: 22, blocksVision: false, container: 'Sink Cabinet', fixed: true },
   { id: 26, key: 'LOCKER', name: 'Locker', color: 0x5c6e80, height: 48, blocksVision: false, container: 'Locker' },
+  ...WORLD_FURNITURE,
 ];
 
 export const VEHICLE_KEYS = ['CAR', 'CAR_RED', 'CAR_WHITE', 'CAR_POLICE', 'CAR_TAXI', 'VAN', 'TRUCK'] as const;

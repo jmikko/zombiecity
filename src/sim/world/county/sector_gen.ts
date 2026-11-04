@@ -7,6 +7,7 @@ import type { SectorCtx } from './sector_common';
 import { genTownSector } from './sector_town';
 import { genRuralSector } from './sector_rural';
 import { genSpecialSector } from './sector_special';
+import { addStoryLoot } from '../story_notes';
 
 /** Generate one 96 x 96 sector of the county into the world (deterministic per seed and position). */
 
@@ -38,5 +39,6 @@ export function generateSector(world: WorldGrid, plan: CountyPlan, sx: number, s
     case 'FARM': case 'FIELDS': case 'FOREST': case 'LAKE': genRuralSector(ctx); break;
     default: genSpecialSector(ctx);
   }
+  addStoryLoot(hashSeed(`story:${plan.seed}:${sx}:${sy}`), ctx.buildings, ctx.containers, ctx.home);
   return { containers: ctx.containers, zombieSpawns: ctx.zombieSpawns, npcSpawns: ctx.npcSpawns, buildings: ctx.buildings, home: ctx.home, features: ctx.features };
 }

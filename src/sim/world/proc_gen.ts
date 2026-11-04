@@ -12,6 +12,7 @@ import { tileWalkable } from './tile_flags';
 import type { MapResult, ContainerSpawn, BuildingInfo } from './map_types';
 import { addItem } from '../entities/inventory';
 import { populate } from './proc_population';
+import { addStoryLoot } from './story_notes';
 
 /**
  * Hybrid procedural neighbourhood (96 x 96 tiles = 3 x 3 chunks):
@@ -220,6 +221,7 @@ export function generateNeighborhood(seed: number): MapResult {
   placePumps(world, rng, plans, lots);
   const pop = populate(world, rng, plans);
   lockFrontDoors(world, rng, plans, pop.home);
+  addStoryLoot((seed ^ 0x5701) >>> 0, plans, containers, pop.home);
   const buildings: BuildingInfo[] = plans.map((p) => ({ id: p.id, kind: p.kind, rect: p.rect, floors: p.floors }));
   return { world, playerSpawn: pop.playerSpawn, containers, zombieSpawns: pop.zombieSpawns, npcSpawns: pop.npcSpawns, buildings };
 }

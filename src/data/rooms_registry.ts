@@ -1,6 +1,7 @@
 import { FloorMat } from './materials';
 import { magazineLoot, skillBookLoot } from './books_registry';
 import { weaponLootFor } from './rooms_weapons_loot';
+import { WORLD_ROOMS, type WorldRoomType } from './rooms_world';
 
 /** Room programs: floor material, furniture rules and loot tables per room type. */
 
@@ -9,7 +10,8 @@ export type RoomType =
   | 'HARDWARE' | 'STORAGE' | 'GROCERY' | 'OFFICE' | 'RECEPTION'
   | 'ARMORY' | 'LOCKER_ROOM' | 'BREAK_ROOM' | 'CLASSROOM' | 'CAFETERIA' | 'NURSE'
   | 'NAVE' | 'GAS_SHOP' | 'GARAGE'
-  | 'DORM' | 'DINING' | 'BARN' | 'WAREHOUSE' | 'WORKSHOP' | 'MESS_HALL' | 'BROADCAST' | 'CABIN' | 'MOTEL_ROOM' | 'ARSENAL';
+  | 'DORM' | 'DINING' | 'BARN' | 'WAREHOUSE' | 'WORKSHOP' | 'MESS_HALL' | 'BROADCAST' | 'CABIN' | 'MOTEL_ROOM' | 'ARSENAL'
+  | WorldRoomType;
 
 export interface FurnitureRule { key: string; min: number; max: number; }
 export interface LootEntry { itemId: string; weight: number; min: number; max: number; }
@@ -103,4 +105,5 @@ export const ROOMS: Record<RoomType, RoomDef> = {
   ARSENAL: room('ARSENAL', 'Arsenal', FloorMat.CONCRETE, [F('GUN_LOCKER', 2, 3), F('CRATE', 1, 2)], [2, 4],
     [L('HuntingRifle', 1.5), L('RifleAmmo', 4, 10, 25), L('Shotgun', 1), L('ShotgunShells', 2, 6, 12), L('MilitaryHelmet', 1.5),
       L('CamoJacket', 1.5), L('CombatBoots', 1.5), L('PoliceVest', 1), L('MRE', 2, 1, 3)]),
+  ...WORLD_ROOMS,
 };

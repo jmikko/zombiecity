@@ -25,6 +25,7 @@ import { createDefaultFactions, type FactionState } from './ai/factions';
 import type { MapNote, MapNoiseRecord } from './world/map_notes';
 import type { WireNode } from './entities/wiring';
 import type { TutorialState } from './tutorial';
+import type { StoryState, ZombieOutfit } from './world/story_types';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -173,6 +174,8 @@ export interface ZombieState {
   corpseAge: number;
   burnTimer: number;         // > 0 while on fire (sim seconds)
   scorch?: number;           // 0..1 how charred the body is by fire (render only)
+  outfit?: ZombieOutfit;     // work clothes from where it turned (render + drops)
+  carried?: ItemStack[];     // gear it still wears / carries (reanimated survivors) — dropped on death
 }
 
 export interface Horde {
@@ -248,6 +251,8 @@ export interface GameState {
   activeSos: SosMission | null;
   undergroundRegions: UndergroundRegion[];
   tutorial: TutorialState | null;
+  /** World story: notes read, broadcasts heard, horde nights (absent in old saves). */
+  story?: StoryState;
 }
 
 export const SAVE_VERSION = 19;

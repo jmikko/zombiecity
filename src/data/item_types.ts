@@ -50,6 +50,7 @@ export interface ReadingStats {
   skill?: SkillId;       // skill books: XP ×3 for this skill ...
   minLevel?: number;     // ... while its level is within [minLevel, maxLevel]
   maxLevel?: number;
+  story?: 'NOTE' | 'DIARY' | 'LAST_MESSAGE' | 'MAP'; // world-story items: seeded text / stash map
 }
 
 export interface ItemDef {
