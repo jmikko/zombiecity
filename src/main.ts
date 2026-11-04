@@ -33,7 +33,7 @@ import { downloadReplay } from './view/save_files';
 import { registerServiceWorker } from './view/pwa';
 import { applyInstalledMods } from './view/mods_store';
 import { activeStamps, modsMismatch } from './sim/mods';
-import { t, setLocale } from './i18n';
+import { t, setLocale, i18nReport } from './i18n';
 
 /** App entry point: fixed-step Sim -> View loop, input, UI, save slots and the menus. */
 
@@ -285,7 +285,8 @@ class Game {
 }
 
 const game = new Game();
-(globalThis as unknown as { __zc: Game }).__zc = game;
+(globalThis as unknown as { __zc: Game; __i18n?: typeof i18nReport }).__zc = game;
+if (import.meta.env.DEV) (globalThis as unknown as { __i18n: typeof i18nReport }).__i18n = i18nReport; // dev: __i18n() lists missing keys
 registerServiceWorker();
 game.boot().catch((err) => {
   document.body.insertAdjacentHTML('beforeend', `<pre class="fatal">Failed to start: ${String(err)}</pre>`);

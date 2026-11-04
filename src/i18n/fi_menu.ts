@@ -1,8 +1,8 @@
 /** Suomi: valikot, tallennukset, asetukset, saavutettavuus, modit, loppuruutu. */
 export const FI_MENU: Record<string, string> = {
   'common.back': 'Takaisin',
-  'common.downloadReplay': 'Lataa uusinta',
-  'common.replayDownloaded': 'Uusinta ladattu.',
+  'common.downloadReplay': 'Lataa uusinta koneelle',
+  'common.replayDownloaded': 'Uusinta ladattu koneelle.',
 
   'menu.tagline': 'Isometrinen selviytymissimulaatio. Näin sinä kuolit.',
   'menu.continue': 'Jatka',
