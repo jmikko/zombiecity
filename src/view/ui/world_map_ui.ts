@@ -11,6 +11,7 @@ import {
 } from './world_map_local';
 import { el, onAction } from './dom';
 import { drawFactionTerritories } from './faction_view';
+import { t, onLocaleChange } from '../../i18n';
 
 const KIND_COLOR: Record<SectorKind, string> = {
   DOWNTOWN: '#5e5e64', TOWN: '#66665e', SUBURB: '#5c6650', VILLAGE: '#4e5e42', FARM: '#6e6c44', FIELDS: '#4e6038',
@@ -40,11 +41,12 @@ export class WorldMapUi {
     this.root = el('div', 'panel map-panel', parent);
     this.base = document.createElement('canvas');
     this.detail = document.createElement('canvas');
-    this.root.innerHTML = `<div class="panel-head"><span id="map-title">Map</span><span>
+    this.root.innerHTML = `<div class="panel-head"><span id="map-title">${t('menu.map')}</span><span>
       <button data-action="zoom" data-z="1">1×</button><button data-action="zoom" data-z="2">2×</button><button data-action="zoom" data-z="4">4×</button>
-      <button data-action="add-note" title="Add note at current player position">📌 Note</button>
+      <button data-action="add-note" title="${t('map.noteTip')}">📌 <span class="map-note-label">${t('map.note')}</span></button>
       <button data-action="close">✕</button></span></div><canvas class="map-canvas" width="576" height="576"></canvas>
-      <div class="map-legend dim small">North is up · You: ▲ · 📌 Click map to add/remove note · Green: Friendly NPC · Gold: Objectives</div>`;
+      <div class="map-legend dim small">${t('map.legend')}</div>`;
+    onLocaleChange(() => this.relabel());
     this.view = this.root.querySelector('canvas') as HTMLCanvasElement;
     onAction(this.root, (a, d) => {
       if (a === 'close') this.toggle(false);
@@ -56,6 +58,16 @@ export class WorldMapUi {
 
   get open(): boolean {
     return this.root.classList.contains('open');
+  }
+
+  /** The header and legend are built once; refresh their words after a language change. */
+  private relabel(): void {
+    const q = (sel: string): HTMLElement | null => this.root.querySelector(sel);
+    q('[data-action="add-note"]')?.setAttribute('title', t('map.noteTip'));
+    const note = q('.map-note-label');
+    if (note) note.textContent = t('map.note');
+    const legend = q('.map-legend');
+    if (legend) legend.textContent = t('map.legend');
   }
 
   toggle(force?: boolean): void {
@@ -184,7 +196,7 @@ export class WorldMapUi {
       title.textContent = plan.name;
     } else {
       if (this.localPainted !== s) { this.localPainted = s; paintLocalBase(this.base, sim, 8); }
-      title.textContent = s.mapKind === 'tutorial' ? 'Survivor Academy & Training Range' : 'Area Map';
+      title.textContent = s.mapKind === 'tutorial' ? t('map.tutorialTitle') : t('map.areaMap');
     }
 
     const g = this.view.getContext('2d') as CanvasRenderingContext2D;
@@ -222,7 +234,7 @@ export class WorldMapUi {
       for (const t of plan.towns) label((t.sx0 + t.w / 2) * SECTOR_SIZE, (t.sy0 + t.h / 2) * SECTOR_SIZE, t.name, '#f0ece2');
       for (const l of plan.landmarks) if (l.id !== 'village') label(l.sx * SECTOR_SIZE + 48, l.sy * SECTOR_SIZE + 70, l.name, '#cfc9b8');
     } else if (s.mapKind === 'tutorial') {
-      for (const lm of TUTORIAL_LANDMARKS) label(lm.x, lm.y, lm.label, lm.color);
+      for (const lm of TUTORIAL_LANDMARKS) label(lm.x, lm.y, t(lm.label), lm.color);
     }
 
     drawFactionTerritories(g, s, toMap, label);
@@ -241,7 +253,7 @@ export class WorldMapUi {
       const [mx, my] = toMap(n.actor.pos.x, n.actor.pos.y);
       g.fillStyle = '#8fe08a';
       g.fillRect(mx - 3, my - 3, 6, 6);
-      if (!n.companion && n.archetype === 'FRIENDLY_TRADER') label(n.actor.pos.x, n.actor.pos.y, 'Trader', '#8fe08a', -12);
+      if (!n.companion && n.archetype === 'FRIENDLY_TRADER') label(n.actor.pos.x, n.actor.pos.y, t('map.trader'), '#8fe08a', -12);
     }
     for (const z of s.zombies) {
       if (z.actor.dead) continue;

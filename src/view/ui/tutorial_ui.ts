@@ -11,6 +11,7 @@ import {
   TRAINING_DIRECTIONS, ZOMBIE_TIPS, CATEGORY_ICONS,
 } from './tutorial_topics';
 import { renderStepGuide, renderInfraActions } from './tutorial_guide';
+import { t, tOr, zombieName } from '../../i18n';
 
 const CHEST_STEPS = new Set<TutorialStep>([
   'LOOT', 'INVENTORY_GEAR', 'BANDAGE', 'MELEE_COMBAT', 'STEALTH_KILL', 'FIREARMS', 'THROWABLES',
@@ -177,40 +178,40 @@ export class TutorialRangeUi {
     const pct = tut && tut.target > 0 ? Math.min(100, Math.round((tut.progress / tut.target) * 100)) : 0;
     const progressText = tut
       ? tut.completed
-        ? '✓ Complete'
+        ? t('tut.complete')
         : tut.step === 'STEALTH_LURE' || tut.step === 'SURVIVE'
-        ? `${Math.floor(tut.progress)} / ${tut.target} ${tut.step === 'SURVIVE' ? 'zombies down' : 'whistles'}`
+        ? t(tut.step === 'SURVIVE' ? 'tut.zombiesDown' : 'tut.whistles', { n: Math.floor(tut.progress), target: tut.target })
         : tut.target > 1
         ? `${tut.progress.toFixed(1)}s / ${tut.target.toFixed(1)}s`
         : pct >= 100
-        ? '✓ Done'
-        : 'In progress'
+        ? t('tut.done')
+        : t('tut.inProgress')
       : '';
 
     const isReview = !!tut?.reviewing;
     const guideBody = `
       <div class="tut-guide-box">
         <div class="tut-step-meta">
-          <span class="tut-badge">${icon} ${esc(cat)}</span>
-          <span class="tut-counter">${isReview ? '📖 Reviewing ' : ''}Step ${stepIdx + 1} of ${totalSteps}</span>
+          <span class="tut-badge">${icon} ${esc(tOr(`tut.cat.${cat}`, cat))}</span>
+          <span class="tut-counter">${isReview ? `📖 ${t('tut.reviewing')} ` : ''}${t('tut.stepOf', { n: stepIdx + 1, total: totalSteps })}</span>
         </div>
         <h4 class="tut-step-title">${esc(stepDef.title)}</h4>
         ${renderStepGuide(stepDef)}
         <div class="tut-tip-box">
-          <span class="tut-tip-label">💡 Survival Pro Tip:</span>
+          <span class="tut-tip-label">💡 ${t('tut.proTip')}</span>
           <span>${esc(stepDef.hint)}</span>
         </div>
-        ${tut?.step === 'STEALTH_LURE' ? `<div class="tut-whistle-row"><button data-action="whistle-btn" class="primary tut-whistle-btn">📣 Whistle / Whisper (Press X or Click)</button></div>` : ''}
-        ${tut?.step === 'BANDAGE' ? `<div class="tut-whistle-row"><button data-action="open-health-btn" class="primary tut-whistle-btn">🩺 Open Health Diagram (Press H or Click)</button></div>` : ''}
-        ${tut?.step === 'STEALTH_KILL' ? `<div class="tut-whistle-row"><button data-action="equip-knife-btn" class="primary tut-whistle-btn">🔪 Equip Hunting Knife</button></div>` : ''}
-        ${tut?.step && TARGET_STEPS.has(tut.step) ? `<div class="tut-whistle-row"><button data-action="spawn-target-btn" class="primary tut-whistle-btn">🧟 Spawn Test Zombie Target</button></div>` : ''}
-        ${tut?.step === 'THROWABLES' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="THROWABLES" class="primary tut-whistle-btn">⏰ Take Distractions & Molotovs</button></div>` : ''}
-        ${tut?.step && CARPENTRY_STEPS.has(tut.step) ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="CARPENTRY" class="primary tut-whistle-btn">🔨 Take Carpentry Supplies (Hammer, Nails, Planks)</button></div>` : ''}
+        ${tut?.step === 'STEALTH_LURE' ? `<div class="tut-whistle-row"><button data-action="whistle-btn" class="primary tut-whistle-btn">📣 ${t('tut.btn.whistle')}</button></div>` : ''}
+        ${tut?.step === 'BANDAGE' ? `<div class="tut-whistle-row"><button data-action="open-health-btn" class="primary tut-whistle-btn">🩺 ${t('tut.btn.health')}</button></div>` : ''}
+        ${tut?.step === 'STEALTH_KILL' ? `<div class="tut-whistle-row"><button data-action="equip-knife-btn" class="primary tut-whistle-btn">🔪 ${t('tut.btn.knife')}</button></div>` : ''}
+        ${tut?.step && TARGET_STEPS.has(tut.step) ? `<div class="tut-whistle-row"><button data-action="spawn-target-btn" class="primary tut-whistle-btn">🧟 ${t('tut.btn.target')}</button></div>` : ''}
+        ${tut?.step === 'THROWABLES' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="THROWABLES" class="primary tut-whistle-btn">⏰ ${t('tut.btn.throwables')}</button></div>` : ''}
+        ${tut?.step && CARPENTRY_STEPS.has(tut.step) ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="CARPENTRY" class="primary tut-whistle-btn">🔨 ${t('tut.btn.carpentry')}</button></div>` : ''}
         ${tut ? renderInfraActions(tut.step) : ''}
-        ${tut?.step === 'WILDERNESS' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="WILDERNESS" class="primary tut-whistle-btn">🌾 Take Farming & Trapping Supplies</button></div>` : ''}
-        ${tut?.step === 'CORPSE_SANITATION' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="SANITATION" class="primary tut-whistle-btn">🧹 Take Sanitation Supplies (Shovel, Lighter)</button></div>` : ''}
-        ${tut?.step === 'MAP_RADIO' ? `<div class="tut-whistle-row"><button data-action="open-map-btn" class="primary tut-whistle-btn">🗺️ Open Training Map (Press M or Click)</button></div><div class="tut-whistle-row" style="margin-top:6px"><button data-action="take-supplies" data-cat="RADIO" class="tut-whistle-btn">📻 Take Emergency Radio & Batteries</button></div>` : ''}
-        ${tut?.step && CHEST_STEPS.has(tut.step) ? `<div class="tut-chest-box">📦 <b>Supply Chest:</b> Walk up to the wooden crate on the central dais and press <kbd>F</kbd> to loot all weapons & supplies! Press <kbd>I</kbd> for inventory.</div>` : ''}
+        ${tut?.step === 'WILDERNESS' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="WILDERNESS" class="primary tut-whistle-btn">🌾 ${t('tut.btn.wilderness')}</button></div>` : ''}
+        ${tut?.step === 'CORPSE_SANITATION' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="SANITATION" class="primary tut-whistle-btn">🧹 ${t('tut.btn.sanitation')}</button></div>` : ''}
+        ${tut?.step === 'MAP_RADIO' ? `<div class="tut-whistle-row"><button data-action="open-map-btn" class="primary tut-whistle-btn">🗺️ ${t('tut.btn.map')}</button></div><div class="tut-whistle-row" style="margin-top:6px"><button data-action="take-supplies" data-cat="RADIO" class="tut-whistle-btn">📻 ${t('tut.btn.radio')}</button></div>` : ''}
+        ${tut?.step && CHEST_STEPS.has(tut.step) ? `<div class="tut-chest-box">📦 ${t('tut.chest')}</div>` : ''}
 
         <div class="tut-progress-wrap">
           <div class="tut-progress-bar" style="width: ${tut?.completed ? 100 : pct}%"></div>
@@ -218,75 +219,70 @@ export class TutorialRangeUi {
         </div>
 
         <div class="tut-nav-row">
-          <button data-action="prev-step" ${stepIdx === 0 ? 'disabled' : ''}>◄ Previous</button>
-          <button data-action="next-step" class="primary">${tut?.completed || pct >= 100 || isReview ? 'Next Step ►' : 'Complete & Next ►'}</button>
+          <button data-action="prev-step" ${stepIdx === 0 ? 'disabled' : ''}>◄ ${t('tut.prev')}</button>
+          <button data-action="next-step" class="primary">${tut?.completed || pct >= 100 || isReview ? t('tut.next') : t('tut.completeNext')} ►</button>
         </div>
 
         <label class="tut-row select-row">
-          <b>Jump to Any Topic:</b>
+          <b>${t('tut.jump')}</b>
           <select name="tut-step-select">${stepOptions}</select>
         </label>
       </div>
 
       <div class="tut-quick-actions">
-        <button data-action="spawn-dummy">🧟 Spawn Test Zombie</button>
-        <button data-action="clear-zombies">🧹 Clear Zombies</button>
-        <button data-action="spawn-survivor" style="grid-column: 1 / -1">🤝 Spawn Friendly Survivor</button>
+        <button data-action="spawn-dummy">🧟 ${t('tut.btn.spawnZombie')}</button>
+        <button data-action="clear-zombies">🧹 ${t('tut.btn.clear')}</button>
+        <button data-action="spawn-survivor" style="grid-column: 1 / -1">🤝 ${t('tut.btn.survivor')}</button>
       </div>
     `;
 
-    const types = (Object.keys(ZOMBIES) as ZombieType[]).map((t) =>
-      `<option value="${t}" ${t === this.selectedType ? 'selected' : ''}>${esc(ZOMBIES[t].name)}</option>`,
+    const types = (Object.keys(ZOMBIES) as ZombieType[]).map((zt) =>
+      `<option value="${zt}" ${zt === this.selectedType ? 'selected' : ''}>${esc(zombieName(zt))}</option>`,
     ).join('');
 
     const dirs = TRAINING_DIRECTIONS.map((d) =>
       `<label class="tut-choice"><input type="radio" name="tut-dir" value="${d.id}" ${d.id === this.selectedDir ? 'checked' : ''}>
-       <span>${esc(d.label)}</span></label>`,
+       <span>${esc(t(`tut.dir.${d.id}`))}</span></label>`,
     ).join('');
 
     const audioBody = `
       <div class="tut-audio-box">
-        <label class="tut-row"><b>Zombie Threat:</b>
+        <label class="tut-row"><b>${t('tut.zombieThreat')}</b>
           <select name="tut-zombie">${types}</select>
         </label>
-        <div class="tut-tip">${esc(ZOMBIE_TIPS[this.selectedType])}</div>
+        <div class="tut-tip">${esc(tOr(`tut.tip.${this.selectedType}`, ZOMBIE_TIPS[this.selectedType]))}</div>
 
-        <div class="tut-section-title">Sound Direction:</div>
+        <div class="tut-section-title">${t('tut.soundDir')}</div>
         <div class="tut-dirs">${dirs}</div>
 
-        <label class="tut-row"><b>Distance:</b>
+        <label class="tut-row"><b>${t('tut.distance')}</b>
           <select name="tut-dist">
-            <option value="4" ${this.distance === 4 ? 'selected' : ''}>Close (4 tiles)</option>
-            <option value="8" ${this.distance === 8 ? 'selected' : ''}>Medium (8 tiles)</option>
-            <option value="15" ${this.distance === 15 ? 'selected' : ''}>Far (15 tiles)</option>
+            <option value="4" ${this.distance === 4 ? 'selected' : ''}>${t('tut.dist.close')}</option>
+            <option value="8" ${this.distance === 8 ? 'selected' : ''}>${t('tut.dist.medium')}</option>
+            <option value="15" ${this.distance === 15 ? 'selected' : ''}>${t('tut.dist.far')}</option>
           </select>
         </label>
 
         <div class="tut-actions">
-          <button data-action="test-voice" class="primary">🔊 Play 3D Voice</button>
-          <button data-action="spawn-dummy">🧟 Spawn Stationary Dummy</button>
-          <button data-action="spawn-pursuer">🏃 Spawn Pursuing Threat</button>
-          <button data-action="clear-zombies">🧹 Clear All Zombies</button>
+          <button data-action="test-voice" class="primary">🔊 ${t('tut.btn.voice')}</button>
+          <button data-action="spawn-dummy">🧟 ${t('tut.btn.dummy')}</button>
+          <button data-action="spawn-pursuer">🏃 ${t('tut.btn.pursuer')}</button>
+          <button data-action="clear-zombies">🧹 ${t('tut.btn.clearAll')}</button>
         </div>
 
-        <div class="tut-hint-box">
-          <b>🎧 Headphone Tips:</b><br>
-          • <b>Ahead vs Behind:</b> Crisp highs ahead; warm muffled tone behind.<br>
-          • Press <kbd>Q</kbd> / <kbd>E</kbd> to rotate camera & sound field.<br>
-          • Select "Behind Test Wall" to test wall lowpass muffling.
-        </div>
+        <div class="tut-hint-box">${t('tut.headphones')}</div>
       </div>
     `;
 
     this.root.innerHTML = `
       <div class="tut-card">
         <div class="tut-header">
-          <h3>🎓 Survivor Academy & Training</h3>
-          <button data-action="exit" class="tut-close" title="Exit to Main Menu">✕</button>
+          <h3>🎓 ${t('tut.title')}</h3>
+          <button data-action="exit" class="tut-close" title="${t('tut.exitTip')}">✕</button>
         </div>
         <div class="tut-tabs">
-          <button data-action="set-tab" data-tab="GUIDE" class="${this.activeTab === 'GUIDE' ? 'active' : ''}">📖 Guide & Objectives</button>
-          <button data-action="set-tab" data-tab="AUDIO" class="${this.activeTab === 'AUDIO' ? 'active' : ''}">🎧 Audio & Range</button>
+          <button data-action="set-tab" data-tab="GUIDE" class="${this.activeTab === 'GUIDE' ? 'active' : ''}">📖 ${t('tut.tab.guide')}</button>
+          <button data-action="set-tab" data-tab="AUDIO" class="${this.activeTab === 'AUDIO' ? 'active' : ''}">🎧 ${t('tut.tab.audio')}</button>
         </div>
         <div class="tut-body">
           ${this.activeTab === 'GUIDE' ? guideBody : audioBody}

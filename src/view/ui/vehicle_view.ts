@@ -6,10 +6,10 @@ import { skillLevel } from '../../sim/entities/skills_tracker';
 import { esc } from './dom';
 import { btn } from './item_rows';
 import { vehicleWarnings, towButtons } from './vehicle_panel_extras';
+import { t, itemName, vehicleName } from '../../i18n';
 
-const PARTS: [keyof VehicleState['parts'], string, string][] = [
-  ['engine', 'EngineParts', 'Engine Parts'], ['tires', 'CarTire', 'a Car Tire'],
-  ['body', 'ScrapMetal', 'Scrap Metal'], ['battery', 'CarBattery', 'a Car Battery'],
+const PARTS: [keyof VehicleState['parts'], string][] = [
+  ['engine', 'EngineParts'], ['tires', 'CarTire'], ['body', 'ScrapMetal'], ['battery', 'CarBattery'],
 ];
 
 /**
@@ -21,22 +21,22 @@ export function renderVehicle(v: VehicleState, p: PlayerState, s?: GameState): s
   const has = (id: string, n = 1): boolean => countOf(p.inventory.items, id) >= n;
   const pct = (n: number): string => `${Math.round(n)}%`;
   const unlocked = isVehicleUnlocked(p, v);
-  const ignition = !v.keyRequired ? 'no key needed' : v.hotwired ? 'hotwired' : has('CarKey') ? 'you carry a key' : '<span class="bad">locked: needs the key or hotwiring</span>';
+  const ignition = !v.keyRequired ? t('veh.noKey') : v.hotwired ? t('veh.hotwired') : has('CarKey') ? t('veh.haveKey') : `<span class="bad">${t('veh.lockedIgnition')}</span>`;
   const pt = v.parts;
-  const status = `<div class="small">Fuel ${Math.round(v.fuel)} / ${def.fuelCapacity} L · Engine ${pct(pt.engine.condition)} · Tires ${pct(pt.tires.condition)} · Body ${pct(pt.body.condition)} · Battery ${pct(pt.battery.condition)}<br>Ignition: ${ignition}${v.armorFront ? ' · cowcatcher' : ''}${v.armorWindows ? ' · window bars' : ''}</div>${vehicleWarnings(v)}`;
-  const b: string[] = [btn('veh', 'Get in (Z)', 'BOARD', 1, unlocked, unlocked ? 'Drive: W / S accelerate and reverse, A / D steer, R engine, V headlights, X horn. F or Z to get out (slow down first).' : 'Locked')];
+  const status = `<div class="small">${t('veh.status', { fuel: Math.round(v.fuel), cap: def.fuelCapacity, engine: pct(pt.engine.condition), tires: pct(pt.tires.condition), body: pct(pt.body.condition), battery: pct(pt.battery.condition) })}<br>${t('veh.ignition', { state: ignition })}${v.armorFront ? ` · ${t('veh.cowcatcher')}` : ''}${v.armorWindows ? ` · ${t('veh.windowBars')}` : ''}</div>${vehicleWarnings(v)}`;
+  const b: string[] = [btn('veh', t('veh.getIn'), 'BOARD', 1, unlocked, unlocked ? t('veh.driveTip') : t('veh.locked'))];
   if (v.keyRequired && !v.hotwired && !has('CarKey')) {
-    b.push(btn('veh', 'Hotwire', 'HOTWIRE', 1, skillLevel(p.skills, 'Mechanics') >= 2 && has('Screwdriver'), 'Needs Mechanics 2 and a Screwdriver. A failed try sparks loudly.'));
-    if (!v.windowSmashed) b.push(btn('veh', 'Smash window', 'SMASH', 1, true, 'Opens the doors (not the ignition). Loud, and many cars have an alarm.'));
+    b.push(btn('veh', t('veh.hotwire'), 'HOTWIRE', 1, skillLevel(p.skills, 'Mechanics') >= 2 && has('Screwdriver'), t('veh.hotwireTip')));
+    if (!v.windowSmashed) b.push(btn('veh', t('veh.smash'), 'SMASH', 1, true, t('veh.smashTip')));
   }
-  b.push(btn('veh', 'Refuel +20 L', 'REFUEL', 1, has('Gasoline') && v.fuel < def.fuelCapacity, 'Pours in one Gasoline Can'));
-  b.push(btn('veh', 'Siphon fuel', 'SIPHON', 1, has('SiphonHose') && has('EmptyBottle') && v.fuel >= 1, 'Needs a Fuel Siphon Hose and an Empty Bottle; fills it with gasoline from the tank'));
-  if (pt.battery.condition < 50) b.push(btn('veh', 'Jump-start', 'JUMP', 1, has('JumperCables'), 'Needs Jumper Cables and a running vehicle or generator within 4.5 tiles'));
-  for (const [part, item, name] of PARTS) {
-    if (pt[part].condition < 100) b.push(btn('veh', `Repair ${part} +35%`, `REPAIR:${part}`, 1, has('Wrench') && has(item), `Needs a Wrench and ${name}`));
+  b.push(btn('veh', t('veh.refuel'), 'REFUEL', 1, has('Gasoline') && v.fuel < def.fuelCapacity, t('veh.refuelTip')));
+  b.push(btn('veh', t('veh.siphon'), 'SIPHON', 1, has('SiphonHose') && has('EmptyBottle') && v.fuel >= 1, t('veh.siphonTip')));
+  if (pt.battery.condition < 50) b.push(btn('veh', t('veh.jump'), 'JUMP', 1, has('JumperCables'), t('veh.jumpTip')));
+  for (const [part, item] of PARTS) {
+    if (pt[part].condition < 100) b.push(btn('veh', t('veh.repair', { part: t(`veh.part.${part}`) }), `REPAIR:${part}`, 1, has('Wrench') && has(item), t('veh.repairTip', { item: itemName(item) })));
   }
-  if (!v.armorFront) b.push(btn('veh', 'Fit cowcatcher', 'ARMOR:front', 1, has('Wrench') && has('ScrapMetal', 4), 'Wrench + 4 Scrap Metal: ramming zombies and crashes do far less damage'));
-  if (!v.armorWindows) b.push(btn('veh', 'Fit window bars', 'ARMOR:windows', 1, has('Wrench') && has('ScrapMetal', 2) && has('WoodenPlank', 2), 'Wrench + 2 Scrap Metal + 2 Wooden Planks: a swarm pounding the car does far less damage'));
+  if (!v.armorFront) b.push(btn('veh', t('veh.fitCowcatcher'), 'ARMOR:front', 1, has('Wrench') && has('ScrapMetal', 4), t('veh.cowcatcherTip')));
+  if (!v.armorWindows) b.push(btn('veh', t('veh.fitBars'), 'ARMOR:windows', 1, has('Wrench') && has('ScrapMetal', 2) && has('WoodenPlank', 2), t('veh.barsTip')));
   if (s) b.push(...towButtons(s, v, p));
-  return `<h3>${esc(def.name)}</h3>${status}<div class="buttons">${b.join('')}</div>`;
+  return `<h3>${esc(vehicleName(v.type))}</h3>${status}<div class="buttons">${b.join('')}</div>`;
 }

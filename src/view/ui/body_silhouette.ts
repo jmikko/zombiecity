@@ -2,6 +2,7 @@ import { BodyRegionId, type Wound } from '../../core/types';
 import type { Human } from '../../sim/game_state';
 import { type BodyHealth, region, effectiveBleed } from '../../sim/entities/body_health';
 import { regionCoverage, type Coverage } from '../../sim/entities/item_info';
+import { t } from '../../i18n';
 
 /**
  * Tactical anatomical paperdoll / mannequin for the medical inspection screen.
@@ -211,8 +212,8 @@ export function renderMannequinSvg(body: BodyHealth, player: Human, selected: Bo
       <rect width="240" height="360" fill="url(#mannequin-glow)" />
       <rect width="240" height="360" fill="url(#mannequin-grid)" />
       <!-- Orientation indicators: survivor facing viewer -->
-      <text x="12" y="16" class="mannequin-side-label">RIGHT SIDE</text>
-      <text x="228" y="16" class="mannequin-side-label text-right">LEFT SIDE</text>
+      <text x="12" y="16" class="mannequin-side-label">${t('body.rightSide')}</text>
+      <text x="228" y="16" class="mannequin-side-label text-right">${t('body.leftSide')}</text>
       <!-- Center axis crosshair -->
       <line x1="120" y1="6" x2="120" y2="354" stroke="rgba(255,255,255,0.04)" stroke-dasharray="2 4" />
       <g class="mannequin-body">${regionsSvg}</g>

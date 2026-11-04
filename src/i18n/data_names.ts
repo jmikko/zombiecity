@@ -11,7 +11,7 @@ import { STRUCTURES, type StructureId } from '../data/structures_registry';
  * registry's English, so mod items and untranslated entries still read correctly.
  */
 
-export type DataKind = 'items' | 'skills' | 'occ' | 'trait' | 'diff' | 'zombies' | 'vehicles' | 'structures';
+export type DataKind = 'items' | 'skills' | 'occ' | 'trait' | 'diff' | 'zombies' | 'vehicles' | 'structures' | 'recipes';
 
 export function dataText(kind: DataKind, id: string, field: string, english: string): string {
   return tOr(`data.${kind}.${id}.${field}`, english);

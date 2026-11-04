@@ -2,6 +2,7 @@ import { FI_MENU } from './fi_menu';
 import { FI_HUD } from './fi_hud';
 import { FI_PANELS } from './fi_panels';
 import { FI_GUIDE } from './fi_guide';
+import { FI_BODY } from './fi_body';
 import { FI_SIM } from './fi_sim';
 import { FI_DATA } from './fi_data';
 import { FI_ITEMS_A } from './fi_items_a';
@@ -32,6 +33,6 @@ function expandItems(...tables: ItemTable[]): Record<string, string> {
 }
 
 export const FI: Readonly<Record<string, string>> = {
-  ...FI_MENU, ...FI_HUD, ...FI_PANELS, ...FI_GUIDE, ...FI_SIM, ...FI_DATA,
+  ...FI_MENU, ...FI_HUD, ...FI_PANELS, ...FI_BODY, ...FI_GUIDE, ...FI_SIM, ...FI_DATA,
   ...expandItems(FI_ITEMS_A, FI_ITEMS_B, FI_ITEMS_C, FI_BOOKS),
 };

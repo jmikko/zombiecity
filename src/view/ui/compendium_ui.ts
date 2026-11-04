@@ -2,11 +2,15 @@ import { ZOMBIE_TYPES, type ZombieType } from '../../data/zombies_registry';
 import { ITEMS } from '../../data/items_registry';
 import type { ItemDef } from '../../data/item_types';
 import { el, esc, setHtml, onAction } from './dom';
+import { t, itemName, itemDesc, zombieName } from '../../i18n';
 import {
   getZombieGuide, searchItems, ITEM_FILTER_LABELS, type ItemFilterGroup,
 } from './compendium_data';
 
 export type CompendiumTab = 'ZOMBIES' | 'ITEMS' | 'SURVIVAL';
+
+/** One "Label: value" box of the guide's stat grids (`value` is trusted HTML). */
+const stat = (key: string, value: string, cls = ''): string => `<div class="comp-stat-box${cls}"><span class="dim">${t(key)}:</span> <b>${value}</b></div>`;
 
 export class CompendiumUi {
   readonly root: HTMLElement;
@@ -56,9 +60,9 @@ export class CompendiumUi {
 
     const nav = `
       <div class="comp-nav">
-        <button data-action="set-tab" data-tab="ZOMBIES" class="comp-tab-btn ${this.activeTab === 'ZOMBIES' ? 'active' : ''}">🧟 Bestiary (${ZOMBIE_TYPES.length})</button>
-        <button data-action="set-tab" data-tab="ITEMS" class="comp-tab-btn ${this.activeTab === 'ITEMS' ? 'active' : ''}">🎒 Item Almanac (${ITEMS.size})</button>
-        <button data-action="set-tab" data-tab="SURVIVAL" class="comp-tab-btn ${this.activeTab === 'SURVIVAL' ? 'active' : ''}">📖 Survival Protocols</button>
+        <button data-action="set-tab" data-tab="ZOMBIES" class="comp-tab-btn ${this.activeTab === 'ZOMBIES' ? 'active' : ''}">🧟 ${t('guide.tab.zombies', { n: ZOMBIE_TYPES.length })}</button>
+        <button data-action="set-tab" data-tab="ITEMS" class="comp-tab-btn ${this.activeTab === 'ITEMS' ? 'active' : ''}">🎒 ${t('guide.tab.items', { n: ITEMS.size })}</button>
+        <button data-action="set-tab" data-tab="SURVIVAL" class="comp-tab-btn ${this.activeTab === 'SURVIVAL' ? 'active' : ''}">📖 ${t('guide.tab.survival')}</button>
       </div>`;
 
     let body = '';
@@ -69,9 +73,9 @@ export class CompendiumUi {
     setHtml(this.root, `
       <div class="panel-head comp-head">
         <div class="comp-title">
-          <span>📖 Survivor's Field Manual & Almanac</span>
+          <span>📖 ${t('guide.title')}</span>
         </div>
-        <button data-action="close" class="close-btn" title="Close (U / Esc)">✕</button>
+        <button data-action="close" class="close-btn" title="${t('guide.closeTip')}">✕</button>
       </div>
       ${nav}
       <div class="comp-body">${body}</div>`);
@@ -86,7 +90,7 @@ export class CompendiumUi {
         <div class="comp-item-row ${sel}" data-action="select-zombie" data-zombie="${type}">
           <span class="comp-row-icon">${g.icon}</span>
           <div class="comp-row-meta">
-            <div class="comp-row-name">${esc(g.def.name)}</div>
+            <div class="comp-row-name">${esc(zombieName(type))}</div>
             <div class="comp-row-sub dim">${stars} · ${esc(g.threatLabel)}</div>
           </div>
         </div>`;
@@ -95,8 +99,8 @@ export class CompendiumUi {
     const cur = getZombieGuide(this.selectedZombie);
     const z = cur.def;
     const stars = '★'.repeat(cur.threatRating) + '☆'.repeat(5 - cur.threatRating);
-    const speedRating = z.speed > 3 ? '<span class="bad">Lethal (Faster than walk!)</span>' : z.speed > 2 ? '<span class="warnc">Fast Pace</span>' : 'Standard Stride';
-    const armorText = z.armor ? Object.entries(z.armor).map(([k, v]) => `${k}: ${Math.round((1 - (v as number)) * 100)}% block`).join(', ') : 'None';
+    const speedRating = z.speed > 3 ? `<span class="bad">${t('guide.speed.lethal')}</span>` : z.speed > 2 ? `<span class="warnc">${t('guide.speed.fast')}</span>` : t('guide.speed.standard');
+    const armorText = z.armor ? Object.entries(z.armor).map(([k, v]) => t('guide.armorBlock', { kind: t(`guide.kind.${k}`), pct: Math.round((1 - (v as number)) * 100) })).join(', ') : t('body.none');
 
     const detail = `
       <div class="comp-detail-card">
@@ -104,7 +108,7 @@ export class CompendiumUi {
           <div class="comp-detail-title">
             <span class="comp-big-icon">${cur.icon}</span>
             <div>
-              <h2>${esc(z.name)}</h2>
+              <h2>${esc(zombieName(this.selectedZombie))}</h2>
               <div class="comp-stars">${stars} <span class="badge ${cur.threatRating >= 4 ? 'bad' : cur.threatRating === 3 ? 'warn' : 'good'}">${esc(cur.threatLabel)}</span></div>
             </div>
           </div>
@@ -112,23 +116,23 @@ export class CompendiumUi {
         </div>
 
         <div class="comp-stats-grid">
-          <div class="comp-stat-box"><span class="dim">Health:</span> <b>${z.hp.toFixed(1)} HP</b></div>
-          <div class="comp-stat-box"><span class="dim">Pursuit Speed:</span> <b>${z.speed.toFixed(1)} t/s</b> (${speedRating})</div>
-          <div class="comp-stat-box"><span class="dim">Hearing:</span> <b>×${z.hearing.toFixed(2)}</b></div>
-          <div class="comp-stat-box"><span class="dim">Day Sight:</span> <b>${z.sightRange} tiles (${z.sightConeDeg}°)</b></div>
-          <div class="comp-stat-box"><span class="dim">Attack Interval:</span> <b>${z.attackInterval.toFixed(1)}s</b></div>
-          <div class="comp-stat-box"><span class="dim">Knockdown:</span> <b>${z.shovesToKnockdown === 2 ? '⚠️ 2 Shoves Needed' : '1 Shove'}</b></div>
-          <div class="comp-stat-box"><span class="dim">Barricade Damage:</span> <b>×${z.barricadeMult.toFixed(1)}</b></div>
-          <div class="comp-stat-box"><span class="dim">Natural Armor:</span> <b>${armorText}</b></div>
+          ${stat('guide.z.health', `${z.hp.toFixed(1)} HP`)}
+          ${stat('guide.z.speed', `${z.speed.toFixed(1)} t/s</b> (${speedRating})<b>`)}
+          ${stat('guide.z.hearing', `×${z.hearing.toFixed(2)}`)}
+          ${stat('guide.z.sight', t('guide.z.sightValue', { range: z.sightRange, cone: z.sightConeDeg }))}
+          ${stat('guide.z.attack', `${z.attackInterval.toFixed(1)}s`)}
+          ${stat('guide.z.knockdown', z.shovesToKnockdown === 2 ? t('guide.z.twoShoves') : t('guide.z.oneShove'))}
+          ${stat('guide.z.barricade', `×${z.barricadeMult.toFixed(1)}`)}
+          ${stat('guide.z.armor', armorText)}
         </div>
 
         <div class="comp-section-box">
-          <div class="comp-sec-label">PRIMARY THREAT</div>
+          <div class="comp-sec-label">${t('guide.primaryThreat')}</div>
           <div class="comp-sec-body">${esc(cur.primaryThreat)}</div>
         </div>
 
         <div class="comp-section-box tactic">
-          <div class="comp-sec-label good">SURVIVAL TACTICS</div>
+          <div class="comp-sec-label good">${t('guide.tactics')}</div>
           <div class="comp-sec-body">${esc(cur.fieldAdvice)}</div>
         </div>
       </div>`;
@@ -144,7 +148,7 @@ export class CompendiumUi {
 
     const groups = (Object.keys(ITEM_FILTER_LABELS) as ItemFilterGroup[]).map((g) => {
       const active = g === this.itemGroup ? 'active' : '';
-      return `<button data-action="set-group" data-group="${g}" class="comp-chip ${active}">${esc(ITEM_FILTER_LABELS[g])}</button>`;
+      return `<button data-action="set-group" data-group="${g}" class="comp-chip ${active}">${esc(t(`guide.filter.${g}`))}</button>`;
     }).join('');
 
     const list = items.map((it) => {
@@ -152,101 +156,66 @@ export class CompendiumUi {
       return `
         <div class="comp-item-row ${sel}" data-action="select-item" data-item="${it.id}">
           <div class="comp-row-meta">
-            <div class="comp-row-name">${esc(it.name)}</div>
-            <div class="comp-row-sub dim">${esc(it.category)} · ${it.weight} kg</div>
+            <div class="comp-row-name">${esc(itemName(it.id))}</div>
+            <div class="comp-row-sub dim">${esc(t(`guide.cat.${it.category}`))} · ${it.weight} kg</div>
           </div>
         </div>`;
     }).join('');
 
     const cur = ITEMS.get(this.selectedItemId) ?? items[0];
-    const detail = cur ? this.renderItemDetail(cur) : '<div class="dim">No matching item found.</div>';
+    const detail = cur ? this.renderItemDetail(cur) : `<div class="dim">${t('guide.noItem')}</div>`;
 
     return `
       <div class="comp-items-wrap">
         <div class="comp-filter-bar">
-          <input type="text" class="comp-search-input" placeholder="Search items by name or description..." value="${esc(this.searchQuery)}" />
+          <input type="text" class="comp-search-input" placeholder="${t('guide.search')}" value="${esc(this.searchQuery)}" />
           <div class="comp-chips">${groups}</div>
         </div>
         <div class="comp-split">
-          <div class="comp-list-col">${list || '<div class="dim padding">No items match your search.</div>'}</div>
+          <div class="comp-list-col">${list || `<div class="dim padding">${t('guide.noMatch')}</div>`}</div>
           <div class="comp-detail-col">${detail}</div>
         </div>
       </div>`;
   }
 
   private renderItemDetail(item: ItemDef): string {
-    const stats: string[] = [];
-    stats.push(`<div class="comp-stat-box"><span class="dim">Category:</span> <b>${esc(item.category)}</b></div>`);
-    stats.push(`<div class="comp-stat-box"><span class="dim">Weight:</span> <b>${item.weight} kg</b></div>`);
-    stats.push(`<div class="comp-stat-box"><span class="dim">Barter Value:</span> <b>$${item.value}</b></div>`);
-
+    const stats: string[] = [stat('guide.i.category', esc(t(`guide.cat.${item.category}`))), stat('guide.i.weight', `${item.weight} kg`), stat('guide.i.value', `$${item.value}`)];
     if (item.weapon) {
       const w = item.weapon;
-      stats.push(`<div class="comp-stat-box"><span class="dim">Weapon Kind:</span> <b>${w.kind}</b></div>`);
-      stats.push(`<div class="comp-stat-box"><span class="dim">Base Damage:</span> <b>${w.damage.toFixed(2)}</b></div>`);
-      stats.push(`<div class="comp-stat-box"><span class="dim">Reach / Range:</span> <b>${w.range.toFixed(1)} tiles</b></div>`);
-      stats.push(`<div class="comp-stat-box"><span class="dim">Swing Time:</span> <b>${w.swingTime.toFixed(2)}s</b></div>`);
-      stats.push(`<div class="comp-stat-box"><span class="dim">Knockdown:</span> <b>${Math.round(w.knockdown * 100)}%</b></div>`);
-      stats.push(`<div class="comp-stat-box"><span class="dim">Sound Radius:</span> <b>${w.soundRadius} tiles</b></div>`);
-      if (w.magazine) stats.push(`<div class="comp-stat-box"><span class="dim">Magazine:</span> <b>${w.magazine} rounds (${w.ammoItem})</b></div>`);
-      if (item.maxCondition) stats.push(`<div class="comp-stat-box"><span class="dim">Durability:</span> <b>${item.maxCondition} hits</b></div>`);
+      stats.push(stat('guide.i.kind', t(`guide.kind.${w.kind}`)), stat('guide.i.damage', w.damage.toFixed(2)), stat('guide.i.range', t('guide.tiles', { n: w.range.toFixed(1) })),
+        stat('guide.i.swing', `${w.swingTime.toFixed(2)}s`), stat('guide.i.knockdown', `${Math.round(w.knockdown * 100)}%`), stat('guide.i.sound', t('guide.tiles', { n: w.soundRadius })));
+      if (w.magazine) stats.push(stat('guide.i.magazine', t('guide.i.rounds', { n: w.magazine, ammo: esc(itemName(w.ammoItem ?? '')) })));
+      if (item.maxCondition) stats.push(stat('guide.i.durability', t('guide.i.hits', { n: item.maxCondition })));
     }
-
     if (item.wear) {
       const ws = item.wear;
-      stats.push(`<div class="comp-stat-box"><span class="dim">Worn Slot:</span> <b>${ws.slot}</b></div>`);
-      stats.push(`<div class="comp-stat-box"><span class="dim">Bite Defense:</span> <b>${Math.round(ws.bite * 100)}%</b></div>`);
-      stats.push(`<div class="comp-stat-box"><span class="dim">Scratch Defense:</span> <b>${Math.round(ws.scratch * 100)}%</b></div>`);
-      stats.push(`<div class="comp-stat-box"><span class="dim">Covers:</span> <b>${ws.covers.join(', ')}</b></div>`);
-      if (ws.capacity) stats.push(`<div class="comp-stat-box"><span class="dim">Capacity Bonus:</span> <b>+${ws.capacity} kg</b></div>`);
-      if (ws.insulation) stats.push(`<div class="comp-stat-box"><span class="dim">Insulation:</span> <b>+${ws.insulation.toFixed(1)}</b></div>`);
-      if (ws.waterproof) stats.push(`<div class="comp-stat-box"><span class="dim">Waterproof:</span> <b>Yes</b></div>`);
+      stats.push(stat('guide.i.slot', t(`slotName.${ws.slot}`)), stat('guide.i.bite', `${Math.round(ws.bite * 100)}%`), stat('guide.i.scratch', `${Math.round(ws.scratch * 100)}%`),
+        stat('guide.i.covers', ws.covers.map((r) => t(`body.region.${r}.name`)).join(', ')));
+      if (ws.capacity) stats.push(stat('guide.i.capacity', `+${ws.capacity} kg`));
+      if (ws.insulation) stats.push(stat('guide.i.insulation', `+${ws.insulation.toFixed(1)}`));
+      if (ws.waterproof) stats.push(stat('guide.i.waterproof', t('guide.yes')));
     }
-
     if (item.food) {
       const f = item.food;
-      stats.push(`<div class="comp-stat-box"><span class="dim">Hunger Relief:</span> <b>${Math.abs(f.hunger)}</b></div>`);
-      stats.push(`<div class="comp-stat-box"><span class="dim">Thirst Relief:</span> <b>${f.thirst < 0 ? Math.abs(f.thirst) : `+${f.thirst} (Drying)`}</b></div>`);
-      if (item.perishable) stats.push(`<div class="comp-stat-box"><span class="dim">Spoilage:</span> <b>Fresh for ${item.perishable.freshHours}h · Rots in ${item.perishable.rotHours}h</b></div>`);
-      if (item.needsOpener) stats.push(`<div class="comp-stat-box warnc"><span class="dim">Opener:</span> <b>Can Opener or Knife Required</b></div>`);
+      stats.push(stat('guide.i.hunger', String(Math.abs(f.hunger))), stat('guide.i.thirst', f.thirst < 0 ? String(Math.abs(f.thirst)) : t('guide.i.drying', { n: f.thirst })));
+      if (item.perishable) stats.push(stat('guide.i.spoilage', t('guide.i.spoilValue', { fresh: item.perishable.freshHours, rot: item.perishable.rotHours })));
+      if (item.needsOpener) stats.push(stat('guide.i.opener', t('guide.i.openerValue'), ' warnc'));
     }
-
-    if (item.medical) stats.push(`<div class="comp-stat-box good"><span class="dim">Medical Role:</span> <b>${esc(item.medical)}</b></div>`);
+    if (item.medical) stats.push(stat('guide.i.medical', esc(t(`guide.med.${item.medical}`)), ' good'));
 
     return `
       <div class="comp-detail-card">
         <div class="comp-detail-header">
-          <h2>${esc(item.name)}</h2>
+          <h2>${esc(itemName(item.id))}</h2>
           <div class="dim small">${esc(item.id)}</div>
         </div>
-        <div class="comp-description">${esc(item.description)}</div>
+        <div class="comp-description">${esc(itemDesc(item.id))}</div>
         <div class="comp-stats-grid">${stats.join('')}</div>
       </div>`;
   }
 
   private renderSurvival(): string {
-    return `
-      <div class="comp-protocols">
-        <div class="protocol-card">
-          <h3>⚔️ Tactical Combat & Defense</h3>
-          <p><b>Melee:</b> Right Mouse Button enters aim stance (slows pace, narrows view, settles strikes). Left-Click swings. Attacks cost endurance (heavier weapons exhaust faster).</p>
-          <p><b>Knockdown & Ground Stomp:</b> Press <kbd>Space</kbd> within 1.25 tiles to shove zombies. When prone, press <kbd>Space</kbd> over their head for a lethal 3.0× Head Stomp.</p>
-          <p><b>Gunfire Acoustics:</b> 9mm shots carry 80 tiles; Shotguns carry 120 tiles. Gunfire pulls off-screen hordes to the nearest street within 30 seconds.</p>
-        </div>
-
-        <div class="protocol-card">
-          <h3>🩹 Field Medicine & Anatomical Trauma</h3>
-          <p><b>Neck Bleeds:</b> Neck lacerations drain blood at 1.75 HP/s and bleed out in under 60 seconds without immediate bandaging in the <kbd>H</kbd> menu.</p>
-          <p><b>Deep Wounds & Fractures:</b> Deep wounds require a <code>Suture Needle</code> to halt deep hemorrhage. Bone fractures require a <code>Splint</code> to allow sprinting and restore speed.</p>
-          <p><b>Bandage Hygiene:</b> Bandages turn dirty after 2 game hours, doubling bleed and slowing recovery. Remove and disinfect to prevent sepsis.</p>
-        </div>
-
-        <div class="protocol-card">
-          <h3>👣 Acoustics, Stealth & Fortification</h3>
-          <p><b>Sound Radii:</b> Sneak: 2 tiles · Walk: 5 tiles · Sprint: 12 tiles · Window Smash: 25 tiles · Barricade Hammering: 18 tiles.</p>
-          <p><b>Barricades (<kbd>B</kbd>):</b> Hammer + 2 Nails + 1 Plank adds 25 HP per board (up to 4 boards / 100 HP). 2+ boards block zombie vision into the safehouse.</p>
-          <p><b>Vehicles:</b> Cars provide mobile shelter, storage, and ramming power. Maintain battery charge and refuel with gasoline cans.</p>
-        </div>
-      </div>`;
+    const card = (k: string, icon: string): string => `<div class="protocol-card"><h3>${icon} ${t(`guide.proto.${k}.title`)}</h3>${t(`guide.proto.${k}.body`)}</div>`;
+    return `<div class="comp-protocols">${card('combat', '⚔️')}${card('medicine', '🩹')}${card('stealth', '👣')}</div>`;
   }
 }

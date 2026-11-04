@@ -1,4 +1,5 @@
 import type { DragPayload, DragZone, DropTarget } from './inv_sort';
+import { t } from '../../i18n';
 
 /**
  * HTML5 drag-and-drop for the inventory panel. Rows carry
@@ -27,7 +28,7 @@ function zoneAt(t: EventTarget | null): HTMLElement | null {
 
 /** Ask for a part of a stack; null = cancelled. */
 function askCount(max: number): number | null {
-  const raw = window.prompt(`How many? (1–${max})`, String(Math.max(1, Math.floor(max / 2))));
+  const raw = window.prompt(t('inv.howMany', { max }), String(Math.max(1, Math.floor(max / 2))));
   if (raw === null) return null;
   const n = Math.floor(Number(raw));
   return Number.isFinite(n) && n >= 1 ? Math.min(max, n) : null;

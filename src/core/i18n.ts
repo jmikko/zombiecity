@@ -175,12 +175,17 @@ export function extraKeys(locale: string): string[] {
   return Object.keys(tables.get(locale) ?? {}).filter((k) => !(k in en)).sort();
 }
 
-/** Literal keys (`t('a.b')`, `tk('a.b')`) and dynamic prefixes (`t(\`a.${x}\`)` → 'a.') in source code. */
+/**
+ * Keys a source file may use: every quoted dotted literal (`'menu.newGame'`, also inside
+ * `t(cond ? 'a.b' : 'a.c')` or `tk('a.b')`) and the static prefix of dynamic lookups
+ * (`t(\`menu.mode.${id}.name\`)` → 'menu.mode.'). Heuristic by design: stray dotted
+ * literals that are not keys are harmless.
+ */
 export function scanKeyUsage(source: string): { keys: string[]; prefixes: string[] } {
   const keys = new Set<string>();
   const prefixes = new Set<string>();
-  for (const m of source.matchAll(/\bt[k]?\(\s*['"]([\w.\-]+)['"]/g)) keys.add(m[1] as string);
-  for (const m of source.matchAll(/\bt[k]?\(\s*`([\w.\-]*)\$\{/g)) prefixes.add(m[1] as string);
+  for (const m of source.matchAll(/['"]([a-z][\w-]*(?:\.[\w-]+)+)['"]/g)) keys.add(m[1] as string);
+  for (const m of source.matchAll(/\b(?:t|tk|tOr)\(\s*`([\w.\-]*)\$\{/g)) prefixes.add(m[1] as string);
   return { keys: [...keys], prefixes: [...prefixes] };
 }
 

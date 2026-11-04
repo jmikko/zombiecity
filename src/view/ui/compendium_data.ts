@@ -1,6 +1,7 @@
 import { ZOMBIES, type ZombieType, type ZombieDef } from '../../data/zombies_registry';
 import { ITEMS } from '../../data/items_registry';
 import type { ItemDef } from '../../data/item_types';
+import { itemName, itemDesc, tOr } from '../../i18n';
 
 /**
  * Tactical knowledge & field data for the Field Guide & Survival Almanac.
@@ -91,10 +92,14 @@ export const ZOMBIE_LORE: Record<ZombieType, Omit<ZombieFieldGuide, 'def'>> = {
   },
 };
 
+/** Guide entry with its texts in the active language (`data.zlore.<type>.<field>`, English fallback). */
 export function getZombieGuide(type: ZombieType): ZombieFieldGuide {
+  const lore = ZOMBIE_LORE[type];
+  const tr = (f: 'threatLabel' | 'tacticalRole' | 'primaryThreat' | 'fieldAdvice'): string => tOr(`data.zlore.${type}.${f}`, lore[f]);
   return {
     def: ZOMBIES[type],
-    ...ZOMBIE_LORE[type],
+    ...lore,
+    threatLabel: tr('threatLabel'), tacticalRole: tr('tacticalRole'), primaryThreat: tr('primaryThreat'), fieldAdvice: tr('fieldAdvice'),
   };
 }
 
@@ -129,7 +134,7 @@ export function matchesGroup(item: ItemDef, group: ItemFilterGroup): boolean {
 }
 
 export function getAllItemsList(): ItemDef[] {
-  return Array.from(ITEMS.values()).sort((a, b) => a.name.localeCompare(b.name));
+  return Array.from(ITEMS.values()).sort((a, b) => itemName(a.id).localeCompare(itemName(b.id)));
 }
 
 export function searchItems(query: string, group: ItemFilterGroup): ItemDef[] {
@@ -137,6 +142,6 @@ export function searchItems(query: string, group: ItemFilterGroup): ItemDef[] {
   return getAllItemsList().filter((it) => {
     if (!matchesGroup(it, group)) return false;
     if (!q) return true;
-    return it.name.toLowerCase().includes(q) || it.description.toLowerCase().includes(q) || it.id.toLowerCase().includes(q);
+    return itemName(it.id).toLowerCase().includes(q) || itemDesc(it.id).toLowerCase().includes(q) || it.id.toLowerCase().includes(q);
   });
 }

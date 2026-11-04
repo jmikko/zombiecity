@@ -5,11 +5,13 @@ import { region, effectiveBleed, totalBleed, isBleeding, type MedicalAction, REG
 import { injuredArms, meleeSpeedMult, aimScatterMult, moveSpeedMult, canSprint } from '../../sim/entities/body_penalties';
 import { countOf } from '../../sim/entities/inventory';
 import { regionCoverage, type Coverage } from '../../sim/entities/item_info';
-import { ITEMS } from '../../data/items_registry';
 import { conditionBar } from './item_rows';
 import { el, esc, setHtml, onAction, bar } from './dom';
 import { REGION_METADATA, renderMannequinSvg } from './body_silhouette';
 import { woundInfectionTags, medicineSection } from './medicine_view';
+import { t, itemName } from '../../i18n';
+
+const regionText = (id: BodyRegionId, f: 'name' | 'sub' | 'role'): string => t(`body.region.${id}.${f}`);
 
 /** H: anatomical inspection & field medical treatment workstation. */
 
@@ -18,32 +20,32 @@ function describeWound(w: Wound): string {
   const tags: string[] = [];
   if (bleed > 0) tags.push(`<span class="badge bad pulse">🩸 -${bleed.toFixed(2)} HP/s</span>`);
   if (w.isBandaged) {
-    tags.push(w.bandageDirty ? '<span class="badge warn">⚠️ Dirty Dressing</span>' : '<span class="badge good">🩹 Bandaged</span>');
+    tags.push(w.bandageDirty ? `<span class="badge warn">⚠️ ${t('body.tag.dirty')}</span>` : `<span class="badge good">🩹 ${t('body.tag.bandaged')}</span>`);
   } else if (w.type !== 'FRACTURE') {
-    tags.push('<span class="badge bad">Untreated</span>');
+    tags.push(`<span class="badge bad">${t('body.tag.untreated')}</span>`);
   }
-  if (w.isStitched) tags.push('<span class="badge good">🪡 Stitched</span>');
-  else if (w.type === 'DEEP_WOUND') tags.push('<span class="badge warn">Needs Suture</span>');
-  if (w.isSplinted) tags.push('<span class="badge good">🪵 Splinted</span>');
-  else if (w.type === 'FRACTURE') tags.push('<span class="badge bad">Needs Splint</span>');
-  if (w.isDisinfected) tags.push('<span class="badge good">🧪 Sterilized</span>');
-  if (w.causesZombieInfection) tags.push('<span class="badge bad blink">☣ Biohazard</span>');
+  if (w.isStitched) tags.push(`<span class="badge good">🪡 ${t('body.tag.stitched')}</span>`);
+  else if (w.type === 'DEEP_WOUND') tags.push(`<span class="badge warn">${t('body.tag.needsSuture')}</span>`);
+  if (w.isSplinted) tags.push(`<span class="badge good">🪵 ${t('body.tag.splinted')}</span>`);
+  else if (w.type === 'FRACTURE') tags.push(`<span class="badge bad">${t('body.tag.needsSplint')}</span>`);
+  if (w.isDisinfected) tags.push(`<span class="badge good">🧪 ${t('body.tag.sterilized')}</span>`);
+  if (w.causesZombieInfection) tags.push(`<span class="badge bad blink">☣ ${t('body.tag.biohazard')}</span>`);
   tags.push(...woundInfectionTags(w));
 
   const h = Math.max(0, w.healRemaining / 3600);
-  const typeName = w.type.replace('_', ' ').toLowerCase();
+  const typeName = t(`body.wound.${w.type}`);
   return `
     <div class="wound-card">
       <div class="wound-head">
         <span class="wound-type">${esc(typeName)}</span>
-        <span class="wound-time dim">~${h.toFixed(1)}h left</span>
+        <span class="wound-time dim">${t('body.timeLeft', { h: h.toFixed(1) })}</span>
       </div>
       <div class="wound-tags">${tags.join(' ')}</div>
     </div>`;
 }
 
 function coverLine(c: Coverage): string {
-  const name = ITEMS.get(c.stack.itemId)?.name ?? c.stack.itemId;
+  const name = itemName(c.stack.itemId);
   return `
     <div class="cover-card">
       <div class="cover-info">
@@ -51,8 +53,8 @@ function coverLine(c: Coverage): string {
         ${conditionBar(c.condition)}
       </div>
       <div class="cover-stats dim">
-        <span>Bite <b>${Math.round(c.bite * 100)}%</b></span> · 
-        <span>Scratch <b>${Math.round(c.scratch * 100)}%</b></span>
+        <span>${t('body.bite')} <b>${Math.round(c.bite * 100)}%</b></span> · 
+        <span>${t('body.scratch')} <b>${Math.round(c.scratch * 100)}%</b></span>
       </div>
     </div>`;
 }
@@ -117,54 +119,53 @@ export class BodyDiagramUi {
     };
 
     const painPillBtn = painkillerCount > 0 && body.painkillerTimer <= 0 && v.pain > 10
-      ? `<button data-action="use-painkillers" class="pain-btn" title="Dulls pain for 4 hours">💊 Take Painkillers (${painkillerCount})</button>`
+      ? `<button data-action="use-painkillers" class="pain-btn" title="${t('body.painTip')}">💊 ${t('body.takePainkillers', { n: painkillerCount })}</button>`
       : '';
 
     const busy = p.action?.kind === 'MEDICAL'
-      ? `<div class="action-busy"><span class="busy-dot"></span> Performing medical treatment…</div>`
+      ? `<div class="action-busy"><span class="busy-dot"></span> ${t('body.busy')}</div>`
       : '';
 
     const overallHealthCls = body.health > 75 ? 'good' : body.health > 40 ? 'warnc' : 'bad';
-    const statusText = body.health >= 100 ? 'Optimal' : body.health > 70 ? 'Stable' : body.health > 35 ? 'Severe Trauma' : 'Critical Condition';
+    const statusText = t(body.health >= 100 ? 'body.status.optimal' : body.health > 70 ? 'body.status.stable' : body.health > 35 ? 'body.status.severe' : 'body.status.critical');
 
     // Region pill mini-selector for accessibility
     const selectorPills = REGION_ORDER.map((id) => {
       const isSel = id === this.selected;
       const reg = region(body, id);
-      const m = REGION_METADATA[id];
       const hasBleed = reg.wounds.some((w) => effectiveBleed(w) > 0);
       const pillCls = ['reg-pill', isSel ? 'active' : '', hasBleed ? 'bleed' : reg.wounds.length ? 'hurt' : ''].filter(Boolean).join(' ');
-      return `<button data-action="select" data-region="${id}" class="${pillCls}">${esc(m.name)}${reg.wounds.length ? ` <b class="badge-dot"></b>` : ''}</button>`;
+      return `<button data-action="select" data-region="${id}" class="${pillCls}">${esc(regionText(id, 'name'))}${reg.wounds.length ? ` <b class="badge-dot"></b>` : ''}</button>`;
     }).join('');
 
     setHtml(this.root, `
       <div class="panel-head medical-head">
         <div class="head-title">
           <span class="heart-pulse">❤️</span>
-          <span class="head-text">Medical Status — <b class="${overallHealthCls}">${body.health.toFixed(0)}%</b> <span class="status-badge ${overallHealthCls}">${statusText}</span></span>
+          <span class="head-text">${t('body.title')} — <b class="${overallHealthCls}">${body.health.toFixed(0)}%</b> <span class="status-badge ${overallHealthCls}">${statusText}</span></span>
         </div>
         <div class="head-actions">
           ${painPillBtn}
-          <button data-action="close" class="close-btn" title="Close (H / Esc)">✕</button>
+          <button data-action="close" class="close-btn" title="${t('body.closeTip')}">✕</button>
         </div>
       </div>
 
       <div class="bio-banner">
         <div class="bio-metric">
-          <span class="bio-label">Hemorrhage</span>
-          <span class="bio-val ${bleeding ? 'bad pulse' : 'good'}">${bleeding ? `-${totalBleed(body).toFixed(2)}/s` : 'None'}</span>
+          <span class="bio-label">${t('body.hemorrhage')}</span>
+          <span class="bio-val ${bleeding ? 'bad pulse' : 'good'}">${bleeding ? `-${totalBleed(body).toFixed(2)}/s` : t('body.none')}</span>
         </div>
         <div class="bio-metric">
-          <span class="bio-label">Systemic Pain</span>
-          <span class="bio-val ${v.pain > 40 ? 'bad' : v.pain > 10 ? 'warnc' : 'good'}">${Math.round(v.pain)}%${body.painkillerTimer > 0 ? ` (Dull)` : ''}</span>
+          <span class="bio-label">${t('body.pain')}</span>
+          <span class="bio-val ${v.pain > 40 ? 'bad' : v.pain > 10 ? 'warnc' : 'good'}">${Math.round(v.pain)}%${body.painkillerTimer > 0 ? ` ${t('body.dull')}` : ''}</span>
         </div>
         <div class="bio-metric">
-          <span class="bio-label">Zombie Infection</span>
-          <span class="bio-val ${body.zombieInfected ? 'bad blink' : 'good'}">${body.zombieInfected ? 'POSITIVE ☣' : 'Clear'}</span>
+          <span class="bio-label">${t('body.infection')}</span>
+          <span class="bio-val ${body.zombieInfected ? 'bad blink' : 'good'}">${body.zombieInfected ? t('body.positive') : t('body.clear')}</span>
         </div>
         <div class="bio-metric">
-          <span class="bio-label">Locomotion</span>
-          <span class="bio-val ${canSprint(body) ? 'good' : 'bad'}">${canSprint(body) ? 'Sprint OK' : 'No Sprint'}</span>
+          <span class="bio-label">${t('body.locomotion')}</span>
+          <span class="bio-val ${canSprint(body) ? 'good' : 'bad'}">${canSprint(body) ? t('body.sprintOk') : t('body.noSprint')}</span>
         </div>
       </div>
 
@@ -174,16 +175,16 @@ export class BodyDiagramUi {
             ${renderMannequinSvg(body, p, this.selected)}
           </div>
           <div class="mannequin-controls">
-            <button data-action="cycle-prev" class="cycle-btn">◄ Prev</button>
-            <span class="cycle-hint dim">${esc(meta.name)}</span>
-            <button data-action="cycle-next" class="cycle-btn">Next ►</button>
+            <button data-action="cycle-prev" class="cycle-btn">◄ ${t('body.prev')}</button>
+            <span class="cycle-hint dim">${esc(regionText(meta.id, 'name'))}</span>
+            <button data-action="cycle-next" class="cycle-btn">${t('body.next')} ►</button>
           </div>
           <div class="mannequin-legend">
-            <span class="leg-item"><i class="leg-dot healthy"></i> Healthy</span>
-            <span class="leg-item"><i class="leg-dot bleeding"></i> Bleeding</span>
-            <span class="leg-item"><i class="leg-dot bandaged"></i> Bandaged</span>
-            <span class="leg-item"><i class="leg-dot dirty"></i> Dirty</span>
-            <span class="leg-item"><i class="leg-dot armored"></i> Protected</span>
+            <span class="leg-item"><i class="leg-dot healthy"></i> ${t('body.leg.healthy')}</span>
+            <span class="leg-item"><i class="leg-dot bleeding"></i> ${t('body.leg.bleeding')}</span>
+            <span class="leg-item"><i class="leg-dot bandaged"></i> ${t('body.leg.bandaged')}</span>
+            <span class="leg-item"><i class="leg-dot dirty"></i> ${t('body.leg.dirty')}</span>
+            <span class="leg-item"><i class="leg-dot armored"></i> ${t('body.leg.protected')}</span>
           </div>
           <div class="reg-pills-wrap">${selectorPills}</div>
         </div>
@@ -191,38 +192,38 @@ export class BodyDiagramUi {
         <div class="detail-column">
           <div class="detail-header">
             <div class="detail-title-row">
-              <h3>${esc(meta.name)}</h3>
-              <span class="dim small">${esc(meta.subtitle)}</span>
+              <h3>${esc(regionText(meta.id, 'name'))}</h3>
+              <span class="dim small">${esc(regionText(meta.id, 'sub'))}</span>
             </div>
             <div class="region-hp-bar">
-              ${bar('Integrity', r.hp, 100, r.hp > 70 ? 'var(--sev-ok, #4ade80)' : r.hp > 35 ? 'var(--sev-mid, #f59e0b)' : 'var(--sev-bad, #ef4444)')}
+              ${bar(t('body.integrity'), r.hp, 100, r.hp > 70 ? 'var(--sev-ok, #4ade80)' : r.hp > 35 ? 'var(--sev-mid, #f59e0b)' : 'var(--sev-bad, #ef4444)')}
             </div>
-            <div class="clinical-role dim">${esc(meta.clinicalRole)}</div>
+            <div class="clinical-role dim">${esc(regionText(meta.id, 'role'))}</div>
           </div>
 
           <div class="detail-section">
-            <div class="section-title">TRAUMA & WOUNDS (${r.wounds.length})</div>
+            <div class="section-title">${t('body.wounds', { n: r.wounds.length })}</div>
             <div class="wounds-list">
-              ${r.wounds.length ? r.wounds.map(describeWound).join('') : '<div class="healthy-notice"><span class="good">✓</span> No injuries in this region. Tissue healthy.</div>'}
+              ${r.wounds.length ? r.wounds.map(describeWound).join('') : `<div class="healthy-notice"><span class="good">✓</span> ${t('body.noWounds')}</div>`}
             </div>
           </div>
 
           <div class="detail-section">
-            <div class="section-title">PROTECTION & ARMOR</div>
+            <div class="section-title">${t('body.protection')}</div>
             <div class="cover-list">
-              ${cover.length ? cover.map(coverLine).join('') : '<div class="unprotected-alert warnc">⚠️ Unprotected — Nothing worn protects this region.</div>'}
+              ${cover.length ? cover.map(coverLine).join('') : `<div class="unprotected-alert warnc">⚠️ ${t('body.unprotected')}</div>`}
             </div>
           </div>
 
           <div class="detail-section">
-            <div class="section-title">FIELD TREATMENTS</div>
+            <div class="section-title">${t('body.treatments')}</div>
             <div class="med-actions-grid">
-              ${medBtn('BANDAGE', '🩹 Bandage', 'Bandage', hasUnbandaged, hasUnbandaged)}
-              ${medBtn('DIRTY_BANDAGE', '🧻 Rag Bandage', 'RippedSheet', hasUnbandaged, false)}
-              ${medBtn('DISINFECT', '🧪 Disinfect', 'Disinfectant', hasUndisinfected, false)}
-              ${medBtn('STITCH', '🪡 Suture', 'SutureNeedle', hasUnstitched, hasUnstitched)}
-              ${medBtn('SPLINT', '🪵 Splint', 'Splint', hasUnsplinted, hasUnsplinted)}
-              ${medBtn('REMOVE_BANDAGE', '✂️ Remove Bandage', null, hasAnyBandage, hasDirty)}
+              ${medBtn('BANDAGE', `🩹 ${t('body.treat.BANDAGE')}`, 'Bandage', hasUnbandaged, hasUnbandaged)}
+              ${medBtn('DIRTY_BANDAGE', `🧻 ${t('body.treat.DIRTY_BANDAGE')}`, 'RippedSheet', hasUnbandaged, false)}
+              ${medBtn('DISINFECT', `🧪 ${t('body.treat.DISINFECT')}`, 'Disinfectant', hasUndisinfected, false)}
+              ${medBtn('STITCH', `🪡 ${t('body.treat.STITCH')}`, 'SutureNeedle', hasUnstitched, hasUnstitched)}
+              ${medBtn('SPLINT', `🪵 ${t('body.treat.SPLINT')}`, 'Splint', hasUnsplinted, hasUnsplinted)}
+              ${medBtn('REMOVE_BANDAGE', `✂️ ${t('body.treat.REMOVE_BANDAGE')}`, null, hasAnyBandage, hasDirty)}
             </div>
             ${busy}
           </div>
@@ -230,10 +231,10 @@ export class BodyDiagramUi {
           ${medicineSection(p)}
 
           <div class="penalties-card">
-            <div class="pen-stat"><span>Melee Swing:</span> <b>×${meleeSpeedMult(body).toFixed(2)}</b></div>
-            <div class="pen-stat"><span>Aim Scatter:</span> <b>×${aimScatterMult(body).toFixed(2)}</b></div>
-            <div class="pen-stat"><span>Movement:</span> <b>×${moveSpeedMult(body).toFixed(2)}</b></div>
-            <div class="pen-stat"><span>Injured Arms:</span> <b>${injuredArms(body)} / 2</b></div>
+            <div class="pen-stat"><span>${t('body.pen.melee')}:</span> <b>×${meleeSpeedMult(body).toFixed(2)}</b></div>
+            <div class="pen-stat"><span>${t('body.pen.aim')}:</span> <b>×${aimScatterMult(body).toFixed(2)}</b></div>
+            <div class="pen-stat"><span>${t('body.pen.move')}:</span> <b>×${moveSpeedMult(body).toFixed(2)}</b></div>
+            <div class="pen-stat"><span>${t('body.pen.arms')}:</span> <b>${injuredArms(body)} / 2</b></div>
           </div>
         </div>
       </div>`);

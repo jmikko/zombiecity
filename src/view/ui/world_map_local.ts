@@ -4,6 +4,7 @@ import { TileFlags } from '../../core/types';
 import { FloorMat } from '../../data/materials';
 import type { MapNote, MapNoiseRecord } from '../../sim/world/map_notes';
 import type { VehicleState } from '../../sim/entities/vehicle';
+import { tOr, vehicleName } from '../../i18n';
 
 export interface MapLandmark {
   x: number;
@@ -13,13 +14,13 @@ export interface MapLandmark {
 }
 
 export const TUTORIAL_LANDMARKS: MapLandmark[] = [
-  { x: 16.5, y: 16.5, label: 'Training Dais', color: '#f0ece2' },
-  { x: 15.5, y: 14.2, label: 'Supply Chest', color: '#e8c050' },
-  { x: 25.5, y: 15.5, label: 'Acoustic Shelter', color: '#88ccff' },
-  { x: 25.5, y: 9.5, label: 'Farming Plot', color: '#8fe08a' },
-  { x: 16.5, y: 22, label: 'Vehicle Fleet', color: '#f0a050' },
-  { x: 20.5, y: 12.2, label: 'Generator', color: '#ffb347' },
-  { x: 20.5, y: 17.8, label: 'Workbench', color: '#c49a45' },
+  { x: 16.5, y: 16.5, label: 'map.lm.dais', color: '#f0ece2' },
+  { x: 15.5, y: 14.2, label: 'map.lm.chest', color: '#e8c050' },
+  { x: 25.5, y: 15.5, label: 'map.lm.shelter', color: '#88ccff' },
+  { x: 25.5, y: 9.5, label: 'map.lm.farm', color: '#8fe08a' },
+  { x: 16.5, y: 22, label: 'map.lm.fleet', color: '#f0a050' },
+  { x: 20.5, y: 12.2, label: 'map.lm.generator', color: '#ffb347' },
+  { x: 20.5, y: 17.8, label: 'map.lm.workbench', color: '#c49a45' },
 ];
 
 const FLOOR_COLORS: Record<number, string> = {
@@ -114,8 +115,7 @@ export function drawLocalVehicles(
     g.fillStyle = '#ffffff';
     g.fillRect(-3, -7, 6, 3);
     g.restore();
-    const name = v.type.replace('_', ' ');
-    label(v.x, v.y, name, col, -18);
+    label(v.x, v.y, vehicleName(v.type), col, -18);
   }
 }
 
@@ -139,7 +139,7 @@ export function drawMapNotes(
     g.beginPath();
     g.arc(mx, my, 2, 0, Math.PI * 2);
     g.fill();
-    label(n.x, n.y, n.text, col, -16);
+    label(n.x, n.y, tOr(`prompt.${n.text}`, n.text), col, -16);
   }
 }
 

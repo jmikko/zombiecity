@@ -46,6 +46,9 @@ export const FI_SIM: Record<string, string> = {
   'prompt.Open': 'Avaa',
   'prompt.Close': 'Sulje',
   'prompt.Search': 'Tutki',
+  'prompt.Survivor Marker': 'Selviytyjän merkki',
+  'prompt.Survivor Note': 'Selviytyjän muistiinpano',
+  'prompt.Range Note': 'Harjoitusalueen merkintä',
 
   'msg.Already fully barricaded (4 planks).': 'Jo täysin barrikadoitu (4 lankkua).',
   'msg.Nothing to barricade.': 'Ei mitään barrikadoitavaa.',

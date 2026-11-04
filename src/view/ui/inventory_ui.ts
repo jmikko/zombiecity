@@ -1,6 +1,5 @@
 import type { Simulation } from '../../sim/sim_loop';
 import type { UiCommand } from '../../sim/intent';
-import { ITEMS } from '../../data/items_registry';
 import { addItem, removeItem, countOf, type ItemStack } from '../../sim/entities/inventory';
 import { carriedWeight, carryCapacity } from '../../sim/entities/wearables';
 import { waterSource } from '../../sim/entities/food';
@@ -28,6 +27,7 @@ import { INV_SORT_KEYS, savePrefs, type InvSortKey, type Prefs } from '../prefs'
 import { orderStacks, planDrop, primaryAction, hotbarSlotForKey, type DragPayload, type DropTarget } from './inv_sort';
 import { attachInventoryDrag } from './inv_drag';
 import { hotbarStrip, putAllBar, takeAllBar, toolbarHtml, weightBar } from './inv_parts';
+import { t, dataText, itemName, structureName, onLocaleChange } from '../../i18n';
 
 /** I: inventory + container looting; T: NPC barter window. Rows drag between lists. */
 export class InventoryUi {
@@ -51,6 +51,7 @@ export class InventoryUi {
     this.headEl = el('div', '', this.root);
     const tools = el('div', 'inv-tools', this.root);
     tools.innerHTML = toolbarHtml(this.sort);
+    onLocaleChange(() => { tools.innerHTML = toolbarHtml(this.sort); (tools.querySelector('input') as HTMLInputElement).value = this.query; });
     this.bodyEl = el('div', '', this.root);
     onAction(this.root, (action, d) => {
       if (action === 'hotbar') this.useHotbar(Number(d.slot));
@@ -227,8 +228,8 @@ export class InventoryUi {
     const now = s.clock.totalSeconds;
     const str = skillLevel(p.skills, 'Strength');
     const order = (items: readonly ItemStack[]): ItemStack[] => orderStacks(items, this.sort, this.query, now);
-    const empty = this.query.trim() ? 'No matching items' : 'Empty';
-    setHtml(this.headEl, `<div class="panel-head"><span>Inventory ${weightBar(carriedWeight(p), carryCapacity(p, str))}</span><button data-action="close">✕</button></div>`);
+    const empty = this.query.trim() ? t('inv.noMatch') : t('inv.empty');
+    setHtml(this.headEl, `<div class="panel-head"><span>${t('inv.title')} ${weightBar(carriedWeight(p), carryCapacity(p, str))}</span><button data-action="close">✕</button></div>`);
     if (this.npcId !== null) {
       const npc = s.npcs.find((n) => n.actor.id === this.npcId);
       if (!npc || !canTrade(s, npc)) { this.close(); return; }
@@ -247,25 +248,25 @@ export class InventoryUi {
     this.reachId = reach && c ? c.id : null;
     const ictx = { reach, stove: canCook(s, p), toilet: !!waterSource(s, p) };
     const mine = rows(order(inv.items), now, p, (st) => playerItemButtons(p, st, ictx), 'inv', empty);
-    const items = reach && c ? `${takeAllBar(c.items)}${putAllBar(p)}${rows(order(c.items), now, p, (st) => btn('take', 'Take', st.itemId, st.count), 'cont', empty)}`
-      : '<div class="dim">Locked: you need the key or to hotwire it.</div>';
+    const items = reach && c ? `${takeAllBar(c.items)}${putAllBar(p)}${rows(order(c.items), now, p, (st) => btn('take', t('inv.take'), st.itemId, st.count), 'cont', empty)}`
+      : `<div class="dim">${t('inv.locked')}</div>`;
     const zone = reach ? ' data-drop="cont"' : '';
-    const theirs = veh && nearVeh ? `<div class="col"${zone}>${renderVehicle(veh, p, s)}<h4>Trunk</h4>${items}</div>`
+    const theirs = veh && nearVeh ? `<div class="col"${zone}>${renderVehicle(veh, p, s)}<h4>${t('inv.trunk')}</h4>${items}</div>`
       : reach && c ? `<div class="col"${zone}><h3>${esc(c.name)}</h3>${items}</div>`
-      : '<div class="col drop-ground" data-drop="ground"><h3>Ground</h3><div class="dim">Drag items here to drop them at your feet.</div></div>';
+      : `<div class="col drop-ground" data-drop="ground"><h3>${t('inv.ground')}</h3><div class="dim">${t('inv.groundHint')}</div></div>`;
     const canCrate = countOf(inv.items, 'Hammer') > 0 && countOf(inv.items, 'WoodenPlank') >= CRATE_PLANKS && countOf(inv.items, 'Nails') >= CRATE_NAILS;
     const molotov = RECIPES.find((r) => r.id === 'MOLOTOV');
-    const craft = `<h4>Craft</h4><div class="buttons">${btn('crate', `Build crate (Hammer, ${CRATE_PLANKS} planks, ${CRATE_NAILS} nails)`, '', 1, canCrate, 'Pick a spot to build it')}` +
-      `${btn('molotov', 'Molotov (bottle + gasoline + rag)', '', 1, !!molotov && canCraft(p, molotov))}` +
-      `${btn('campfire', 'Campfire (2 planks + lighter)', '', 1, countOf(inv.items, 'Lighter') > 0 && countOf(inv.items, 'WoodenPlank') >= 2, 'Pick a spot outdoors')}</div>` +
-      `<div class="buttons">${[...RANGED_RECIPES, ...modRecipes()].map((r) => btn('craft', esc(r.name), r.id, 1, canCraft(p, r), `${r.inputs.map((i) => `${i.count} ${ITEMS.get(i.itemId)?.name ?? i.itemId}`).join(' + ')}${r.bench ? ` · at a ${furnitureByKey(r.bench).name.toLowerCase()}` : ''}`)).join('')}</div>`;
-    const holding = p.equipped ? ` <span class="dim">(holding ${esc(ITEMS.get(p.equipped)?.name ?? '')})</span>` : '';
-    const build = `<h4>Build</h4><div class="buttons">${Object.values(STRUCTURES).map((d) => {
+    const craft = `<h4>${t('inv.craft')}</h4><div class="buttons">${btn('crate', t('inv.crate', { planks: CRATE_PLANKS, nails: CRATE_NAILS }), '', 1, canCrate, t('inv.pickSpot'))}` +
+      `${btn('molotov', t('inv.molotov'), '', 1, !!molotov && canCraft(p, molotov))}` +
+      `${btn('campfire', t('inv.campfire'), '', 1, countOf(inv.items, 'Lighter') > 0 && countOf(inv.items, 'WoodenPlank') >= 2, t('inv.pickOutdoors'))}</div>` +
+      `<div class="buttons">${[...RANGED_RECIPES, ...modRecipes()].map((r) => btn('craft', esc(dataText('recipes', r.id, 'name', r.name)), r.id, 1, canCraft(p, r), `${r.inputs.map((i) => `${i.count} ${itemName(i.itemId)}`).join(' + ')}${r.bench ? ` · ${t('inv.atBench', { bench: furnitureByKey(r.bench).name.toLowerCase() })}` : ''}`)).join('')}</div>`;
+    const holding = p.equipped ? ` <span class="dim">${t('inv.holding', { item: esc(itemName(p.equipped)) })}</span>` : '';
+    const build = `<h4>${t('inv.build')}</h4><div class="buttons">${Object.values(STRUCTURES).map((d) => {
       const why = structureShortfall(p, d.id);
-      const cost = d.materials.map((m) => `${m.count} ${ITEMS.get(m.itemId)?.name ?? m.itemId}`).join(', ');
-      return btn('build', esc(d.name), d.id, 1, !why, `${d.requiresTool} · ${cost} · Carpentry ${d.skillLevel}${why ? ` — ${why}` : ''}`);
+      const cost = d.materials.map((m) => `${m.count} ${itemName(m.itemId)}`).join(', ');
+      return btn('build', esc(structureName(d.id)), d.id, 1, !why, `${itemName(d.requiresTool)} · ${cost} · ${t('inv.carpentryLevel', { n: d.skillLevel })}${why ? ` — ${why}` : ''}`);
     }).join('')}</div>`;
-    setHtml(this.bodyEl, `<div class="cols"><div class="col" data-drop="inv"><h3>You${holding}</h3>${hotbarStrip(p)}${mine}${wornSection(p)}${craft}${escapeButtons(s, p)}${build}</div>${theirs}</div>`);
+    setHtml(this.bodyEl, `<div class="cols"><div class="col" data-drop="inv"><h3>${t('inv.you')}${holding}</h3>${hotbarStrip(p)}${mine}${wornSection(p)}${craft}${escapeButtons(s, p)}${build}</div>${theirs}</div>`);
   }
 }
 

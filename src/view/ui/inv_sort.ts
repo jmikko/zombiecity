@@ -5,6 +5,7 @@ import type { UiCommand } from '../../sim/intent';
 import type { ItemStack } from '../../sim/entities/inventory';
 import { ITEM_GROUPS, itemGroup } from '../../sim/entities/inventory_commands';
 import type { InvSortKey } from '../prefs';
+import { itemName } from '../../i18n';
 
 /**
  * PURE inventory-list logic for the I panel (no DOM): sorting, text filter,
@@ -15,7 +16,7 @@ export const SORT_LABELS: Record<InvSortKey, string> = {
   none: 'As picked up', name: 'Name', category: 'Category', weight: 'Weight', value: 'Value', freshness: 'Freshness',
 };
 
-const nameOf = (id: string): string => ITEMS.get(id)?.name ?? id;
+const nameOf = (id: string): string => itemName(id);
 
 /** Game hours until the stack rots (negative once rotten); Infinity when it never spoils. */
 function hoursToRot(s: ItemStack, now: number): number {

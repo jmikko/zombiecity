@@ -7,6 +7,7 @@ import { formatTime } from '../../core/clock';
 import { fmtSurvived } from './menu_ui';
 import { el, esc, setHtml, onAction } from './dom';
 import { factionJournalHtml } from './faction_view';
+import { t, dataText } from '../../i18n';
 
 /** J: journal — current objective, campaign log, field guide and the run so far. */
 export class JournalUi {
@@ -33,22 +34,21 @@ export class JournalUi {
     const s = sim.state;
     const obj = campaignObjective(s);
     const st = s.stats;
-    const where = s.mapKind === 'county' ? countyPlan(s.seed).name : s.mapKind === 'neighborhood' ? 'The neighbourhood' : 'Test house';
-    const story = (s.story?.log ?? []).slice(-12).reverse().map((e) => `<div class="entry"><span class="dim">${esc(formatTime({ totalSeconds: e.t }))} · ${e.kind === 'BROADCAST' ? 'broadcast' : 'note'}</span> ${esc(e.text)}</div>`).join('');
+    const where = s.mapKind === 'county' ? countyPlan(s.seed).name : s.mapKind === 'neighborhood' ? t('journal.neighbourhood') : t('menu.mapTest');
+    const story = (s.story?.log ?? []).slice(-12).reverse().map((e) => `<div class="entry"><span class="dim">${esc(formatTime({ totalSeconds: e.t }))} · ${e.kind === 'BROADCAST' ? t('journal.broadcast') : t('journal.note')}</span> ${esc(e.text)}</div>`).join('');
     const log = s.campaign ? [...s.campaign.log].reverse().map((e) => `<div class="entry"><span class="dim">${esc(formatTime({ totalSeconds: e.t }))}</span> ${esc(e.text)}</div>`).join('') : '';
-    setHtml(this.root, `<div class="panel-head"><span>Journal — ${esc(where)}</span><button data-action="close">✕</button></div>
-      <div style="margin-bottom:8px"><button data-action="open-guide" style="width:100%;padding:6px;font-weight:600;background:#242a36;border-color:#4a5870">📖 Consult Field Guide: Bestiary & Items (U)</button></div>
-      ${obj ? `<h3>Objective</h3><div class="objective"><b>${esc(obj.title)}</b><div class="dim">${esc(obj.detail)}</div></div>` : '<h3>Sandbox</h3><div class="dim">No rescue is coming. Survive as long as you can.</div>'}
-      ${log ? `<h3>Log</h3>${log}` : ''}
-      ${story ? `<h3>Notes &amp; broadcasts</h3>${story}` : ''}
+    const row = (k: string, v: string): string => `<tr><td class="dim">${t(k)}</td><td>${v}</td></tr>`;
+    setHtml(this.root, `<div class="panel-head"><span>${t('journal.title', { where: esc(where) })}</span><button data-action="close">✕</button></div>
+      <div style="margin-bottom:8px"><button data-action="open-guide" style="width:100%;padding:6px;font-weight:600;background:#242a36;border-color:#4a5870">📖 ${t('journal.openGuide')}</button></div>
+      ${obj ? `<h3>${t('journal.objective')}</h3><div class="objective"><b>${esc(obj.title)}</b><div class="dim">${esc(obj.detail)}</div></div>` : `<h3>${t('menu.mode.SANDBOX.name')}</h3><div class="dim">${t('journal.noRescue')}</div>`}
+      ${log ? `<h3>${t('journal.log')}</h3>${log}` : ''}
+      ${story ? `<h3>${t('journal.notes')}</h3>${story}` : ''}
       ${factionJournalHtml(s)}
-      <h3>This run</h3><table class="records">
-        <tr><td class="dim">Survived</td><td>${fmtSurvived(survivedSeconds(s))}</td></tr>
-        <tr><td class="dim">Zombies killed</td><td>${st.kills}</td></tr>
-        <tr><td class="dim">Distance walked</td><td>${(st.distance / 1000).toFixed(2)} km</td></tr>
-        <tr><td class="dim">Containers searched</td><td>${st.containersSearched}</td></tr>
-        <tr><td class="dim">Wounds taken</td><td>${st.wounds} (${st.bites} bites)</td></tr>
-        <tr><td class="dim">Difficulty</td><td>${esc(difficultyOf(s.settings).name)}${s.settings.livingWorld ? ' · living world' : ''}</td></tr>
+      <h3>${t('journal.thisRun')}</h3><table class="records">
+        ${row('stats.survived', fmtSurvived(survivedSeconds(s)))}${row('stats.kills', String(st.kills))}
+        ${row('stats.distance', `${(st.distance / 1000).toFixed(2)} km`)}${row('stats.containers', String(st.containersSearched))}
+        ${row('stats.wounds', t('stats.woundsValue', { wounds: st.wounds, bites: st.bites }))}
+        ${row('stats.difficulty', `${esc(dataText('diff', s.settings.difficulty, 'name', difficultyOf(s.settings).name))}${s.settings.livingWorld ? ` · ${t('stats.livingWorld')}` : ''}`)}
       </table>`);
   }
 }
