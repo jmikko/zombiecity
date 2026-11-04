@@ -7,6 +7,7 @@ import { viewLevel } from './actor';
 import { normalize } from '../../core/vec';
 import { spawnZombie, spawnTutorialSurvivor } from '../spawn_entities';
 import { setTutorialStep, advanceTutorialStep, prevTutorialStep } from '../tutorial';
+import { spawnTutorialDog } from '../tutorial_dog';
 
 /** Tutorial / training-range UI commands; false when `cmd` belongs elsewhere. */
 export function applyTutorialCommand(ctx: SimContext, p: PlayerState, cmd: UiCommand): boolean {
@@ -30,6 +31,11 @@ export function applyTutorialCommand(ctx: SimContext, p: PlayerState, cmd: UiCom
     case 'SPAWN_TUTORIAL_SURVIVOR': {
       const n = spawnTutorialSurvivor(ctx.state);
       message(ctx, n ? `${n.name} wanders over. Press T to trade or recruit.` : 'No free spot nearby for a survivor.', n ? 'info' : 'warn');
+      return true;
+    }
+    case 'SPAWN_TUTORIAL_DOG': {
+      if (countOf(p.inventory.items, 'DogFood') < 4) addItem(p.inventory.items, 'DogFood', 4 - countOf(p.inventory.items, 'DogFood'));
+      message(ctx, spawnTutorialDog(ctx.state), 'info');
       return true;
     }
     case 'INSPECT_HEALTH':

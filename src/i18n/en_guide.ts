@@ -86,7 +86,7 @@ export const EN_GUIDE: Record<string, string> = {
   'tut.btn.survivor': 'Spawn Friendly Survivor', 'tut.btn.voice': 'Play 3D Voice', 'tut.btn.dummy': 'Spawn Stationary Dummy',
   'tut.btn.pursuer': 'Spawn Pursuing Threat', 'tut.btn.clearAll': 'Clear All Zombies', 'tut.btn.plumb': 'Plumb Facing Sink',
   'tut.btn.fill': 'Fill Bottles at Sink', 'tut.btn.solar': 'Install Solar Panel', 'tut.btn.wire': 'Lay Copper Wire Node',
-  'tut.btn.power': 'Take Plumbing & Power Supplies',
+  'tut.btn.power': 'Take Plumbing & Power Supplies', 'tut.btn.dog': 'Call a Stray Dog (and take Dog Food)',
   'tut.dir.AHEAD': 'Ahead (Top of screen — Crisp)', 'tut.dir.RIGHT': 'Right (East)', 'tut.dir.BEHIND': 'Behind (Bottom of screen — Muffled)',
   'tut.dir.LEFT': 'Left (West)', 'tut.dir.WALL': 'Behind Test Wall (Occluded)',
   'tut.tip.SHAMBLER': 'Hollow, dragging moan. Standard slow rotter.',

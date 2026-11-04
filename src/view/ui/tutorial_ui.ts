@@ -134,6 +134,7 @@ export class TutorialRangeUi {
         case 'spawn-pursuer': this.send({ type: 'SPAWN_TUTORIAL_ZOMBIE', zombieType: this.selectedType, offset: off, mode: 'PURSUE' }); break;
         case 'clear-zombies': this.send({ type: 'CLEAR_TUTORIAL_ZOMBIES' }); break;
         case 'spawn-survivor': this.send({ type: 'SPAWN_TUTORIAL_SURVIVOR' }); break;
+        case 'spawn-dog': this.send({ type: 'SPAWN_TUTORIAL_DOG' }); break;
         case 'exit': this.hide(); this.onExit(); break;
       }
     });
@@ -210,6 +211,7 @@ export class TutorialRangeUi {
         ${tut ? renderInfraActions(tut.step) : ''}
         ${tut?.step === 'WILDERNESS' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="WILDERNESS" class="primary tut-whistle-btn">🌾 ${t('tut.btn.wilderness')}</button></div>` : ''}
         ${tut?.step === 'CORPSE_SANITATION' ? `<div class="tut-whistle-row"><button data-action="take-supplies" data-cat="SANITATION" class="primary tut-whistle-btn">🧹 ${t('tut.btn.sanitation')}</button></div>` : ''}
+        ${tut?.step === 'DOG_COMPANION' ? `<div class="tut-whistle-row"><button data-action="spawn-dog" class="primary tut-whistle-btn">🐕 ${t('tut.btn.dog')}</button></div>` : ''}
         ${tut?.step === 'MAP_RADIO' ? `<div class="tut-whistle-row"><button data-action="open-map-btn" class="primary tut-whistle-btn">🗺️ ${t('tut.btn.map')}</button></div><div class="tut-whistle-row" style="margin-top:6px"><button data-action="take-supplies" data-cat="RADIO" class="tut-whistle-btn">📻 ${t('tut.btn.radio')}</button></div>` : ''}
         ${tut?.step && CHEST_STEPS.has(tut.step) ? `<div class="tut-chest-box">📦 ${t('tut.chest')}</div>` : ''}
 

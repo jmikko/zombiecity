@@ -11,7 +11,7 @@ import { emptyIntent } from '../src/sim/intent';
 
 describe('Comprehensive Game Tutorial Covering All Aspects', () => {
   it('covers all major gameplay domains in STEP_DEFS and TUTORIAL_STEP_ORDER', () => {
-    expect(TUTORIAL_STEP_ORDER.length).toBe(27);
+    expect(TUTORIAL_STEP_ORDER.length).toBe(28);
     for (const step of TUTORIAL_STEP_ORDER) {
       const def = STEP_DEFS[step];
       expect(def).toBeDefined();
@@ -229,6 +229,11 @@ describe('Comprehensive Game Tutorial Covering All Aspects', () => {
 
     // Survivors
     sim.state.npcs.push({ actor: { id: 2, dead: false } as any, companion: true } as any);
+    stepTutorial(tut, sim.state, 0.1);
+    expect(tut.step).toBe('DOG_COMPANION');
+
+    // Your dog: owned and told to stay
+    sim.state.animals.push({ type: 'FERAL_DOG', dead: false, owned: true, stay: true, actor: { pos: { x: 0, y: 0, z: 0 } } } as any);
     stepTutorial(tut, sim.state, 0.1);
     expect(tut.step).toBe('MAP_RADIO');
 

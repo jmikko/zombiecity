@@ -3,6 +3,7 @@ import type { GameState } from './game_state';
 import type { SimContext } from './context';
 import { countOf } from './entities/inventory';
 import { TileFlags } from '../core/types';
+import { dogTutorialProgress } from './tutorial_dog';
 import {
   type TutorialStep,
   type TutorialCategory,
@@ -274,6 +275,11 @@ export function stepTutorial(t: TutorialState, state: GameState, dt: number): vo
 
     case 'SURVIVORS':
       if (state.npcs.some((n) => n.companion || n.brain.mode === 'TRADE')) advance();
+      break;
+
+    case 'DOG_COMPANION':
+      t.progress = Math.max(t.progress, dogTutorialProgress(state));
+      if (t.progress >= 1) advance();
       break;
 
     case 'MAP_RADIO':

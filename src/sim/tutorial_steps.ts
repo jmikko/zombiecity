@@ -39,6 +39,7 @@ export type TutorialCategory =
   | 'Wilderness'
   | 'Sanitation'
   | 'Survivors'
+  | 'Dog'
   | 'Meta'
   | 'Challenge'
   | 'Mastery';
@@ -85,6 +86,7 @@ export const TUTORIAL_STEP_ORDER: TutorialStep[] = [
   'WILDERNESS',
   'CORPSE_SANITATION',
   'SURVIVORS',
+  'DOG_COMPANION',
   'MAP_RADIO',
   'SURVIVE',
   'COMPLETED',

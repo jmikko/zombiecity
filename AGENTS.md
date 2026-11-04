@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 707 Vitest tests.
+> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 711 Vitest tests.
 
 ---
 
@@ -745,6 +745,8 @@ Built as ten parallel feature branches plus mods and i18n, merged into one relea
   (prey flee it), kills them and drops the carcass at your feet (`fetched`: even crows can be butchered; +8 Foraging,
   +6 Trapping XP); deer are bitten and slowed to 45 % while harried; chasing doubles its hunger and each kill costs
   an hour of its meal; a hungry dog will not track or hunt. It never attacks zombies unless defending you.
+  The tutorial's "Taming & Keeping a Dog" page (`sim/tutorial_dog.ts`, after Survivors) calls a calm stray
+  (fed once) with Dog Food; it completes once your dog is petted, told to stay or given an order.
 - **World:** hospital, strip mall, library, bar, gun store, fire station, motel, warehouse in towns; story notes and
   annotated stash maps (`world/story_*.ts`); zombie outfits by location (`world/outfits.ts`); day 1–3 broadcasts +
   forecasts; sprinter escalation from day 5 and horde nights from day 4 (`escalation.ts`).

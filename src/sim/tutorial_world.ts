@@ -1,7 +1,7 @@
 import type { StepDef } from './tutorial_steps';
 
-/** World-system pages of the tutorial (vehicles, farming, corpses, survivors, map & radio), each explained in full. */
-export type WorldStep = 'VEHICLES' | 'WILDERNESS' | 'CORPSE_SANITATION' | 'SURVIVORS' | 'MAP_RADIO';
+/** World-system pages of the tutorial (vehicles, farming, corpses, survivors, your dog, map & radio), each explained in full. */
+export type WorldStep = 'VEHICLES' | 'WILDERNESS' | 'CORPSE_SANITATION' | 'SURVIVORS' | 'DOG_COMPANION' | 'MAP_RADIO';
 
 export const WORLD_STEP_DEFS: Record<WorldStep, StepDef> = {
   VEHICLES: {
@@ -106,6 +106,32 @@ export const WORLD_STEP_DEFS: Record<WorldStep, StepDef> = {
         'Keep watch: stays put and shakes you awake if zombies come within 12 tiles while you sleep. Carry packs: follows you and gives you +15 kg carry capacity.',
         'Stash in crate: walks to the nearest crate and empties their pack into it. Swap them your loot first.',
         'Morale (80 to start) drops while they are hungry, thirsty or have untreated wounds. Below 20 they leave.',
+      ],
+    },
+  },
+  DOG_COMPANION: {
+    title: 'Taming & Keeping a Dog',
+    category: 'Dog',
+    instruction: 'Click [Call a Stray Dog]: you get Dog Food and a stray trots over. Press F next to it to feed it, wait a few seconds, and feed it again: 3 meals and it is your dog. Then press C to sneak and F to pet it, or press F to tell it to stay.',
+    hint: 'Out in the county a stray charges you: hold your ground with Dog Food or Raw Meat and press F as it arrives. Dogs in a pack never come to you.',
+    target: 1,
+    guide: {
+      what: 'Lone stray dogs roam the county and wander near you every 8 game hours while you have none. Three meals turn one into your dog: it follows you, barks when the dead come near and bites anything that goes for you. You can keep one dog at a time.',
+      why: [
+        'An early warning: your dog barks when zombies come within 14 tiles, even while you look the other way.',
+        'Company: a dog of yours within 15 tiles keeps loneliness away, and petting it eases stress, unhappiness and boredom.',
+        'A hunter and tracker: it fetches rabbits and crows, harries deer, and sniffs out wounded game or a group of zombies.',
+      ],
+      build: [
+        'Carry Canned Dog Food (barns, cabins) or Raw Meat, and find a lone stray (no other dog within 12 tiles).',
+        'Press F next to it to feed it. Feed it 3 times, at least 10 seconds apart, within 4 minutes; otherwise it forgets you and you start over.',
+        'Fed strays leave you alone while they learn to trust you.',
+      ],
+      use: [
+        'F: stay / follow, or call it back from an order. F with food feeds it once it is hungry: it needs a meal every game day, or its morale drops and it runs away.',
+        'Sneak + F (or the action menu, Tab) pets it: once a game hour, when it is fed and no zombie is within 10 tiles.',
+        'Action menu (Tab) orders: Track leads you to wounded game, deer or rabbits, or a zombie group; Hunt chases small game and drops the kill at your feet. A hungry dog does neither.',
+        'Zombies can kill your dog. Losing it hurts like losing a friend.',
       ],
     },
   },

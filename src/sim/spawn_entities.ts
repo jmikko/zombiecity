@@ -197,12 +197,12 @@ export function createNpc(state: GameState, pos: Vec3, archetype: NpcArchetype):
   return npc;
 }
 
-/** Tutorial helper: a recruitable survivor on the nearest free tile ~2 tiles ahead of the player. */
-export function spawnTutorialSurvivor(state: GameState): NpcState | null {
+/** Nearest walkable tile (centre) about `ahead` tiles in front of the player, never the player's own tile. */
+export function freeTileAhead(state: GameState, ahead = 2): Vec3 | null {
   const a = state.player.actor;
   const z = viewLevel(a);
-  const fx = Math.round(a.pos.x + a.facing.x * 2 - 0.5);
-  const fy = Math.round(a.pos.y + a.facing.y * 2 - 0.5);
+  const fx = Math.round(a.pos.x + a.facing.x * ahead - 0.5);
+  const fy = Math.round(a.pos.y + a.facing.y * ahead - 0.5);
   for (let r = 0; r <= 4; r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
@@ -210,12 +210,19 @@ export function spawnTutorialSurvivor(state: GameState): NpcState | null {
         const x = fx + dx;
         const y = fy + dy;
         if (x === Math.floor(a.pos.x) && y === Math.floor(a.pos.y)) continue;
-        if (!tileWalkable(state.world, x, y, z)) continue;
-        const npc = createNpc(state, { x: x + 0.5, y: y + 0.5, z }, 'CAUTIOUS_NEUTRAL');
-        npc.actor.facing = normalize(a.pos.x - npc.actor.pos.x, a.pos.y - npc.actor.pos.y);
-        return npc;
+        if (tileWalkable(state.world, x, y, z)) return { x: x + 0.5, y: y + 0.5, z };
       }
     }
   }
   return null;
+}
+
+/** Tutorial helper: a recruitable survivor on the nearest free tile ~2 tiles ahead of the player. */
+export function spawnTutorialSurvivor(state: GameState): NpcState | null {
+  const at = freeTileAhead(state, 2);
+  if (!at) return null;
+  const a = state.player.actor;
+  const npc = createNpc(state, at, 'CAUTIOUS_NEUTRAL');
+  npc.actor.facing = normalize(a.pos.x - npc.actor.pos.x, a.pos.y - npc.actor.pos.y);
+  return npc;
 }

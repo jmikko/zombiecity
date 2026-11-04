@@ -44,6 +44,7 @@ export const CATEGORY_ICONS: Record<TutorialCategory, string> = {
   Wilderness: '🌾',
   Sanitation: '⚰️',
   Survivors: '🤝',
+  Dog: '🐕',
   Meta: '🗺️',
   Challenge: '🧟',
   Mastery: '🏆',

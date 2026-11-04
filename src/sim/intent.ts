@@ -44,7 +44,7 @@ export interface PlayerIntent {
   commands: UiCommand[];  // discrete UI actions, applied at the start of the tick
 }
 
-export type TutorialSupplyCategory = 'CARPENTRY' | 'PLUMBING' | 'THROWABLES' | 'WILDERNESS' | 'SANITATION' | 'RADIO';
+export type TutorialSupplyCategory = 'CARPENTRY' | 'PLUMBING' | 'THROWABLES' | 'WILDERNESS' | 'SANITATION' | 'RADIO' | 'DOG';
 
 export type UiCommand =
   | { type: 'TAKE'; containerId: number; itemId: string; count: number }
@@ -96,6 +96,7 @@ export type UiCommand =
   | { type: 'SPAWN_TUTORIAL_ZOMBIE'; zombieType: ZombieType; offset: Vec2; mode: 'DORMANT' | 'PURSUE' }
   | { type: 'CLEAR_TUTORIAL_ZOMBIES' }
   | { type: 'SPAWN_TUTORIAL_SURVIVOR' }
+  | { type: 'SPAWN_TUTORIAL_DOG' }
   | { type: 'WHISTLE' }
   | { type: 'INSPECT_HEALTH' }
   | { type: 'GRAB_CARPENTRY_KIT' }
