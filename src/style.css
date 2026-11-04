@@ -376,3 +376,17 @@ button.primary { background: #6a2a22; border-color: #a04030; }
 }
 .protocol-card h3 { margin: 0 0 5px; font-size: 13px; color: #f3f4f6; }
 .protocol-card p { margin: 4px 0; font-size: 11px; line-height: 1.45; color: #d1d5db; }
+/* Inventory QoL: weight bar, sort/search toolbar, hotbar, drag-and-drop zones */
+.wbar { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; vertical-align: middle; }
+.wbar-track { display: inline-block; width: 110px; height: 7px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
+.wbar-track > span { display: block; height: 100%; }
+.inv-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+.inv-tools select, .inv-tools input { background: #1c1f24; color: var(--text); border: 1px solid #3a3f48; border-radius: 5px; padding: 3px 6px; font-size: 12px; }
+.inv-tools input { flex: 0 1 170px; } .inv-tip { margin-left: auto; }
+.hotbar { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; margin: 2px 0 6px; }
+.hb-slot { position: relative; min-height: 30px; border: 1px solid var(--line); border-radius: 5px; background: rgba(0,0,0,0.3); font-size: 10px; padding: 11px 2px 2px; text-align: center; cursor: pointer; overflow: hidden; }
+.hb-slot.held { border-color: #6ab0e0; } .hb-key { position: absolute; top: 1px; left: 3px; color: var(--dim); font-size: 9px; }
+.hb-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hb-n { color: var(--dim); }
+.item[draggable="true"] { cursor: grab; } .xfer { margin: 2px 0 4px; } .xfer button { font-size: 11px; padding: 2px 6px; }
+.drop-ground { border: 1px dashed var(--line); border-radius: 8px; padding: 0 8px; }
+.drag-over { outline: 2px dashed #6ab0e0; outline-offset: -2px; background: rgba(106,176,224,0.08); }

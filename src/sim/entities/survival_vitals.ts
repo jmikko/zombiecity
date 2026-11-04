@@ -125,6 +125,6 @@ export function moodles(v: Vitals, bleeding: boolean): string[] {
   if (v.cold > 30) out.push(v.cold > 85 ? 'Hypothermia' : v.cold > 60 ? 'Freezing' : 'Chilly');
   if (v.panic > 30) out.push(v.panic > 75 ? 'Panic' : 'Anxious');
   if (v.stress > 30) out.push(v.stress > 75 ? 'Stressed' : 'Uneasy');
-  if (v.boredom > 30) out.push(v.boredom > 75 ? 'Depressed' : 'Bored');
+  if (v.boredom > 30) out.push(v.boredom > 75 ? 'Very Bored' : 'Bored');
   return out;
 }

@@ -18,6 +18,7 @@ import { weaponArtFor, type WeaponArt } from './art/weapon_art';
 import { advancePhase, canonicalDir, dir8, selectPose, swingProgress, type PoseFrame } from './anim/pose';
 import { charColor, humanLook, zombieLook, NPC_SHIRTS, PLAYER_SHIRT, type Appearance } from './anim/looks';
 import { ATTACK_WINDUP } from '../sim/ai/zombie_modes';
+import { AnimalLayer } from './animal_layer';
 import { rotateVector, rotatedDepthKey, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
 const CARDINAL_SCREEN_ANGLES = [
@@ -50,6 +51,7 @@ export class ActorLayer {
   private seenThisFrame = new Set<number>();
   private seenVehiclesThisFrame = new Set<number>();
   readonly art = new CharacterArt();
+  private animals = new AnimalLayer((l) => this.containerFor(l));
 
   private world: WorldGrid | null = null;
   private sun: Sun = { dx: 0, dy: 0, len: 0, alpha: 0 };
@@ -84,7 +86,7 @@ export class ActorLayer {
     this.world = s.world;
     this.sun = sun;
     const p = s.player;
-    if (p.inVehicleId === null) {
+    if (p.inVehicleId === null && !p.hiding) {
       this.drawHuman(p, humanLook(p.actor.id, PLAYER_SHIRT, null), lightAt, true, angle);
     }
     for (const n of s.npcs) {
@@ -104,6 +106,7 @@ export class ActorLayer {
       this.paint(v, z.actor, pose, 'none', lightAt, angle, z.scorch ?? 0);
       if (z.ai.mode === 'SCREAM') v.extra.circle(0, -48, 14).stroke({ width: 2, color: 0xffe066, alpha: 0.6 });
     }
+    this.animals.update(sim, viewLvl, lightAt, angle);
     if (s.vehicles) {
       for (const v of s.vehicles) {
         if (Math.round(v.z) > viewLvl || !sim.isVisible(v.x, v.y, Math.round(v.z))) continue;

@@ -1,3 +1,5 @@
+import { RANGED_LOOT_BY_ROOM } from './items_ranged';
+
 export interface WeaponLootEntry {
   itemId: string;
   weight: number;
@@ -81,5 +83,5 @@ export const WEAPON_LOOT_BY_ROOM: Record<string, readonly WeaponLootEntry[]> = {
 };
 
 export function weaponLootFor(roomType: string): readonly WeaponLootEntry[] {
-  return WEAPON_LOOT_BY_ROOM[roomType] ?? [];
+  return [...(WEAPON_LOOT_BY_ROOM[roomType] ?? []), ...(RANGED_LOOT_BY_ROOM[roomType] ?? [])];
 }

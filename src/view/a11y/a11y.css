@@ -1,0 +1,89 @@
+/* Accessibility: colour tokens, palettes, UI scale, sound cues, captions, minimap. */
+
+:root {
+  /* Condition / severity (green -> yellow -> red by default). */
+  --cond-good: #7ac070; --cond-warn: #d0a040; --cond-bad: #d05040;
+  --sev-ok: #4ade80; --sev-mid: #f59e0b; --sev-bad: #ef4444;
+  /* HUD meters. */
+  --meter-health: #c84a3c; --meter-endurance: #d6b13c; --meter-hunger: #a8703a; --meter-thirst: #3c8ad6;
+  --meter-fatigue: #7a6ab8; --meter-pain: #d65a8a; --meter-action: #9ad08a;
+  /* Sound-cue categories. */
+  --cue-zombie: #ff6a5a; --cue-gunshot: #ffd166; --cue-glass: #9ee6ff; --cue-alarm: #f6a6ff; --cue-footsteps: #d8d4c8;
+  --cue-vehicle: #a0c4ff; --cue-horde: #ff3b30; --cue-siren: #ff9f40; --cue-impact: #e0b080; --cue-fire: #ff8a3c;
+}
+
+/* Okabe–Ito based alternatives: good = blue, warn = yellow, bad = orange / magenta. */
+:root[data-cb='deuteranopia'] {
+  --good: #56b4e9; --warn: #f0e442; --bad: #e69f00;
+  --cond-good: #3a9ad9; --cond-warn: #f0e442; --cond-bad: #e66100;
+  --sev-ok: #56b4e9; --sev-mid: #f0e442; --sev-bad: #e66100;
+  --meter-health: #e66100; --meter-endurance: #f0e442; --meter-hunger: #b08850; --meter-thirst: #56b4e9;
+  --meter-fatigue: #9b8ad8; --meter-pain: #cc79a7; --meter-action: #56b4e9;
+  --cue-zombie: #e69f00; --cue-horde: #d55e00; --cue-glass: #56b4e9; --cue-gunshot: #f0e442; --cue-vehicle: #0072b2;
+}
+:root[data-cb='protanopia'] {
+  --good: #56b4e9; --warn: #f0e442; --bad: #ff8fd8;
+  --cond-good: #3a9ad9; --cond-warn: #f0e442; --cond-bad: #d35fb7;
+  --sev-ok: #56b4e9; --sev-mid: #f0e442; --sev-bad: #d35fb7;
+  --meter-health: #d35fb7; --meter-endurance: #f0e442; --meter-hunger: #b08850; --meter-thirst: #56b4e9;
+  --meter-fatigue: #9b8ad8; --meter-pain: #ff8fd8; --meter-action: #56b4e9;
+  --cue-zombie: #ff8fd8; --cue-horde: #d35fb7; --cue-glass: #56b4e9; --cue-gunshot: #f0e442; --cue-vehicle: #3a9ad9;
+}
+:root[data-cb='tritanopia'] {
+  --good: #4dd0c8; --warn: #ff9ec4; --bad: #ff4040;
+  --cond-good: #2bb5a8; --cond-warn: #ff9ec4; --cond-bad: #e02020;
+  --sev-ok: #2bb5a8; --sev-mid: #ff9ec4; --sev-bad: #e02020;
+  --meter-health: #e02020; --meter-endurance: #ff9ec4; --meter-hunger: #b07a6a; --meter-thirst: #2bb5a8;
+  --meter-fatigue: #8a8a8a; --meter-pain: #ff6fa0; --meter-action: #2bb5a8;
+  --cue-zombie: #ff4040; --cue-horde: #c00000; --cue-glass: #4dd0c8; --cue-gunshot: #ffffff; --cue-vehicle: #9ab0b0;
+}
+
+/* With a palette on, colour is never alone: bad / warning bars get stripes. */
+:root[data-cb] .cbar > span.bad, :root[data-cb] .bar-fill[style*="--sev-bad"] {
+  background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.45) 0 3px, transparent 3px 6px) !important;
+}
+:root[data-cb] .cbar > span.warnc, :root[data-cb] .bar-fill[style*="--sev-mid"] {
+  background-image: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 7px) !important;
+}
+:root[data-cb] .body-region.injured .part-shape { stroke: var(--sev-mid); stroke-dasharray: 5 2; }
+:root[data-cb] .body-region.bleeding .part-shape, :root[data-cb] .body-region.bitten .part-shape { stroke: var(--sev-bad); stroke-width: 2.4; }
+:root[data-cb] .badge.good, :root[data-cb] .status-badge.good { color: var(--sev-ok); border-color: var(--sev-ok); }
+:root[data-cb] .badge.warn, :root[data-cb] .status-badge.warnc { color: var(--sev-mid); border-color: var(--sev-mid); }
+:root[data-cb] .badge.bad, :root[data-cb] .status-badge.bad { color: var(--sev-bad); border-color: var(--sev-bad); }
+
+/* UI scale (80–150 %) and larger text. */
+#ui { zoom: var(--ui-scale, 1); }
+#ui.a11y-large-text { font-size: 15px; }
+#ui.a11y-large-text :is(.small, .bar-label, .bar-value, .clock-sub, .moodle, .warn, .hud-help, kbd, button, .badge, .reg-pill, .section-title, .cover-stats, .mannequin-legend) {
+  font-size: 13px;
+}
+#ui.a11y-large-text :is(.hud-prompt, .msg, .a11y-caption) { font-size: 16px; }
+#ui.a11y-large-text .bar-label { width: 86px; }
+
+/* Sound cues: chevron + glyph around the player (outside #ui so zoom never offsets them). */
+.a11y-cues { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.a11y-cue { position: absolute; left: 0; top: 0; width: 0; height: 0; color: var(--cue-footsteps); transition: opacity 0.12s linear; }
+.a11y-chev {
+  position: absolute; left: -15px; top: -15px; width: 30px; height: 30px;
+  background: currentColor; opacity: 0.9;
+  clip-path: polygon(100% 50%, 30% 0%, 45% 50%, 30% 100%);
+  filter: drop-shadow(0 0 2px #000);
+}
+.a11y-icon {
+  position: absolute; left: -11px; top: -9px; width: 22px; text-align: center;
+  font: 700 13px/18px system-ui, sans-serif; color: currentColor; text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
+.cue-zombie { color: var(--cue-zombie); } .cue-gunshot { color: var(--cue-gunshot); } .cue-glass { color: var(--cue-glass); }
+.cue-alarm { color: var(--cue-alarm); } .cue-footsteps { color: var(--cue-footsteps); } .cue-vehicle { color: var(--cue-vehicle); }
+.cue-horde { color: var(--cue-horde); } .cue-siren { color: var(--cue-siren); } .cue-impact { color: var(--cue-impact); } .cue-fire { color: var(--cue-fire); }
+
+/* Captions: just above the action prompt. */
+.a11y-captions { position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.a11y-caption { background: rgba(0, 0, 0, 0.72); border-radius: 4px; padding: 2px 10px; font-size: 14px; white-space: nowrap; border-left: 3px solid currentColor; }
+.a11y-caption .dim { font-size: 12px; }
+
+/* Minimap: below the clock, top right. */
+.a11y-minimap { display: none; position: absolute; top: 96px; right: 12px; padding: 4px; line-height: 0; }
+.a11y-minimap.open { display: block; }
+.a11y-minimap canvas { width: 168px; height: 168px; image-rendering: pixelated; border-radius: 4px; }
+.a11y-minimap-n { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); font: 700 11px/12px system-ui, sans-serif; color: #f0ece2; text-shadow: 0 0 3px #000; }

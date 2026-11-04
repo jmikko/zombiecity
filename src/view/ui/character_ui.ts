@@ -1,15 +1,20 @@
 import type { Simulation } from '../../sim/sim_loop';
 import { SKILLS, occupationById, traitById } from '../../data/skills_registry';
 import { xpProgress } from '../../sim/entities/skills_tracker';
+import type { UiCommand } from '../../sim/intent';
+import { conditionSection } from './condition_view';
 import { el, esc, setHtml, onAction } from './dom';
 
 /** C: character sheet with learn-by-doing XP bars. */
 export class CharacterUi {
   readonly root: HTMLElement;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private send?: (cmd: UiCommand) => void) {
     this.root = el('div', 'panel char-panel', parent);
-    onAction(this.root, (a) => { if (a === 'close') this.toggle(false); });
+    onAction(this.root, (a) => {
+      if (a === 'close') this.toggle(false);
+      if (a === 'exercise') this.send?.({ type: 'EXERCISE' });
+    });
   }
 
   get open(): boolean {
@@ -34,6 +39,6 @@ export class CharacterUi {
         <div class="dim small">${esc(def.trainedBy)} → ${esc(def.effect)}</div></div>`;
     }).join('');
     setHtml(this.root, `<div class="panel-head"><span>Character — ${esc(occ.name)}</span><button data-action="close">✕</button></div>
-      <div class="dim">Traits: ${esc(traits)}</div>${rows}`);
+      <div class="dim">Traits: ${esc(traits)}</div>${conditionSection(sim)}${rows}`);
   }
 }

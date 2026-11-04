@@ -15,6 +15,7 @@ import { dist, normalize } from '../../core/vec';
 import { TileFlags } from '../../core/types';
 import { damageFurniture, isMovable } from '../entities/carpentry';
 import { sampleCachedHordeFlow } from './flow_field';
+import { redirectHidden } from '../entities/hiding';
 
 /** Per-mode behaviour for zombies (called every tick by zombie_fsm). */
 
@@ -245,6 +246,7 @@ export function runModes(ctx: SimContext, z: ZombieState, dt: number, spend: Spe
       return;
     }
     case 'PURSUE': {
+      if (redirectHidden(ctx, z)) return;
       const target = findHuman(ctx.state, ai.targetId);
       if (!target || target.actor.dead) { ai.mode = 'WANDER'; ai.targetId = -1; return; }
       if (ai.lostTimer < 0.5) {
@@ -260,6 +262,7 @@ export function runModes(ctx: SimContext, z: ZombieState, dt: number, spend: Spe
       return;
     }
     case 'ATTACK':
+      if (redirectHidden(ctx, z)) return;
       attack(ctx, z, dt);
       return;
     case 'BASH':

@@ -23,6 +23,9 @@ import { vehicleNear, finishHotwire } from './vehicle';
 import { finishButcher } from './animals';
 import { finishFishing } from './fishing';
 import { finishForage } from './foraging';
+import { CLEAR_JAM, CLEAR_JAM_TIME, finishClearJam, isJammed, reloadTimeFor } from '../combat/gun_condition';
+import { finishExercise } from './exercise';
+import { finishEscapeAction } from './escape';
 
 /** Timed actions: scavenging, barricading, reloading, medical treatment, reading, trap building. */
 
@@ -43,13 +46,18 @@ export function startBarricade(h: Human, edge: TimedAction['edge']): void {
 
 export function startReload(ctx: SimContext, h: Human): boolean {
   const w = weaponOf(h.equipped);
+  if (isJammed(h)) {
+    startAction(h, { kind: 'RELOAD', duration: CLEAR_JAM_TIME, itemId: CLEAR_JAM });
+    if (h === ctx.state.player) message(ctx, 'Clearing the jam…');
+    return true;
+  }
   if (reloadAmount(h) <= 0) {
     if (h === ctx.state.player) {
       message(ctx, w.ammoItem === 'Gasoline' ? 'No gasoline to refuel.' : 'No ammunition to load.', 'warn');
     }
     return false;
   }
-  startAction(h, { kind: 'RELOAD', duration: RELOAD_TIME });
+  startAction(h, { kind: 'RELOAD', duration: reloadTimeFor(h, RELOAD_TIME) });
   if (h === ctx.state.player && w.ammoItem === 'Gasoline') message(ctx, 'Refueling with gasoline…');
   return true;
 }
@@ -123,6 +131,7 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       return;
     }
     case 'RELOAD': {
+      if (a.itemId === CLEAR_JAM) { finishClearJam(ctx, h); return; }
       const w = weaponOf(h.equipped);
       const n = finishReload(h);
       if (h === ctx.state.player && n > 0) {
@@ -166,6 +175,12 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       return;
     case 'FORAGE':
       finishForage(ctx, h);
+      return;
+    case 'EXERCISE':
+      finishExercise(ctx, h);
+      return;
+    case 'CLIMB': case 'TIE_ROPE': case 'DISARM': case 'SMEAR':
+      finishEscapeAction(ctx, h, a);
       return;
     case 'VAULT':
       if (a.vault) {

@@ -10,6 +10,7 @@ import { livingHumans } from '../game_state';
 import { damageZombie } from '../combat/damage';
 import { inflictWound } from '../entities/body_health';
 import { BodyRegionId } from '../../core/types';
+import { dogIsCalm, updateOwnedDog } from '../entities/dog_companion';
 
 const DT = 1 / 60;
 
@@ -26,6 +27,7 @@ export function updateAnimalBrain(ctx: SimContext, a: AnimalState): void {
       updatePrey(ctx, a, def.fleeRadius ?? 10, def.speed);
       break;
     case 'FERAL_DOG':
+      if (a.owned) { updateOwnedDog(ctx, a); break; }
       updateFeralDog(ctx, a, def.aggroRadius ?? 10, def.speed, def.attackDamage ?? 12);
       break;
     case 'CROW':
@@ -87,10 +89,12 @@ function updatePrey(ctx: SimContext, a: AnimalState, fleeRadius: number, speed: 
 
 function updateFeralDog(ctx: SimContext, a: AnimalState, aggroRadius: number, speed: number, damage: number): void {
   const z = viewLevel(a.actor);
+  const calm = dogIsCalm(ctx.state, a);
+  if (calm && a.targetId !== null && !ctx.state.zombies.some((zm) => zm.actor.id === a.targetId)) { a.targetId = null; a.state = 'IDLE'; }
   if (a.targetId === null) {
     let nearest: Actor | null = null;
     let minD = aggroRadius;
-    for (const h of livingHumans(ctx.state)) {
+    for (const h of calm ? [] : livingHumans(ctx.state)) {
       if (viewLevel(h.actor) !== z) continue;
       const d = dist(a.actor.pos.x, a.actor.pos.y, h.actor.pos.x, h.actor.pos.y);
       if (d < minD && lineOfSight(ctx.state.world, a.actor.pos.x, a.actor.pos.y, h.actor.pos.x, h.actor.pos.y, z)) {

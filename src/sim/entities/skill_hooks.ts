@@ -9,7 +9,7 @@ import { dist2 } from '../../core/vec';
 
 /** Learn-by-doing: translate sim events and activity into player XP. */
 
-function award(ctx: SimContext, skill: SkillId, amount: number): void {
+export function award(ctx: SimContext, skill: SkillId, amount: number): void {
   const p = ctx.state.player;
   const lvl = grantXp(p.skills, skill, amount);
   if (lvl !== null) {

@@ -8,6 +8,7 @@ import { VEHICLES, type VehicleType } from '../../data/vehicles_registry';
 import { countOf, removeItem } from './inventory';
 import { skillLevel, grantXp } from './skills_tracker';
 import { startAction } from './actions';
+import { triggerCarAlarm, stopCarAlarm } from './alarms';
 
 export interface VehiclePart {
   condition: number; // 0..100
@@ -39,6 +40,8 @@ export interface VehicleState {
   parts: VehicleParts;
   armorFront?: boolean;
   armorWindows?: boolean;
+  alarmSpent?: boolean;      // its car alarm already went off
+  windowSmashed?: boolean;   // broken in: doors open, ignition still locked
 }
 
 export const HOTWIRE_TIME = 8.0;
@@ -100,7 +103,7 @@ export function vehicleNear(state: GameState, x: number, y: number, z: number, r
 }
 
 export function isVehicleUnlocked(p: PlayerState, v: VehicleState): boolean {
-  return !v.keyRequired || v.hotwired || countOf(p.inventory.items, 'CarKey') > 0;
+  return !v.keyRequired || v.hotwired || !!v.windowSmashed || countOf(p.inventory.items, 'CarKey') > 0;
 }
 
 export function canEnterVehicle(h: Human, v: VehicleState): boolean {
@@ -236,10 +239,11 @@ export function finishHotwire(ctx: SimContext, p: PlayerState, v: VehicleState):
     v.hotwired = true;
     v.keyRequired = false;
     grantXp(p.skills, 'Mechanics', 25);
+    stopCarAlarm(ctx.state, v);
     message(ctx, 'Ignition sparked! Vehicle hotwired successfully.', 'good');
     return true;
   } else {
-    emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'ALARM', p.actor.id, 20);
+    if (!triggerCarAlarm(ctx, v)) emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'ALARM', p.actor.id, 20);
     grantXp(p.skills, 'Mechanics', 5);
     message(ctx, 'Failed to hotwire. A wire sparked loudly.', 'warn');
     return false;

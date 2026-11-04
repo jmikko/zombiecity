@@ -2,6 +2,7 @@ import { FloorMat } from './materials';
 import { magazineLoot, skillBookLoot } from './books_registry';
 import { weaponLootFor } from './rooms_weapons_loot';
 import { WORLD_ROOMS, type WorldRoomType } from './rooms_world';
+import { medicineLootFor } from './items_medicine';
 
 /** Room programs: floor material, furniture rules and loot tables per room type. */
 
@@ -22,7 +23,7 @@ export interface RoomDef { type: RoomType; name: string; floor: number; furnitur
 export const L = (itemId: string, weight: number, min = 1, max = 1): LootEntry => ({ itemId, weight, min, max });
 const F = (key: string, min: number, max: number): FurnitureRule => ({ key, min, max });
 const room = (type: RoomType, name: string, floor: number, furniture: FurnitureRule[], rolls: [number, number], entries: LootEntry[]): RoomDef =>
-  ({ type, name, floor, furniture, loot: { rolls, entries: [...entries, ...weaponLootFor(type)] } });
+  ({ type, name, floor, furniture, loot: { rolls, entries: [...entries, ...weaponLootFor(type), ...medicineLootFor(type)] } });
 
 export const ROOMS: Record<RoomType, RoomDef> = {
   LIVING_ROOM: room('LIVING_ROOM', 'Living Room', FloorMat.WOOD, [F('SOFA', 1, 1), F('TV_STAND', 1, 1), F('BOOKSHELF', 0, 1), F('TABLE', 0, 1)], [0, 2],
@@ -77,7 +78,8 @@ export const ROOMS: Record<RoomType, RoomDef> = {
       L('Cigarettes', 3, 1, 3), ...magazineLoot(1.2)]),
   GARAGE: room('GARAGE', 'Garage', FloorMat.CONCRETE, [F('CRATE', 1, 2), F('TOOL_RACK', 1, 1), F('WORKBENCH', 1, 1)], [1, 3],
     [L('Gasoline', 3, 1, 2), L('DuctTape', 2), L('WoodGlue', 1), L('EmptyBottle', 2, 1, 3), L('Crowbar', 1), L('Machete', 0.5), L('WorkBoots', 1), L('LeatherGloves', 1),
-      L('TrapLurePost', 0.5), L('Twine', 1.5), L('Wrench', 1.5), L('CarBattery', 1), L('CarTire', 1.5), L('EngineParts', 1.2), L('ScrapMetal', 2, 1, 3)]),
+      L('TrapLurePost', 0.5), L('Twine', 1.5), L('Wrench', 1.5), L('CarBattery', 1), L('CarTire', 1.5), L('EngineParts', 1.2), L('ScrapMetal', 2, 1, 3),
+      L('Ladder', 0.8)]),
   DORM: room('DORM', 'Dormitory', FloorMat.LINOLEUM, [F('BUNK_BED', 2, 4), F('LOCKER', 1, 2)], [1, 2],
     [L('CamoJacket', 1), L('CombatBoots', 1), L('MRE', 2), L('Bandage', 2), L('WoolHat', 1.5), L('RifleAmmo', 0.6, 3, 8), L('Painkillers', 1),
       L('Cigarettes', 1.5, 1, 2), ...magazineLoot(1)]),
@@ -86,7 +88,8 @@ export const ROOMS: Record<RoomType, RoomDef> = {
   BARN: room('BARN', 'Barn', FloorMat.DIRT, [F('HAY_BALE', 2, 5), F('TOOL_RACK', 1, 1), F('CRATE', 1, 2), F('WORKBENCH', 0, 1)], [1, 3],
     [L('Hammer', 1.5), L('Nails', 2, 4, 10), L('WoodenPlank', 2, 2, 4), L('Gasoline', 2), L('Sledgehammer', 0.5), L('Generator', 0.5),
       L('Lighter', 1), L('WorkBoots', 1), L('LeatherGloves', 1), L('RawMeat', 1), L('Apple', 1.5, 2, 5), L('Raincoat', 0.6),
-      L('Trowel', 1.5), L('WateringCan', 1.2), L('SeedsCarrot', 2, 1, 3), L('SeedsPotato', 2, 1, 3), L('SeedsCabbage', 2, 1, 3), L('SeedsTomato', 2, 1, 3)]),
+      L('Trowel', 1.5), L('WateringCan', 1.2), L('SeedsCarrot', 2, 1, 3), L('SeedsPotato', 2, 1, 3), L('SeedsCabbage', 2, 1, 3), L('SeedsTomato', 2, 1, 3),
+      L('Ladder', 0.8)]),
   WAREHOUSE: room('WAREHOUSE', 'Warehouse Floor', FloorMat.CONCRETE, [F('SHELF', 3, 6), F('CRATE', 2, 4)], [1, 3],
     [L('CannedBeans', 3, 2, 4), L('WaterBottle', 3, 1, 3), L('WoodenPlank', 2, 2, 5), L('Nails', 2, 6, 14), L('Battery', 2, 1, 3),
       L('DuctTape', 1.5), L('Generator', 0.4), L('Gasoline', 1), L('Crackers', 2, 1, 3), L('Raincoat', 0.5)]),

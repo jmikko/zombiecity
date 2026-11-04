@@ -9,8 +9,12 @@ import { BLUNT_ITEMS } from './items_blunt';
 import { EDGED_ITEMS } from './items_edged';
 import { SPECIAL_ITEMS } from './items_special';
 import { WORLD_ITEMS } from './items_world';
+import { RANGED_ITEMS } from './items_ranged';
+import { SURVIVAL_ITEMS } from './items_survival';
 
-export type { ItemCategory, WeaponKind, MedicalKind, WeaponStats, ItemDef, WearSlot, WearStats, ThrowKind } from './item_types';
+import { MEDICINE_ITEMS } from './items_medicine';
+
+export type { ItemCategory, WeaponKind, MedicalKind, WeaponStats, ItemDef, WearSlot, WearStats, ThrowKind, DrugKind } from './item_types';
 
 const items: ItemDef[] = [
   // ---- Melee weapons ----
@@ -108,7 +112,8 @@ const items: ItemDef[] = [
 
 export const ITEMS: ReadonlyMap<string, ItemDef> = new Map([
   ...items, ...GEAR_ITEMS, ...COUNTY_ITEMS, ...BOOK_ITEMS,
-  ...GUN_ITEMS, ...BLUNT_ITEMS, ...EDGED_ITEMS, ...SPECIAL_ITEMS, ...WORLD_ITEMS,
+  ...GUN_ITEMS, ...BLUNT_ITEMS, ...EDGED_ITEMS, ...SPECIAL_ITEMS, ...MEDICINE_ITEMS,
+  ...SURVIVAL_ITEMS, ...RANGED_ITEMS, ...WORLD_ITEMS,
 ].map((i) => [i.id, i]));
 
 export const FISTS: WeaponStats = {

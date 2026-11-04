@@ -10,6 +10,8 @@ export type WeaponKind = 'BLUNT' | 'BLADE' | 'FIREARM' | 'UNARMED';
 export type MedicalKind = 'BANDAGE' | 'DIRTY_BANDAGE' | 'DISINFECTANT' | 'SUTURE' | 'SPLINT' | 'PAINKILLERS';
 export type WearSlot = 'HEAD' | 'NECK' | 'TORSO' | 'HANDS' | 'LEGS' | 'FEET' | 'BACK';
 export type ThrowKind = 'ALARM' | 'FIRECRACKER' | 'MOLOTOV';
+/** Pills taken with USE (body_condition / medicine.ts). */
+export type DrugKind = 'ANTIBIOTICS' | 'SLEEPING_PILLS' | 'VITAMINS' | 'BETA_BLOCKERS';
 
 export const WEAR_SLOTS: readonly WearSlot[] = ['HEAD', 'NECK', 'TORSO', 'HANDS', 'LEGS', 'FEET', 'BACK'];
 
@@ -75,5 +77,8 @@ export interface ItemDef {
   reading?: ReadingStats;
   stressRelief?: number; // smoking (Cigarettes): stress removed per use
   boredomRelief?: number; // hearty cooked food: boredom removed per meal
+  calories?: number;     // kcal per serving (default derived from hunger)
+  drug?: DrugKind;
+  comfort?: { joy: number; boredom: number; cooldownHours: number; passive?: number }; // unhappiness relief (passive: per game hour carried)
   description: string;
 }

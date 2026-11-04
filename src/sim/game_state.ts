@@ -21,11 +21,13 @@ import type { StructureId } from '../data/structures_registry';
 import type { CropPlot } from './entities/farming';
 import type { VehicleState } from './entities/vehicle';
 import type { AnimalState } from './entities/animals';
+import type { Projectile } from './combat/projectiles';
 import { createDefaultFactions, type FactionState } from './ai/factions';
 import type { MapNote, MapNoiseRecord } from './world/map_notes';
 import type { WireNode } from './entities/wiring';
 import type { TutorialState } from './tutorial';
 import type { StoryState, ZombieOutfit } from './world/story_types';
+import type { BodyCondition } from './entities/body_condition';
 
 /** Root serializable state. Everything the simulation needs lives here. */
 
@@ -46,7 +48,8 @@ export interface UndergroundRegion {
   z: number;
 }
 
-export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE' | 'VAULT';
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE' | 'VAULT' | 'EXERCISE'
+  | 'CLIMB' | 'TIE_ROPE' | 'DISARM' | 'SMEAR';
 
 export interface TimedAction {
   kind: ActionKind;
@@ -101,6 +104,9 @@ export interface PlayerState extends Human {
   flashlightCharge: number;  // 0..100, drains while on
   carrying: CarriedFurniture | null;
   hotbar?: (string | null)[];
+  condition?: BodyCondition;  // weight, mood, medicines (created lazily, body_condition.ts)
+  hiding?: import('./entities/escape_types').HidingState | null;
+  gutsTimer?: number;        // game seconds of zombie-guts scent masking left
 }
 
 export type NpcArchetype = 'FRIENDLY_TRADER' | 'CAUTIOUS_NEUTRAL' | 'HOSTILE_RAIDER';
@@ -176,6 +182,7 @@ export interface ZombieState {
   scorch?: number;           // 0..1 how charred the body is by fire (render only)
   outfit?: ZombieOutfit;     // work clothes from where it turned (render + drops)
   carried?: ItemStack[];     // gear it still wears / carries (reanimated survivors) — dropped on death
+  gutted?: boolean;          // corpse already used for a guts smear
 }
 
 export interface Horde {
@@ -253,6 +260,12 @@ export interface GameState {
   tutorial: TutorialState | null;
   /** World story: notes read, broadcasts heard, horde nights (absent in old saves). */
   story?: StoryState;
+  /** Arrows / bolts in flight (absent in older saves). */
+  projectiles?: Projectile[];
+  /** Notable run moments for the death recap (created on first entry). */
+  runLog?: import('./run_log').RunLog;
+  /** Break-in alarms, sheet ropes and ladders (created on first use). */
+  escape?: import('./entities/escape_types').EscapeState;
 }
 
 export const SAVE_VERSION = 19;

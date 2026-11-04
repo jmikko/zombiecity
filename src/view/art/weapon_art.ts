@@ -26,6 +26,7 @@ const BY_ITEM: Record<string, WeaponArt> = {
   HuntingRifle: 'rifle', LeverActionRifle: 'rifle', MarksmanRifle: 'rifle', BullpupRifle: 'rifle', LeafBlower: 'rifle',
   LightMachineGun: 'machinegun',
   CompoundBow: 'bow', RecurveBow: 'bow', HeavyCrossbow: 'crossbow', Speargun: 'crossbow',
+  HuntingBow: 'bow', Crossbow: 'crossbow', Spear: 'spear', StoneSpear: 'spear',
   Chainsaw: 'chainsaw', ConcreteSaw: 'chainsaw', RotaryLawnEdger: 'chainsaw',
   Nightstick: 'baton', RiotBaton: 'baton', TrenchClub: 'baton', RollingPin: 'baton', BilliardBallSock: 'baton',
   WalkingCane: 'cane', StunGun: 'prod', CattleProd: 'prod',

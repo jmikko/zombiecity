@@ -19,14 +19,17 @@ import { CompendiumUi } from './view/ui/compendium_ui';
 import { HintsUi } from './view/ui/hints_ui';
 import { SettingsForm } from './view/ui/settings_ui';
 import { PlacementMode } from './view/placement_mode';
+import { ContextMenu } from './view/ui/context_menu';
 import { TutorialRangeUi } from './view/ui/tutorial_ui';
-import { SoundDirector } from './view/audio/sound_director';
+import { SoundDirector } from './view/audio/sound_director'; import { A11yLayer } from './view/a11y/a11y_layer';
 import type { ZombieType } from './data/zombies_registry';
 import { loadPrefs, actionFor, keyName, type Prefs, type ActionId } from './view/prefs';
 import type { SlotId } from './view/storage';
 import { ReplayRecorder, type ReplayBase } from './sim/replay';
 import { serializeGameState } from './sim/save_load';
 import { saveSim, loadSim, endInfo } from './view/game_saves';
+import { downloadReplay } from './view/save_files';
+import { registerServiceWorker } from './view/pwa';
 
 /** App entry point: fixed-step Sim -> View loop, input, UI, save slots and the menus. */
 
@@ -44,7 +47,7 @@ class Game {
   sim: Simulation | null = null;
   input!: InputController; hud!: HudOverlay; body!: BodyDiagramUi; inv!: InventoryUi; placer!: PlacementMode;
   char!: CharacterUi; menu!: MenuUi; map!: WorldMapUi; pause!: PauseUi;
-  journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi; guide!: CompendiumUi;
+  journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi; guide!: CompendiumUi; ctxMenu!: ContextMenu; a11y!: A11yLayer;
   paused = false; private acc = 0; private uiTimer = 0; private mapRefresh = 0;
   private fps = 60; private endShown = false; private autosavedDay = 0;
   /** Input since the last new game / load / dawn autosave, for bug reports (pause menu, end screen). */
@@ -58,20 +61,19 @@ class Game {
     const send = this.input.command.bind(this.input);
     this.hud = new HudOverlay(ui);
     this.body = new BodyDiagramUi(ui, send);
-    this.inv = new InventoryUi(ui, send, (w) => this.placer.start(w));
+    this.inv = new InventoryUi(ui, send, (w) => this.placer.start(w), this.prefs);
     this.placer = new PlacementMode(this.input, send, () => this.inv.open || [this.body, this.char, this.map, this.journal, this.guide].some((p) => p.open), () => this.inv.close());
-    this.char = new CharacterUi(ui);
+    this.char = new CharacterUi(ui, send);
     this.map = new WorldMapUi(ui, send);
     this.journal = new JournalUi(ui, () => this.guide.toggle());
     this.guide = new CompendiumUi(ui);
-    this.hints = new HintsUi(ui, () => this.prefs);
-    this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
-    this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
+    this.hints = new HintsUi(ui, () => this.prefs); this.a11y = new A11yLayer(ui, this.renderer, () => this.sim, () => this.prefs);
+    const replay = (): string | null => downloadReplay(this.sim, this.replay);
+    this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings, replay });
+    this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings, replay });
     this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); }, () => this.map.toggle(true), (w) => this.placer.start(w));
-    this.input.onHotkey = (code) => this.hotkey(code);
-    const unlock = (): void => this.audio.unlock();
-    window.addEventListener('keydown', unlock);
-    window.addEventListener('mousedown', unlock);
+    this.ctxMenu = new ContextMenu(ui, { input: this.input, renderer: this.renderer, sim: () => this.sim, bindings: () => this.prefs.bindings, openTrade: (id) => this.inv.showTrade(id), blocked: () => this.menu.open || this.pause.open || this.settings.capturing || this.placer.what !== null }); this.input.onHotkey = (code) => this.ctxMenu.key(code) || this.hotkey(code);
+    for (const ev of ['keydown', 'mousedown']) window.addEventListener(ev, () => this.audio.unlock());
     this.applyPrefs(this.prefs);
     this.input.onWheel = (d) => { this.renderer.zoom = Math.round(Math.max(0.5, Math.min(2.2, this.renderer.zoom * (d > 0 ? 0.9 : 1.1))) * 16) / 16; }; // 1/16 steps: tile edges land on whole pixels
     this.renderer.app.ticker.add((t) => this.frame(t.deltaMS / 1000));
@@ -196,7 +198,7 @@ class Game {
         return true;
       }
       case 'help': this.hud.showHelp = !this.hud.showHelp; return true;
-      default: return false;
+      default: return this.inv.hotkey(code) || this.a11y.hotkey(code);
     }
   }
 
@@ -215,7 +217,7 @@ class Game {
         const m = this.input.mouseScreen;
         const curWorld = this.renderer.screenToWorldAt(m.x, m.y, a.pos.z);
         this.renderer.cursorWorld = curWorld;
-        const intent = this.input.buildIntent(this.placer.aim(curWorld));
+        const intent = this.input.buildIntent(this.ctxMenu.aim(this.placer.aim(curWorld)));
         this.replay?.record(intent);
         sim.step(intent);
         this.acc -= SIM_DT;
@@ -242,6 +244,7 @@ class Game {
       this.journal.update(sim);
       this.hints.update(sim, UI_INTERVAL);
       this.tutorialRange.update(sim);
+      this.ctxMenu.update(sim);
       this.mapRefresh -= UI_INTERVAL;
       const obj = campaignObjective(sim.state);
       this.map.markers = obj?.marker ? [{ ...obj.marker, label: obj.title, color: '#e8c050' }] : [];
@@ -268,6 +271,7 @@ class Game {
 
 const game = new Game();
 (globalThis as unknown as { __zc: Game }).__zc = game;
+registerServiceWorker();
 game.boot().catch((err) => {
   document.body.insertAdjacentHTML('beforeend', `<pre class="fatal">Failed to start: ${String(err)}</pre>`);
   throw err;

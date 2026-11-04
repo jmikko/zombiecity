@@ -3,6 +3,7 @@ import { message } from '../context';
 import type { GameState, Human } from '../game_state';
 import { SeenState } from '../../core/types';
 import { ITEMS } from '../../data/items_registry';
+import { adjustMood } from './body_condition_update';
 import { countOf, removeItem } from './inventory';
 import { startAction } from './actions';
 import { viewLevel } from './actor';
@@ -49,6 +50,7 @@ export function finishReading(ctx: SimContext, h: Human, itemId: string): void {
   const def = ITEMS.get(itemId);
   if (!def || !def.reading) return;
   if (finishStoryReading(ctx, h, itemId)) return;
+  if (h === ctx.state.player) adjustMood(ctx.state.player, def.reading.boredom > 0 ? -10 : -5, ctx.state.clock.totalSeconds);
 
   if (def.reading.boredom > 0) {
     // Magazine
