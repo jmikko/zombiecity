@@ -91,5 +91,5 @@ export const NEIGHBORHOOD_LOTS: (BuildingKind | 'EMPTY')[] = [
 export const CAR_LOOT: LootTable = {
   rolls: [0, 2], entries: [L('WaterBottle', 2), L('Crowbar', 1), L('Flashlight', 0.6), L('Battery', 1), L('Chips', 2), L('Bandage', 1),
     L('ShotgunShells', 0.5, 2, 6), L('Gasoline', 1), L('DuctTape', 0.5), L('HikingBag', 0.3), L('LeatherJacket', 0.3), L('CarKey', 0.5), L('OilFilter', 0.5),
-    L('SiphonHose', 0.4), L('JumperCables', 0.4)],
+    L('SiphonHose', 0.4), L('JumperCables', 0.4), L('TowStrap', 0.3)],
 };

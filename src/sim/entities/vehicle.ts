@@ -8,6 +8,7 @@ import { VEHICLES, type VehicleType } from '../../data/vehicles_registry';
 import { countOf, removeItem } from './inventory';
 import { skillLevel, grantXp } from './skills_tracker';
 import { startAction } from './actions';
+import { triggerCarAlarm } from './car_alarm';
 
 export interface VehiclePart {
   condition: number; // 0..100
@@ -39,6 +40,8 @@ export interface VehicleState {
   parts: VehicleParts;
   armorFront?: boolean;
   armorWindows?: boolean;
+  /** Headlights (undefined = follow the engine), car alarm seconds left, tow hitch ids, fuel warning level (vehicle_extras.ts). */
+  headlightsOn?: boolean; alarmTimer?: number; towId?: number; towedBy?: number; fuelWarn?: number;
 }
 
 export const HOTWIRE_TIME = 8.0;
@@ -239,7 +242,7 @@ export function finishHotwire(ctx: SimContext, p: PlayerState, v: VehicleState):
     message(ctx, 'Ignition sparked! Vehicle hotwired successfully.', 'good');
     return true;
   } else {
-    emitSound(ctx, { x: v.x, y: v.y, z: v.z }, 'ALARM', p.actor.id, 20);
+    triggerCarAlarm(ctx, v);
     grantXp(p.skills, 'Mechanics', 5);
     message(ctx, 'Failed to hotwire. A wire sparked loudly.', 'warn');
     return false;

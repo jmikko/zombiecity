@@ -4,6 +4,8 @@ import type { GameState, NpcArchetype, NpcState } from '../game_state';
 import { countOf, stacksValue, transferItem, type ItemStack } from '../entities/inventory';
 import { viewLevel } from '../entities/actor';
 import { dist } from '../../core/vec';
+import { factionAllowsTrade, npcStance, stancePriceFactor } from './faction_trade';
+import { adjustFactionStance } from './factions';
 
 /** Value-based barter with non-hostile survivors. */
 
@@ -19,7 +21,8 @@ export const TRADE_MARKUP: Record<NpcArchetype, number> = {
 export function canTrade(state: GameState, npc: NpcState): boolean {
   const p = state.player.actor;
   return !npc.actor.dead && !npc.hostile && npc.archetype !== 'HOSTILE_RAIDER' &&
-    viewLevel(npc.actor) === viewLevel(p) && dist(p.pos.x, p.pos.y, npc.actor.pos.x, npc.actor.pos.y) <= TALK_REACH;
+    viewLevel(npc.actor) === viewLevel(p) && dist(p.pos.x, p.pos.y, npc.actor.pos.x, npc.actor.pos.y) <= TALK_REACH &&
+    factionAllowsTrade(state, npc);
 }
 
 export function nearestTalkableNpc(state: GameState): NpcState | null {
@@ -53,10 +56,12 @@ export function endTrade(ctx: SimContext, npcId: number): void {
 
 export interface TradeQuote { ok: boolean; giveValue: number; takeValue: number; required: number; }
 
-export function quoteTrade(npc: NpcState, give: ItemStack[], take: ItemStack[]): TradeQuote {
+/** `stance`: the NPC's faction stance toward you (faction traders discount allies, gouge the barely tolerated). */
+export function quoteTrade(npc: NpcState, give: ItemStack[], take: ItemStack[], stance?: number): TradeQuote {
   const giveValue = stacksValue(give);
   const takeValue = stacksValue(take);
-  const required = npc.companion ? 0 : takeValue * TRADE_MARKUP[npc.archetype];
+  const markup = TRADE_MARKUP[npc.archetype] * (stance === undefined ? 1 : stancePriceFactor(stance));
+  const required = npc.companion ? 0 : takeValue * markup;
   return { ok: take.length + give.length > 0 && giveValue >= required, giveValue, takeValue, required };
 }
 
@@ -79,7 +84,7 @@ export function executeTrade(ctx: SimContext, npcId: number, give: ItemStack[], 
   if (give.some((s) => s.itemId === p.equipped)) {
     if (countOf(p.inventory.items, p.equipped as string) <= 1) p.equipped = null;
   }
-  const q = quoteTrade(npc, give, take);
+  const q = quoteTrade(npc, give, take, npcStance(ctx.state, npc));
   if (!q.ok) {
     message(ctx, `${npc.name}: "That's not worth it to me." (offer ${q.giveValue.toFixed(0)}, want ${q.required.toFixed(0)})`, 'warn');
     return false;
@@ -87,5 +92,7 @@ export function executeTrade(ctx: SimContext, npcId: number, give: ItemStack[], 
   for (const s of give) transferItem(p.inventory.items, npc.inventory.items, s.itemId, s.count);
   for (const s of take) transferItem(npc.inventory.items, p.inventory.items, s.itemId, s.count);
   message(ctx, `${npc.name}: "Pleasure doing business."`, 'good');
+  // Fair dealing earns a faction's goodwill (+1 per 20 value given, max +5).
+  if (npc.factionId && !npc.companion && q.giveValue >= 20) adjustFactionStance(ctx, npc.factionId, Math.min(5, Math.floor(q.giveValue / 20)), 'Traded fairly.');
   return true;
 }

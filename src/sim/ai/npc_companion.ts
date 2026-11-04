@@ -18,7 +18,7 @@ export function companions(state: GameState): NpcState[] {
 }
 
 export function canRecruit(state: GameState, n: NpcState): boolean {
-  return n.archetype === 'CAUTIOUS_NEUTRAL' && !n.companion && !n.hostile && canTrade(state, n) &&
+  return n.archetype === 'CAUTIOUS_NEUTRAL' && !n.companion && !n.hostile && !n.factionId && canTrade(state, n) &&
     companions(state).length < MAX_COMPANIONS;
 }
 

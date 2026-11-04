@@ -236,7 +236,7 @@ function breakFence(ctx: SimContext, v: VehicleState, ref: EdgeRef): void {
   }
 }
 
-function isSolidVehicleObstacle(w: WorldGrid, tx: number, ty: number, tz: number): boolean {
+export function isSolidVehicleObstacle(w: WorldGrid, tx: number, ty: number, tz: number): boolean {
   if (!w.inBounds(tx, ty, tz)) return true;
   const mat = w.get('floorId', tx, ty, tz);
   if (mat === FloorMat.WATER) return true;

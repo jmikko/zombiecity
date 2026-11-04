@@ -3,6 +3,7 @@ import { message } from '../context';
 import type { Human, NpcMode, NpcState, ZombieState } from '../game_state';
 import { raiderTargets, alertGang } from './npc_companion';
 import { updateCompanion } from './companion_orders';
+import { siegeThink, SIEGE_GROUP } from './raider_siege';
 import { viewLevel, faceToward, isProne } from '../entities/actor';
 import { isBleeding, REGION_ORDER, region, effectiveBleed } from '../entities/body_health';
 import { walkHuman } from '../entities/player_controller';
@@ -181,6 +182,7 @@ function think(ctx: SimContext, n: NpcState, dt: number): void {
     goTo(ctx, n, crate.x, crate.y, crate.z, 'WALK', dt);   // stashing: carry the pack to the crate
     return;
   }
+  if (n.groupId === SIEGE_GROUP && siegeThink(ctx, n, dt)) return;   // raider war party at your base
   if (n.hostile && n.alert) {
     // A gang member reported the player: go and look.
     setMode(ctx, n, 'PATROL');

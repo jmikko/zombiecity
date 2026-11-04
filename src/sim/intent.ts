@@ -80,6 +80,11 @@ export type UiCommand =
   | { type: 'INSTALL_ARMOR'; vehicleId: number; part: 'front' | 'windows' }
   | { type: 'SIPHON_FUEL'; vehicleId: number }
   | { type: 'JUMP_START'; vehicleId: number }
+  | { type: 'HITCH_TOW'; vehicleId: number }
+  | { type: 'DETACH_TOW'; vehicleId: number }
+  | { type: 'TOGGLE_HEADLIGHTS' }
+  | { type: 'FACTION_JOB'; npcId: number }
+  | { type: 'FACTION_REST' }
   | { type: 'FORAGE' }
   | { type: 'FISH' }
   | { type: 'BUTCHER'; animalId: number }

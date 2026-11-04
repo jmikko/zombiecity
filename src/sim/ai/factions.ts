@@ -1,8 +1,21 @@
 import type { Vec3 } from '../../core/types';
 import type { SimContext } from '../context';
 import { message } from '../context';
+import type { FactionJob } from './faction_jobs';
+import type { SiegeState } from './raider_siege';
+import { updateFactionBases } from './faction_bases';
+import { restockFactionTraders } from './faction_trade';
+import { updateFactionJobs } from './faction_jobs';
+import { scoutForSiege, updateSiege } from './raider_siege';
 
 export type FactionKind = 'RAIDERS' | 'MILITIA' | 'COMMUNE';
+
+/** A faction's home turf: the territory drawn on the map and the camp where its people stay. */
+export interface FactionBase {
+  name: string;
+  x: number; y: number; z: number;               // camp anchor (guards stand around it)
+  x0: number; y0: number; x1: number; y1: number; // territory rectangle (half-open)
+}
 
 export interface FactionState {
   id: string;
@@ -13,6 +26,16 @@ export interface FactionState {
   foodStock: number;
   stance: number; // -100..100
   scoutTimer: number; // game seconds until next scout party
+  /** Home territory (null = this map has none). Planned once per game. */
+  base?: FactionBase | null;
+  discovered?: boolean;
+  /** Guards and trader placed at the camp (true also when the new game asked for no NPCs). */
+  garrisoned?: boolean;
+  restockAt?: number;          // game seconds of the next trader restock
+  job?: FactionJob | null;
+  jobsDone?: number;
+  lastAggroAt?: number;        // game seconds of the last stance hit for attacking members
+  siege?: SiegeState | null;
 }
 
 export function createDefaultFactions(): FactionState[] {
@@ -50,6 +73,21 @@ export function createDefaultFactions(): FactionState[] {
   ];
 }
 
+/** Stance at or below this: members shoot on sight. */
+export const HOSTILE_STANCE = -40;
+/** Stance needed to trade with a faction's people. */
+export const TRADE_STANCE = 0;
+/** Stance needed to be allowed to rest at a faction's camp. */
+export const REST_STANCE = 25;
+
+export function factionById(state: { factions?: FactionState[] }, id: string | undefined): FactionState | undefined {
+  return id === undefined ? undefined : state.factions?.find((f) => f.id === id);
+}
+
+export function stanceLabel(stance: number): string {
+  return stance <= HOSTILE_STANCE ? 'Hostile' : stance < TRADE_STANCE ? 'Wary' : stance < REST_STANCE ? 'Neutral' : stance < 60 ? 'Friendly' : 'Allied';
+}
+
 export function adjustFactionStance(
   ctx: SimContext,
   factionId: string,
@@ -77,12 +115,17 @@ export function updateFactions(ctx: SimContext, dtGameSeconds: number): void {
         f.foodStock -= 2;
       }
     }
-    // Raiders scout parties
+    // Raiders scout parties: a high-heat player base is marked for a siege.
     if (f.kind === 'RAIDERS' && f.scoutTimer <= 0) {
       f.scoutTimer = ctx.state.rng.range(3, 5) * 86400;
       if (f.stance < 0) {
         message(ctx, `${f.name} scouts have been spotted nearby!`, 'warn');
+        scoutForSiege(ctx, f);
       }
     }
   }
+  updateFactionBases(ctx);
+  restockFactionTraders(ctx);
+  updateFactionJobs(ctx);
+  updateSiege(ctx);
 }
