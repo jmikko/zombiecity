@@ -20,6 +20,7 @@ import { createStats } from './stats';
 import { Rng } from '../core/rng';
 import { inRect, revealHomeAndBlock } from './world/world_builder';
 import { outfitAt } from './world/outfits';
+import { planFactionBases } from './ai/faction_bases';
 
 /** New-game construction: map, player, containers, zombies, NPCs, hordes. */
 
@@ -95,5 +96,6 @@ export function createGameState(opts: NewGameOptions): GameState {
   const hordes = opts.hordes ?? (opts.map === 'tutorial' ? 0 : opts.map === 'neighborhood' ? 3 : 2);
   const ctx = { state, bus: new EventBus<SimEvents>() };
   for (let i = 0; i < hordes; i++) state.director.hordes.push(createHorde(ctx, state.rng.int(6, 10)));
+  planFactionBases(state, opts.spawnNpcs !== false);
   return state;
 }

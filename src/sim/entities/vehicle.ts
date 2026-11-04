@@ -10,9 +10,7 @@ import { skillLevel, grantXp } from './skills_tracker';
 import { startAction } from './actions';
 import { triggerCarAlarm, stopCarAlarm } from './alarms';
 
-export interface VehiclePart {
-  condition: number; // 0..100
-}
+export interface VehiclePart { condition: number; } // 0..100
 
 export interface VehicleParts {
   engine: VehiclePart;

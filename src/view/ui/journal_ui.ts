@@ -6,6 +6,7 @@ import { countyPlan } from '../../sim/world/county/county_plan';
 import { formatTime } from '../../core/clock';
 import { fmtSurvived } from './menu_ui';
 import { el, esc, setHtml, onAction } from './dom';
+import { factionJournalHtml } from './faction_view';
 
 /** J: journal — current objective, campaign log, field guide and the run so far. */
 export class JournalUi {
@@ -40,6 +41,7 @@ export class JournalUi {
       ${obj ? `<h3>Objective</h3><div class="objective"><b>${esc(obj.title)}</b><div class="dim">${esc(obj.detail)}</div></div>` : '<h3>Sandbox</h3><div class="dim">No rescue is coming. Survive as long as you can.</div>'}
       ${log ? `<h3>Log</h3>${log}` : ''}
       ${story ? `<h3>Notes &amp; broadcasts</h3>${story}` : ''}
+      ${factionJournalHtml(s)}
       <h3>This run</h3><table class="records">
         <tr><td class="dim">Survived</td><td>${fmtSurvived(survivedSeconds(s))}</td></tr>
         <tr><td class="dim">Zombies killed</td><td>${st.kills}</td></tr>

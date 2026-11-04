@@ -1,6 +1,5 @@
 import { Application, Container, UPDATE_PRIORITY } from 'pixi.js';
-import type { Vec2 } from '../core/types';
-import { TileFlags } from '../core/types';
+import { TileFlags, type Vec2 } from '../core/types';
 import { screenToWorld } from '../core/iso_math';
 import { ambientLight, getTimeOfDay } from '../core/clock';
 import type { Simulation } from '../sim/sim_loop';
@@ -8,6 +7,7 @@ import { viewLevel } from '../sim/entities/actor';
 import { flashlightActive, BEAM_CONE_DEG, BEAM_RANGE, FLASHLIGHT_LIGHT } from '../sim/entities/rest_and_light';
 import { visionRange, VISION_CONE_DEG, AWARENESS_RADIUS } from '../sim/world/fov';
 import { traitBonus } from '../sim/entities/skills_tracker';
+import { headlightsActive } from '../sim/entities/vehicle_extras';
 import { TextureBank } from './textures';
 import { TileLayer, type LevelNodes } from './tile_layer';
 import { ActorLayer } from './actor_layer';
@@ -163,7 +163,7 @@ export class IsoRenderer {
     const p = sim.state.player;
     const a = p.actor;
     const inVeh = p.inVehicleId !== null ? sim.state.vehicles?.find((v) => v.id === p.inVehicleId) : null;
-    const headlights = !!(inVeh && inVeh.engineOn);
+    const headlights = !!(inVeh && headlightsActive(inVeh));
     const on = flashlightActive(p) || headlights;
     const light = on ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
     const fx = headlights && inVeh ? Math.cos(inVeh.angle) : a.facing.x;

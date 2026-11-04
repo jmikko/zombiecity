@@ -10,6 +10,7 @@ import {
   paintLocalBase, TUTORIAL_LANDMARKS, drawLocalVehicles, drawMapNotes, drawNoiseHistory,
 } from './world_map_local';
 import { el, onAction } from './dom';
+import { drawFactionTerritories } from './faction_view';
 
 const KIND_COLOR: Record<SectorKind, string> = {
   DOWNTOWN: '#5e5e64', TOWN: '#66665e', SUBURB: '#5c6650', VILLAGE: '#4e5e42', FARM: '#6e6c44', FIELDS: '#4e6038',
@@ -224,6 +225,7 @@ export class WorldMapUi {
       for (const lm of TUTORIAL_LANDMARKS) label(lm.x, lm.y, lm.label, lm.color);
     }
 
+    drawFactionTerritories(g, s, toMap, label);
     if (s.vehicles?.length) drawLocalVehicles(g, s.vehicles, toMap, label);
     if (s.noiseHistory?.length) drawNoiseHistory(g, s.noiseHistory, toMap, s.tick, k, scale);
     if (s.mapNotes?.length) drawMapNotes(g, s.mapNotes, toMap, label);
@@ -239,7 +241,7 @@ export class WorldMapUi {
       const [mx, my] = toMap(n.actor.pos.x, n.actor.pos.y);
       g.fillStyle = '#8fe08a';
       g.fillRect(mx - 3, my - 3, 6, 6);
-      if (!n.companion) label(n.actor.pos.x, n.actor.pos.y, 'Trader', '#8fe08a', -12);
+      if (!n.companion && n.archetype === 'FRIENDLY_TRADER') label(n.actor.pos.x, n.actor.pos.y, 'Trader', '#8fe08a', -12);
     }
     for (const z of s.zombies) {
       if (z.actor.dead) continue;

@@ -1,6 +1,8 @@
 import type { CompanionOrder, GameState, NpcState } from '../../sim/game_state';
 import { stacksValue, type ItemStack } from '../../sim/entities/inventory';
 import { quoteTrade } from '../../sim/ai/npc_trade';
+import { npcStance } from '../../sim/ai/faction_trade';
+import { factionButtons } from './faction_view';
 import { canRecruit, RECRUIT_GIFT_VALUE } from '../../sim/ai/npc_companion';
 import { esc } from './dom';
 import { btn, rows } from './item_rows';
@@ -19,10 +21,10 @@ export function renderTrade(state: GameState, npc: NpcState, give: ItemStack[], 
   order: (items: readonly ItemStack[]) => ItemStack[] = (items) => items.slice()): string {
   const p = state.player;
   const now = state.clock.totalSeconds;
-  const q = quoteTrade(npc, give, take);
+  const q = quoteTrade(npc, give, take, npcStance(state, npc));
   const recruitable = canRecruit(state, npc);
   const title = npc.companion ? `${esc(npc.name)} <span class="good">(companion)</span>` : esc(npc.name);
-  const extra: string[] = [];
+  const extra: string[] = factionButtons(state, npc);
   if (recruitable) {
     const gift = stacksValue(give);
     extra.push(btn('recruit', `Recruit (gift value ${gift.toFixed(0)} / ${RECRUIT_GIFT_VALUE})`, '', 1, gift >= RECRUIT_GIFT_VALUE && take.length === 0,

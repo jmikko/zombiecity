@@ -29,6 +29,8 @@ import { vehicleNear, canEnterVehicle, enterVehicle, exitVehicle, toggleEngine, 
 import { updateVehiclePhysics } from './vehicle_physics';
 import { holdHidden } from './hiding';
 import { ignitionUnlocked } from './alarms';
+import { toggleHeadlights } from './vehicle_extras';
+import { detachTow } from './vehicle_tow';
 
 /** Translate PlayerIntent into movement, stance, combat and actions. */
 
@@ -101,13 +103,13 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
     const v = ctx.state.vehicles?.find((veh) => veh.id === p.inVehicleId);
     if (v && v.driverId === p.actor.id) {
       for (const cmd of intent.commands) applyUiCommand(ctx, cmd);
+      if (intent.vehicle && v.towId !== undefined && detachTow(ctx, p, v)) return;   // Z first drops the tow
       if (intent.vehicle || intent.interact) {
         exitVehicle(ctx, p, v);
         return;
       }
-      if (intent.toggleLight) {
-        toggleEngine(ctx, v);
-      }
+      if (intent.toggleLight) toggleHeadlights(ctx, v);
+      if (intent.reload) toggleEngine(ctx, v);
       if (intent.siren || intent.shove) {
         toggleSiren(ctx, v);
       }

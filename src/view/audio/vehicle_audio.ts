@@ -5,6 +5,8 @@ import { spatialize } from './spatial';
 import type { AudioEngine } from './audio_engine';
 import type { ViewAngle } from '../view_rotation';
 import type { SoundBank } from './sound_bank';
+import { sputterGain } from './sputter';
+import { fuelFraction } from '../../sim/entities/vehicle_extras';
 
 export interface VehicleAudioProfile {
   idleHz: number; maxHz: number; bassLevel: number; harmLevel: number;
@@ -22,6 +24,7 @@ export const VEHICLE_AUDIO_PROFILES: Record<VehicleType, VehicleAudioProfile> = 
 export class VehicleEngineVoice {
   private active = true;
   private rpm = 800;
+  private sputterT = 0;
   private oscMain: OscillatorNode | null = null;
   private oscSub: OscillatorNode | null = null;
   private oscHarm: OscillatorNode | null = null;
@@ -152,6 +155,8 @@ export class VehicleEngineVoice {
       return;
     }
 
+    this.sputterT += dt;
+    const cough = sputterGain(fuelFraction(v), this.sputterT);   // < 5 % fuel: the engine coughs
     const speed = Math.abs(v.speed);
     const throttle = Math.max(0, Math.min(1, Math.abs(v.speed > 0.05 ? speed / 12 : 0) + (speed > 0.2 ? 0.3 : 0)));
     let targetRpm = 800;
@@ -163,7 +168,7 @@ export class VehicleEngineVoice {
       targetRpm = minRpm + frac * (5200 - minRpm);
     }
     targetRpm += throttle * 600;
-    this.rpm += (targetRpm - this.rpm) * Math.min(1, dt * 7.0);
+    this.rpm += (targetRpm * (cough < 1 ? 0.7 : 1) - this.rpm) * Math.min(1, dt * 7.0);
 
     const norm = Math.max(0, Math.min(1, (this.rpm - 800) / 4800));
     const fundamental = prof.idleHz + norm * (prof.maxHz - prof.idleHz);
@@ -191,7 +196,7 @@ export class VehicleEngineVoice {
     }
 
     if (isDriver) {
-      this.masterGain.gain.setTargetAtTime(0.55 * sfxLevel, now, 0.05);
+      this.masterGain.gain.setTargetAtTime(0.55 * sfxLevel * cough, now, 0.03);
       this.setPannerPos(0, 0, -0.4);
     } else {
       const sp = spatialize(listenerPos, { x: v.x, y: v.y, z: v.z }, 45, { viewAngle, facing: listenerFacing, orientation });
@@ -199,7 +204,7 @@ export class VehicleEngineVoice {
         this.masterGain.gain.setTargetAtTime(0.0001, now, 0.1);
         return;
       }
-      this.masterGain.gain.setTargetAtTime(sp.gain * 0.65 * sfxLevel, now, 0.05);
+      this.masterGain.gain.setTargetAtTime(sp.gain * 0.65 * sfxLevel * cough, now, 0.03);
       this.setPannerPos(sp.x, sp.y, sp.z);
       if (sp.cutoff < 18000) this.filter.frequency.setTargetAtTime(Math.min(sp.cutoff, filterCutoff), now, 0.08);
     }

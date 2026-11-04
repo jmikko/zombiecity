@@ -30,6 +30,7 @@ import { applyPlacement } from './placement';
 import { cookDish } from './cooking';
 import { buryCorpse, burnCorpse } from './sanitation';
 import { addMapNote, removeMapNote } from '../world/map_notes';
+import { applyExtraCommand } from './extra_commands';
 import { useConditionItem } from './medicine';
 import { startExercise } from './exercise';
 import { applyEscapeCommand } from './escape';
@@ -197,5 +198,6 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       removeMapNote(ctx.state, cmd.noteId);
       message(ctx, 'Removed map note.', 'info');
       return;
+    default: applyExtraCommand(ctx, p, cmd);
   }
 }

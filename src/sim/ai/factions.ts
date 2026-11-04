@@ -3,9 +3,9 @@ import type { SimContext } from '../context';
 import { message } from '../context';
 import type { FactionJob } from './faction_jobs';
 import type { SiegeState } from './raider_siege';
-import { updateFactionBases } from './faction_bases';
+import { updateFactionBases, attachFactionHooks } from './faction_bases';
 import { restockFactionTraders } from './faction_trade';
-import { updateFactionJobs } from './faction_jobs';
+import { updateFactionJobs, attachJobHooks } from './faction_jobs';
 import { scoutForSiege, updateSiege } from './raider_siege';
 
 export type FactionKind = 'RAIDERS' | 'MILITIA' | 'COMMUNE';
@@ -102,6 +102,12 @@ export function adjustFactionStance(
     const tone = delta > 0 ? 'good' : 'warn';
     message(ctx, `${f.name} stance: ${f.stance > before ? '+' : ''}${delta} (${f.stance}). ${reason}`, tone);
   }
+}
+
+/** Bus hooks: attacking members costs stance; kills count toward clear-the-nest jobs. */
+export function attachFactions(ctx: SimContext): void {
+  attachFactionHooks(ctx);
+  attachJobHooks(ctx);
 }
 
 export function updateFactions(ctx: SimContext, dtGameSeconds: number): void {

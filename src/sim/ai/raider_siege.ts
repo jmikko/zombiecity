@@ -6,8 +6,8 @@ import { transferItem } from '../entities/inventory';
 import type { Stance } from '../../core/types';
 import { dist } from '../../core/vec';
 import { CHUNK_SIZE } from '../world/chunk_manager';
-import { barricadeHp, edgeMidpoint } from '../world/tile_flags';
-import { damageEdge, toggleOpening } from '../world/construction';
+import { barricadeHp, edgeMidpoint, edgeStructure } from '../world/tile_flags';
+import { damageEdge, smashWindow, toggleOpening } from '../world/construction';
 import { damageFurniture } from '../entities/carpentry';
 import { walkHuman } from '../entities/player_controller';
 import { viewLevel } from '../entities/actor';
@@ -178,9 +178,21 @@ function march(ctx: SimContext, n: NpcState, gx: number, gy: number, gz: number,
     if (b.timer > 0) return;
     b.timer = 1;
     if (r.edge) {
-      if (toggleOpening(w, r.edge) !== null) return;
+      const e = r.edge;
+      const kind = edgeStructure(w, e.x, e.y, e.z, e.edge);
+      const boarded = barricadeHp(w, e.x, e.y, e.z, e.edge) > 0;
+      const mid = edgeMidpoint(e);
+      if (kind === 'DOOR' && !boarded) {
+        const o = toggleOpening(w, e);
+        if (o === false) toggleOpening(w, e);
+        if (o !== null) return;
+      }
+      if (kind === 'WINDOW' && !boarded && smashWindow(w, e)) {
+        emitSound(ctx, { x: mid.x, y: mid.y, z: e.z }, 'WINDOW_SMASH', a.id);
+        ctx.bus.emit('EDGE_BROKEN', { edge: e, kind: 'WINDOW' });
+        return;
+      }
       const res = damageEdge(w, r.edge, RAIDER_BASH);
-      const mid = edgeMidpoint(r.edge);
       emitSound(ctx, { x: mid.x, y: mid.y, z: r.edge.z }, 'BASH', a.id);
       if (res === 'WINDOW_BROKEN') ctx.bus.emit('EDGE_BROKEN', { edge: r.edge, kind: 'WINDOW' });
       else if (res === 'DOOR_BROKEN') ctx.bus.emit('EDGE_BROKEN', { edge: r.edge, kind: 'DOOR' });

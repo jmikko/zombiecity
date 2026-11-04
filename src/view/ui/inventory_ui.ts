@@ -203,6 +203,8 @@ export class InventoryUi {
       case 'molotov': this.send({ type: 'CRAFT', recipe: 'MOLOTOV' }); return;
       case 'craft': this.send({ type: 'CRAFT', recipe: item as RecipeId }); return;
       case 'campfire': if (this.onPlace) this.onPlace({ kind: 'CAMPFIRE' }); else this.send({ type: 'CRAFT', recipe: 'CAMPFIRE' }); return;
+      case 'fjob': if (this.npcId !== null) this.send({ type: 'FACTION_JOB', npcId: this.npcId }); return;
+      case 'frest': this.send({ type: 'FACTION_REST' }); this.close(); return;
       case 'order': if (this.npcId !== null) this.send({ type: 'ORDER', npcId: this.npcId, order: item as CompanionOrder }); return;
       case 'recruit':
         if (this.npcId !== null) this.send({ type: 'RECRUIT', npcId: this.npcId, gift: this.give });
@@ -247,7 +249,7 @@ export class InventoryUi {
     const items = reach && c ? `${takeAllBar(c.items)}${putAllBar(p)}${rows(order(c.items), now, p, (st) => btn('take', 'Take', st.itemId, st.count), 'cont', empty)}`
       : '<div class="dim">Locked: you need the key or to hotwire it.</div>';
     const zone = reach ? ' data-drop="cont"' : '';
-    const theirs = veh && nearVeh ? `<div class="col"${zone}>${renderVehicle(veh, p)}<h4>Trunk</h4>${items}</div>`
+    const theirs = veh && nearVeh ? `<div class="col"${zone}>${renderVehicle(veh, p, s)}<h4>Trunk</h4>${items}</div>`
       : reach && c ? `<div class="col"${zone}><h3>${esc(c.name)}</h3>${items}</div>`
       : '<div class="col drop-ground" data-drop="ground"><h3>Ground</h3><div class="dim">Drag items here to drop them at your feet.</div></div>';
     const canCrate = countOf(inv.items, 'Hammer') > 0 && countOf(inv.items, 'WoodenPlank') >= CRATE_PLANKS && countOf(inv.items, 'Nails') >= CRATE_NAILS;
@@ -275,6 +277,8 @@ function vehicleCommand(vehicleId: number, action: string): UiCommand {
   if (kind === 'REFUEL') return { type: 'REFUEL_VEHICLE', vehicleId };
   if (kind === 'SIPHON') return { type: 'SIPHON_FUEL', vehicleId };
   if (kind === 'JUMP') return { type: 'JUMP_START', vehicleId };
+  if (kind === 'HITCH') return { type: 'HITCH_TOW', vehicleId };
+  if (kind === 'UNHITCH') return { type: 'DETACH_TOW', vehicleId };
   if (kind === 'ARMOR') return { type: 'INSTALL_ARMOR', vehicleId, part: part === 'front' ? 'front' : 'windows' };
   return { type: 'REPAIR_VEHICLE', vehicleId, part: part as 'engine' | 'tires' | 'body' | 'battery' };
 }

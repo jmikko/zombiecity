@@ -22,7 +22,8 @@ import { addChunkHeat, decayChunkHeat } from './ai/zombie_memory';
 import { updateTraps } from './entities/traps';
 import { updateCrops } from './entities/farming';
 import { updateAnimals } from './entities/animals';
-import { updateFactions } from './ai/factions';
+import { updateFactions, attachFactions } from './ai/factions';
+import { updateVehicleExtras, headlightsActive } from './entities/vehicle_extras';
 import { updateElectrifiedFences } from './entities/wiring';
 import { updateCorpseMiasma } from './entities/sanitation';
 import { updateVehiclePhysics } from './entities/vehicle_physics';
@@ -93,6 +94,7 @@ export class Simulation implements SimContext {
     attachRunLog(this);
     attachBodyCondition(this);
     attachEscapes(this);
+    attachFactions(this);
     this.bus.on('SOUND_EMITTED', (s) => {
       this.sounds.push({ origin: s.origin, radius: s.radius, type: s.sourceType, age: 0 });
       if (this.sounds.length > 64) this.sounds.shift();
@@ -147,6 +149,7 @@ export class Simulation implements SimContext {
     decayChunkHeat(s, GAME_SECONDS_PER_TICK);
     updateCrops(this, GAME_SECONDS_PER_TICK);
     updateFactions(this, GAME_SECONDS_PER_TICK);
+    updateVehicleExtras(this, dt);
     updateElectrifiedFences(this);
     updateCorpseMiasma(this, GAME_SECONDS_PER_TICK);
     updateDirector(this, dt);
@@ -200,7 +203,7 @@ export class Simulation implements SimContext {
     const underground = isUnderground(this.state, a.pos.x, a.pos.y, viewLevel(a));
     const ambient = underground ? 0.0 : ambientLight(this.state.clock);
     const inVeh = p.inVehicleId !== null ? this.state.vehicles?.find((v) => v.id === p.inVehicleId) : null;
-    let light = flashlightActive(p) || (inVeh && inVeh.engineOn) ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
+    let light = flashlightActive(p) || (inVeh && headlightsActive(inVeh)) ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
     const indoors = isIndoors(this.state, p);
     if (indoors && isPowered(this.state, a.pos.x, a.pos.y, Math.round(a.pos.z))) light = Math.max(light, INDOOR_LIGHT);
     const weather = weatherSightMult(this.state.env);

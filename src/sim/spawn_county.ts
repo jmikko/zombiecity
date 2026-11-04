@@ -19,6 +19,7 @@ import type { SectorResult } from './world/county/sector_gen';
 import { addItem } from './entities/inventory';
 import { Rng } from '../core/rng';
 import { revealHomeAndBlock } from './world/world_builder';
+import { planFactionBases } from './ai/faction_bases';
 
 /**
  * New county game: plan the county from the seed, generate the home sector
@@ -67,6 +68,7 @@ export function createCountyState(opts: NewGameOptions): GameState {
   if (opts.spawnNpcs === false) { state.npcs = []; for (const f of Object.values(state.stream.frozen)) f.npcs = []; }
   const hordes = opts.hordes ?? Math.round(COUNTY_HORDES * d.hordeMult);
   for (let i = 0; i < hordes; i++) state.director.hordes.push(createHorde(ctx, state.rng.int(6, 14)));
+  planFactionBases(state, opts.spawnNpcs !== false);
   return state;
 }
 
