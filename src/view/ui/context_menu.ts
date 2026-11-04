@@ -25,6 +25,8 @@ const ctxText = (s: string): string => tOr(`prompt.${s}`, s);
 
 /** Ticks the player keeps facing the chosen target, so the pressed key acts on exactly it. */
 const FACE_TICKS = 2;
+/** How long the "nothing to do" note under the cursor stays (ms). */
+const FLASH_MS = 700;
 
 /**
  * Right-click (short click) / Tab context menu at the cursor's world tile, plus the small
@@ -35,6 +37,9 @@ const FACE_TICKS = 2;
 export class ContextMenu {
   private root: HTMLElement;
   private hint: HTMLElement;
+  /** Brief "nothing to do" note under the cursor (an empty right-click opens no menu). */
+  private flash: HTMLElement;
+  private flashTimer: ReturnType<typeof setTimeout> | undefined;
   private at: Vec3 | null = null;
   private items: ContextAction[] = [];
   private sel = 0;
@@ -46,6 +51,7 @@ export class ContextMenu {
   constructor(ui: HTMLElement, private d: ContextMenuDeps) {
     this.root = el('div', 'ctx-menu', ui);
     this.hint = el('div', 'ctx-hint', ui);
+    this.flash = el('div', 'ctx-flash', ui);
     d.input.onRightClick = () => this.openAtCursor();
     const canvas = d.renderer.app.canvas;
     canvas.addEventListener('pointerenter', () => { this.overCanvas = true; });
@@ -91,12 +97,28 @@ export class ContextMenu {
   openAtCursor(): void {
     const sim = this.d.sim();
     if (!sim || this.d.blocked() || sim.state.gameOver) return;
-    this.at = this.cursorAt(sim);
+    const at = this.cursorAt(sim);
     this.screen = this.cursorClient();
-    this.items = contextActions(sim.state, this.at);
+    const items = contextActions(sim.state, at);
+    // Nothing here: no menu (it would eat the next click mid-fight), just a short fading note.
+    if (!items.length) { this.close(); this.flashNothing(); return; }
+    this.at = at;
+    this.items = items;
     this.sel = Math.max(0, this.items.findIndex((a) => a.enabled));
     this.hint.style.display = 'none';
     this.render();
+  }
+
+  private flashNothing(): void {
+    const f = this.flash;
+    f.textContent = t('ctx.nothing');
+    f.style.left = `${this.screen.x}px`;
+    f.style.top = `${this.screen.y + 14}px`;
+    f.classList.remove('show');
+    void f.offsetWidth; // restart the fade on repeated clicks
+    f.classList.add('show');
+    clearTimeout(this.flashTimer);
+    this.flashTimer = setTimeout(() => f.classList.remove('show'), FLASH_MS);
   }
 
   close(): void {
@@ -164,7 +186,6 @@ export class ContextMenu {
         + `<span>${esc(ctxText(a.label))}</span>${k ? `<kbd>${esc(k)}</kbd>` : ''}`
         + `${a.reason ? `<div class="ctx-why">${esc(ctxText(a.reason))}</div>` : ''}</div>`;
     });
-    if (!this.items.length) html = `<div class="ctx-head">${t('ctx.nothing')}</div>`;
     setHtml(this.root, html);
     const s = this.root.style;
     s.display = 'block';
