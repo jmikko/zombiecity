@@ -117,7 +117,7 @@ describe('Phase 25: Dynamic Meta-Events, Radio SOS Missions & Underground Bunker
     delete parsed.activeSos;
 
     const migrated = deserializeGameState(JSON.stringify(parsed));
-    expect(migrated.version).toBe(19);
+    expect(migrated.version).toBe(SAVE_VERSION);
     expect(migrated.undergroundRegions).toEqual([]);
     expect(migrated.activeSos).toBeNull();
   });

@@ -263,7 +263,7 @@ export interface GameState {
   escape?: import('./entities/escape_types').EscapeState; mods?: import('./mods/mod_types').ModStamp[];
 }
 
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 export function allocId(state: GameState): number {
   return state.nextId++;

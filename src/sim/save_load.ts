@@ -157,6 +157,11 @@ function migrate(saved: SavedState): void {
     saved.tutorial ??= null;
     saved.version = 19;
   }
+  if (saved.version === 19) {
+    // v20 (Phase 26) only adds optional state (run log, body condition, escapes, projectiles,
+    // faction bases, story, outfits, mods stamp...), all created lazily where first used.
+    saved.version = 20;
+  }
 }
 
 export function deserializeGameState(json: string): GameState {

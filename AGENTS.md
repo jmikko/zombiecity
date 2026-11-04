@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–25 implemented; `npm run check` = 3 strict typechecks + 395 Vitest tests.
+> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 659 Vitest tests.
 
 ---
 
@@ -709,12 +709,55 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 
 ---
 
+### PHASE 26 — Depth, UX, Tooling, Mods & Translations
+Built as ten parallel feature branches plus mods and i18n, merged into one release. All new persisted state is
+**optional** and created lazily where first used; save version 20 (v19→v20 is a no-op migration).
+- **Tooling:** GitHub Actions (`npm run check` + build). Golden saves in `tests/fixtures/saves/v<N>_*.json` (written by
+  `scripts/make_golden_save.ts`, kept forever, must load and round-trip). Perf budget: 200 awake zombies < 8 ms/tick.
+  `sim/bot.ts` SurvivorBot (own RNG) drives `soak_replay` (invariants, mid-run save/load hash) and
+  `npx vite-node scripts/soak.ts [seeds] [days] [map]`. `sim/replay.ts`: delta/RLE input replays from new game / load /
+  dawn autosave; Download replay (pause menu, end screen); `scripts/replay.ts` replays headlessly and checks the hash.
+- **Saves & death:** `.zcsave` export/import (gzip when available, `view/save_files.ts`); `sim/run_log.ts` ring buffer
+  (60) of wounds/kills/thresholds → "What led to your death" timeline (the logged mark lives on the saved wound).
+  Infected players reanimate with their kit; sandbox "Continue as a new survivor" (`sim/respawn.ts`). Installable PWA
+  (`public/manifest.webmanifest`, network-first `sw.js`, registered in production only).
+- **UX:** right-click action menu (short RMB click or `Tab`; `context_actions.ts` reuses the hotkey rules) + hover
+  prompts; inventory drag-and-drop, `TAKE_ALL`/`PUT_ALL` (by group, carry-capped), hotbar `1`–`9`, sort/search
+  (`inventory_commands.ts`, `view/ui/inv_*`). `view/a11y/`: visual sound cues + captions (audibility via `spatialize`),
+  minimap (`O`), UI scale, larger text, reduce shake/flashes, colour-blind palettes from CSS tokens.
+- **Survival:** burglar alarms (seeded, powered buildings) and car alarms (`alarms.ts`); sheet ropes and ladders
+  (`climbing.ts`); hiding in wardrobes/beds (`hiding.ts`); zombie-guts masking (`guts.ts`). Body condition
+  (`body_condition*.ts`): weight from calories (start 80 kg; < 65 / < 55 / > 95 effects), Exercise, fitness decay,
+  unhappiness; medicines (`medicine.ts`): wound infection + Antibiotics, Painkillers, Sleeping Pills, Vitamins, Beta
+  Blockers, overdoses, comfort items.
+- **Combat:** bows/crossbows as projectiles (`combat/projectiles.ts`), spears, gun wear + jams + casings and Gun Oil /
+  Cleaning Kit (`combat/gun_condition.ts`), Reloading Bench ammo; tameable dog (`dog_companion.ts`); animals render
+  (`view/animal_layer.ts`) and strays spawn.
+- **World:** hospital, strip mall, library, bar, gun store, fire station, motel, warehouse in towns; story notes and
+  annotated stash maps (`world/story_*.ts`); zombie outfits by location (`world/outfits.ts`); day 1–3 broadcasts +
+  forecasts; sprinter escalation from day 5 and horde nights from day 4 (`escalation.ts`).
+- **Factions & vehicles:** faction bases with camps, traders that restock every 2 days with stance pricing, jobs, raider
+  sieges (`ai/faction_*.ts`, `raider_siege.ts`); headlights (`V` while driving, engine moved to `R`), Tow Strap towing,
+  fuel/battery warnings (`vehicle_extras.ts`, `vehicle_tow.ts`).
+- **View polish:** puddles and wet ground, wind sway, injury limp/hunch/shiver and bandages, zombie decay/damage
+  variety, footsteps by surface, photo mode (`F8`).
+- **Mods (`sim/mods/`, `mods/README.md`):** JSON items/loot/recipes/zombie stat overrides/tweaks with strict validation;
+  `applyMods` before creating or loading a game; `state.mods` fingerprint warns on mismatch; unknown item ids resolve to
+  an inert "Missing item".
+- **i18n (`core/i18n.ts`, `src/i18n/`):** English + Finnish, live language switch in Settings. View-only: sim, core and
+  data never import i18n; new UI text goes into `en_*` and every locale with identical `{placeholders}`.
+**Tests:** `golden_saves`, `perf_budget`, `soak_replay`, `run_log`, `context_actions`, `inventory_qol`, `view_a11y`,
+`alarms_escape`, `body_condition`, `ranged_and_dog`, `world_content`, `factions_vehicles_2`, `view_polish`, `mods`, `i18n`.
+
+---
+
 ## 6. CONTROLS
 `Q`/`E` rotate view · `WASD` move · `Shift` sprint · `C` toggle sneak · `RMB` aim · `LMB` attack / fire · `Space`
 shove / stomp · `F` interact (doors, windows, containers, sleep in beds) · `B` barricade ·
 `R` reload · `V` flashlight · `G` lift / place furniture · `L` lock door · `M` map · `J` journal · `N` mute · `H` health ·
 `I` inventory (wear, cook, repair, craft, build) · placing: `LMB` place, `RMB`/`Esc` cancel · `K` skills · `T` trade / recruit · `X` whistle / siren · `Z` enter / exit vehicle · `U` guide · `/` help ·
 `F2` debug · `F4` weather (view only) · `F5`/`F9` quick save/load ·
+`Tab` / short `RMB` click action menu · `1`–`9` hotbar · `O` minimap · `F8` photo mode · in a vehicle: `V` headlights, `R` engine, `Z` drop tow / exit ·
 `P` freeze time · `Esc` close panels / pause menu · mouse wheel zoom. All keys are rebindable in Settings.
 URL: `?seed=N&map=county|neighborhood|test&mode=campaign&living=0&autostart`.
 
