@@ -3,15 +3,17 @@ import type { PoseId } from '../anim/pose';
 import { project, skeleton, BUILDS, type Build, type Joint } from '../anim/skeleton';
 import { BANDAGE } from '../anim/injury';
 import { artRng } from './variants';
+import { drawFace, drawVeins } from './illness_art';
 
 /**
  * Overlays drawn on top of a character's cached layers, cached the same way
  * (one GraphicsContext per build/pose/frame/direction/variant, shared by every
  * actor): `rips` (torn clothing, white = tinted with the actor's skin), `gore`
- * (blood by damage level, torn-off arm stump, missing jaw) and `band` (bandages).
+ * (blood by damage level, torn-off arm stump, missing jaw), `band` (bandages) and the
+ * illness overlays `veins` / `face` (art/illness_art.ts).
  * Far-side limbs are skipped: they sit behind the torso.
  */
-export type MarkKind = 'rips' | 'gore' | 'band';
+export type MarkKind = 'rips' | 'gore' | 'band' | 'veins' | 'face';
 
 type Pt = [number, number, number];
 type Pts = Record<Joint, Pt>;
@@ -70,6 +72,8 @@ export class ActorMarksArt {
         const facing = Math.cos(a) + Math.sin(a);
         if (kind === 'rips') this.rips(c, P, near, variant);
         else if (kind === 'gore') this.gore(c, build, P, s.head, a, near, facing, variant);
+        else if (kind === 'veins') drawVeins(c, build, P, near, variant);
+        else if (kind === 'face') drawFace(c, s.head, P, a, variant);
         else this.bandages(c, build, P, near, variant);
       }
       this.cache.set(key, c);

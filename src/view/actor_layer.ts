@@ -18,7 +18,7 @@ import { weaponArtFor, type WeaponArt } from './art/weapon_art';
 import { advancePhase, canonicalDir, dir8, selectPose, swingProgress, type PoseFrame } from './anim/pose';
 import { charColor, humanLook, zombieLook, NPC_SHIRTS, PLAYER_SHIRT, type Appearance } from './anim/looks';
 import { ATTACK_WINDUP } from '../sim/ai/zombie_modes';
-import { ActorDecor, humanMarks, zombieMarks, type ActorMarks } from './actor_decor';
+import { ActorDecor, humanMarks, markedSkin, zombieMarks, type ActorMarks } from './actor_decor';
 import { AnimalLayer } from './animal_layer';
 import { rotateVector, rotatedDepthKey, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
@@ -247,7 +247,7 @@ export class ActorLayer {
       const b = ((c & 255) * (light & 255)) / 255;
       return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
     };
-    const colors: Record<Layer, number> = { pants: look.pants, shirt: look.shirt, skin: look.skin, hair: look.hairColor, detail: 0xffffff };
+    const colors: Record<Layer, number> = { pants: look.pants, shirt: look.shirt, skin: markedSkin(look.skin, marks), hair: look.hairColor, detail: 0xffffff };
     for (const l of LAYERS) {
       const g = v.parts[l];
       g.context = this.art.layer(look, pf.pose, pf.frame, cd.dir, l);
@@ -260,7 +260,7 @@ export class ActorLayer {
     v.wFront.visible = front;
     v.wBack.visible = !front;
     v.wFront.tint = v.wBack.tint = light;
-    this.decor.apply(v.deco, v.body, marks, look, pf, cd.dir, fCam.u - fCam.v, v.phase, mul(charColor(look.skin, scorch)), light);
+    this.decor.apply(v.deco, v.body, marks, look, pf, cd.dir, fCam.u - fCam.v, v.phase, mul(charColor(colors.skin, scorch)), light);
     this.orientShadow(v, a, pf.pose === 'lie' || pf.pose === 'dead' || pf.pose === 'crawl', angle);
     v.extra.clear();
   }
