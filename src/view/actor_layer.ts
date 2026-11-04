@@ -18,15 +18,11 @@ import { weaponArtFor, type WeaponArt } from './art/weapon_art';
 import { advancePhase, canonicalDir, dir8, selectPose, swingProgress, type PoseFrame } from './anim/pose';
 import { charColor, humanLook, zombieLook, NPC_SHIRTS, PLAYER_SHIRT, type Appearance } from './anim/looks';
 import { ATTACK_WINDUP } from '../sim/ai/zombie_modes';
+import { ActorDecor, humanMarks, zombieMarks, type ActorMarks } from './actor_decor';
 import { AnimalLayer } from './animal_layer';
 import { rotateVector, rotatedDepthKey, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
-const CARDINAL_SCREEN_ANGLES = [
-  Math.atan2(16, 32),
-  Math.atan2(16, -32),
-  Math.atan2(-16, -32),
-  Math.atan2(-16, 32),
-];
+const CARDINAL_SCREEN_ANGLES = [Math.atan2(16, 32), Math.atan2(16, -32), Math.atan2(-16, -32), Math.atan2(-16, 32)];
 
 interface View {
   root: Container;
@@ -36,6 +32,7 @@ interface View {
   wFront: Graphics;
   parts: Record<Layer, Graphics>;
   extra: Graphics;
+  deco: Container;
   look: Appearance;
   phase: number;
   lx: number;
@@ -51,6 +48,7 @@ export class ActorLayer {
   private seenThisFrame = new Set<number>();
   private seenVehiclesThisFrame = new Set<number>();
   readonly art = new CharacterArt();
+  private readonly decor = new ActorDecor();
   private animals = new AnimalLayer((l) => this.containerFor(l));
 
   private world: WorldGrid | null = null;
@@ -71,7 +69,7 @@ export class ActorLayer {
       body.addChild(wBack, ...LAYERS.map((l) => parts[l]), wFront);
       const extra = mk();
       root.addChild(shadow, body, extra);
-      v = { root, body, shadow, wBack, wFront, parts, extra, look: look(), phase: 0, lx: a.pos.x, ly: a.pos.y, swingDur: 0 };
+      v = { root, body, shadow, wBack, wFront, parts, extra, deco: this.decor.make(body), look: look(), phase: 0, lx: a.pos.x, ly: a.pos.y, swingDur: 0 };
       this.views.set(a.id, v);
     }
     this.seenThisFrame.add(a.id);
@@ -103,7 +101,7 @@ export class ActorLayer {
         zombie: true, crawler: def.permanentlyProne && !z.actor.dead, swing: -1, lunge,
         firearm: 'none', carrying: false, screaming: z.ai.mode === 'SCREAM',
       });
-      this.paint(v, z.actor, pose, 'none', lightAt, angle, z.scorch ?? 0);
+      this.paint(v, z.actor, pose, 'none', lightAt, angle, z.scorch ?? 0, zombieMarks(z, v.look));
       if (z.ai.mode === 'SCREAM') v.extra.circle(0, -48, 14).stroke({ width: 2, color: 0xffe066, alpha: 0.6 });
     }
     this.animals.update(sim, viewLvl, lightAt, angle);
@@ -188,8 +186,7 @@ export class ActorLayer {
 
   private shown(sim: Simulation, a: Actor, viewLvl: number): boolean {
     const lvl = viewLevel(a);
-    if (lvl > viewLvl) return false;
-    return sim.isVisible(a.pos.x, a.pos.y, lvl);
+    return lvl <= viewLvl && sim.isVisible(a.pos.x, a.pos.y, lvl);
   }
 
   private pose(v: View, a: Actor, extra: { zombie: boolean; crawler: boolean; swing: number; lunge: number; firearm: 'none' | 'pistol' | 'long'; carrying: boolean; screaming: boolean }): PoseFrame {
@@ -213,7 +210,7 @@ export class ActorLayer {
     const firearm = w.kind !== 'FIREARM' ? 'none' : (kind === 'shotgun' || kind === 'rifle' || kind === 'machinegun' || kind === 'bow' || kind === 'crossbow') ? 'long' : 'pistol';
     const carrying = isPlayer && !!(h as { carrying?: unknown }).carrying;
     const pose = this.pose(v, a, { zombie: false, crawler: false, swing: sw.progress, lunge: -1, firearm, carrying, screaming: false });
-    this.paint(v, a, pose, a.dead ? 'none' : kind, lightAt, angle, h.scorch ?? 0);
+    this.paint(v, a, pose, a.dead ? 'none' : kind, lightAt, angle, h.scorch ?? 0, humanMarks(h));
     const g = v.extra;
     if (look.marker !== null && !a.dead) g.ellipse(0, 0, 10, 5).stroke({ width: 1.5, color: look.marker, alpha: 0.7 });
     if (isPlayer && !a.dead && a.stance !== 'PRONE') {
@@ -229,7 +226,7 @@ export class ActorLayer {
     }
   }
 
-  private paint(v: View, a: Actor, pf: PoseFrame, weapon: WeaponArt, lightAt: ActorLight, angle: ViewAngle, scorch: number): void {
+  private paint(v: View, a: Actor, pf: PoseFrame, weapon: WeaponArt, lightAt: ActorLight, angle: ViewAngle, scorch: number, marks: ActorMarks): void {
     const sp = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, angle);
     v.root.x = sp.x;
     v.root.y = sp.y;
@@ -263,6 +260,7 @@ export class ActorLayer {
     v.wFront.visible = front;
     v.wBack.visible = !front;
     v.wFront.tint = v.wBack.tint = light;
+    this.decor.apply(v.deco, v.body, marks, look, pf, cd.dir, fCam.u - fCam.v, v.phase, mul(charColor(look.skin, scorch)), light);
     this.orientShadow(v, a, pf.pose === 'lie' || pf.pose === 'dead' || pf.pose === 'crawl', angle);
     v.extra.clear();
   }
@@ -294,5 +292,6 @@ export class ActorLayer {
     for (const v of this.vehicleViews.values()) v.root.destroy({ children: true });
     this.vehicleViews.clear();
     this.art.destroy();
+    this.decor.destroy();
   }
 }

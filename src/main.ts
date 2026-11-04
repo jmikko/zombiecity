@@ -21,7 +21,8 @@ import { SettingsForm } from './view/ui/settings_ui';
 import { PlacementMode } from './view/placement_mode';
 import { ContextMenu } from './view/ui/context_menu';
 import { TutorialRangeUi } from './view/ui/tutorial_ui';
-import { SoundDirector } from './view/audio/sound_director'; import { A11yLayer } from './view/a11y/a11y_layer';
+import { SoundDirector } from './view/audio/sound_director';
+import { PhotoMode } from './view/photo_mode'; import { A11yLayer } from './view/a11y/a11y_layer';
 import type { ZombieType } from './data/zombies_registry';
 import { loadPrefs, actionFor, keyName, type Prefs, type ActionId } from './view/prefs';
 import type { SlotId } from './view/storage';
@@ -43,6 +44,7 @@ class Game {
   renderer = new IsoRenderer();
   audio = new SoundDirector();
   prefs: Prefs = loadPrefs();
+  photo = new PhotoMode(this.renderer, () => this.prefs);
   settings = new SettingsForm(this.prefs, (p) => this.applyPrefs(p));
   sim: Simulation | null = null;
   input!: InputController; hud!: HudOverlay; body!: BodyDiagramUi; inv!: InventoryUi; placer!: PlacementMode;
@@ -106,6 +108,7 @@ class Game {
 
   private attach(sim: Simulation, base?: ReplayBase): void {
     this.sim = sim;
+    this.photo.exit();
     this.replay = new ReplayRecorder(base ?? { kind: 'save', json: serializeGameState(sim.state) });
     this.renderer.bind(sim);
     this.input.viewAngle = this.renderer.viewAngle;
@@ -160,6 +163,7 @@ class Game {
   private hotkey(code: string): boolean {
     if (this.settings.capturing) return this.settings.captureKey(code);
     if (this.menu.open) return false;
+    if (!this.pause.open && this.photo.key(code, this.prefs.bindings.photo, this.sim)) return true;
     if (code === 'Escape') {
       if (this.placer.cancel()) return true;
       const panels = [this.body, this.char, this.map, this.journal, this.guide];
@@ -207,7 +211,7 @@ class Game {
     const sim = this.sim;
     this.fps = this.fps * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05;
     if (!sim) return;
-    const running = !this.paused && !this.menu.open && !this.pause.open && !sim.state.gameOver;
+    const running = !this.paused && !this.photo.active && !this.menu.open && !this.pause.open && !sim.state.gameOver;
     if (running) {
       const sleeping = sim.state.player.sleeping;
       this.acc += Math.min(dt, 0.25) * (sleeping ? SLEEP_TIME_SCALE : 1);

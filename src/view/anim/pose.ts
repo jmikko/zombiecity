@@ -92,3 +92,58 @@ export function selectPose(s: PoseInput): PoseFrame {
   if (s.stance === 'SNEAK') return s.speed > 0.05 ? { pose: 'sneak', frame: phaseFrame(s.phase, 8) } : { pose: 'sneak', frame: 0 };
   return gait(s.speed > 3.6 ? 'run' : 'walk');
 }
+
+/** Injury posture inputs (see anim/injury.ts). */
+export interface PoseMods { limp: number; limpSide: number; hunch: number; shiver: number; }
+
+/**
+ * Whole-body offset applied on top of a cached frame (no new geometry): dx/dy px,
+ * tilt (radians, screen), lean (forward skew magnitude, radians) and vertical squash.
+ */
+export interface BodyOffset { dx: number; dy: number; tilt: number; lean: number; squash: number; }
+
+const GAIT_POSES: ReadonlySet<PoseId> = new Set<PoseId>(['walk', 'run', 'sneak', 'carry', 'zwalk']);
+const FLAT_POSES: ReadonlySet<PoseId> = new Set<PoseId>(['lie', 'dead', 'crawl']);
+
+/**
+ * The left foot is planted for gait phase [0.25, 0.75), the right one for the rest
+ * (skeleton.legs lifts a foot while cos(phase) > 0). Returns 0..1 progress through
+ * the stance of `side` (-1 left, 1 right), or -1 while that foot swings.
+ */
+export function stanceProgress(phase: number, side: number): number {
+  const p = phase - Math.floor(phase);
+  const q = side < 0 ? p - 0.25 : (p + 0.25) % 1;
+  return q >= 0 && q < 0.5 ? q * 2 : -1;
+}
+
+/**
+ * Limp: the body dips and tilts while the hurt leg carries the weight; standing,
+ * the weight shifts off it. Hunch: forward lean and a lower head. Shiver: fast jitter.
+ * `t` is real seconds (shiver only).
+ */
+export function poseOffset(m: PoseMods, pose: PoseId, phase: number, t: number): BodyOffset {
+  const o: BodyOffset = { dx: 0, dy: 0, tilt: 0, lean: 0, squash: 1 };
+  if (FLAT_POSES.has(pose)) return o;
+  if (m.limp > 0 && m.limpSide !== 0) {
+    if (GAIT_POSES.has(pose)) {
+      const s = stanceProgress(phase, m.limpSide);
+      if (s >= 0) {
+        const k = Math.sin(Math.PI * s);
+        o.dy = 2.8 * m.limp * k;
+        o.tilt = 0.08 * m.limp * k * m.limpSide;
+      }
+    } else if (pose === 'idle') {
+      o.tilt = -0.035 * m.limp * m.limpSide;
+    }
+  }
+  if (m.hunch > 0) {
+    o.lean = 0.17 * m.hunch;
+    o.squash = 1 - 0.08 * m.hunch;
+    o.dy += 0.8 * m.hunch;
+  }
+  if (m.shiver > 0) {
+    o.dx = (Math.sin(t * 47) * 0.55 + Math.sin(t * 73 + 1.3) * 0.3) * m.shiver;
+    o.tilt += Math.sin(t * 39 + 0.7) * 0.014 * m.shiver;
+  }
+  return o;
+}

@@ -1,5 +1,5 @@
 import { Application, Container, UPDATE_PRIORITY } from 'pixi.js';
-import { TileFlags, type Vec2 } from '../core/types';
+import { TileFlags, type Vec2, type Vec3 } from '../core/types';
 import { screenToWorld } from '../core/iso_math';
 import { ambientLight, getTimeOfDay } from '../core/clock';
 import type { Simulation } from '../sim/sim_loop';
@@ -30,6 +30,7 @@ import { seasonPhase } from './art/flora';
 import { FxLayer, type FxLevel } from './fx/fx_layer';
 import { WeatherLayer } from './fx/weather_layer';
 import { AtmosphereLayer } from './atmosphere_layer';
+import { ScenePolish } from './scene_polish';
 import { isIndoors } from '../sim/entities/body_temperature';
 import { cameraToWorld, nextAngle, VIEW_ANGLE_NAMES, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
@@ -48,7 +49,7 @@ export class IsoRenderer {
   private shadows!: ShadowBank;
   private camera = new Container();
   private scene = new Container();
-  private overlay = new Container();
+  readonly overlay = new Container();
   private combatLayer = new Container();
   private debugLayer = new Container();
   private levels: LevelNodes[] = [];
@@ -57,6 +58,7 @@ export class IsoRenderer {
   fx!: FxLayer;
   weather!: WeatherLayer;
   atmosphere!: AtmosphereLayer;
+  private polish!: ScenePolish;
   private tileVersion = 0;
   private combat: CombatOverlay | null = null;
   private build: BuildOverlay | null = null;
@@ -73,13 +75,11 @@ export class IsoRenderer {
   private rebuildKey = '';
   private flicker = 1;
   private muzzleFlash: { x: number; y: number; z: number; t: number } | null = null;
-  zoom = 1;
-  viewAngle: ViewAngle = 0;
+  zoom = 1; viewAngle: ViewAngle = 0;
+  freeCam: Vec3 | null = null; // photo mode's free camera target; null follows the player
   cut: Cutaway = { active: false, level: 0, buildingId: 0, px: 0, py: 0, pu: 0, pv: 0, nearBuildingId: 0, occluders: [] };
 
-  get viewAngleName(): string {
-    return VIEW_ANGLE_NAMES[this.viewAngle];
-  }
+  get viewAngleName(): string { return VIEW_ANGLE_NAMES[this.viewAngle]; }
 
   rotate(delta: 1 | -1): void {
     this.viewAngle = nextAngle(this.viewAngle, delta);
@@ -116,6 +116,7 @@ export class IsoRenderer {
     this.fx = new FxLayer(this.app.renderer, fxLevels);
     this.weather = new WeatherLayer(this.app.renderer);
     this.atmosphere = new AtmosphereLayer(this.app.renderer);
+    this.polish = new ScenePolish(this.app.renderer, this.bank, this.levels, fxLevels);
     this.overlay.addChild(this.combatLayer, this.debugLayer);
     this.camera.addChild(this.scene, this.overlay);
     this.app.stage.addChild(this.camera, this.weather.root, this.atmosphere.root);
@@ -124,9 +125,7 @@ export class IsoRenderer {
     this.app.ticker.add(() => this.stats.endFrame(), undefined, UPDATE_PRIORITY.UTILITY);
   }
 
-  get rendererName(): string {
-    return this.app.renderer.name;
-  }
+  get rendererName(): string { return this.app.renderer.name; }
 
   perfLine(): string {
     const lightBytes = this.levels.reduce((n, l) => n + l.light.bytes, 0);
@@ -213,7 +212,7 @@ export class IsoRenderer {
     }
     const s = sim.state;
     const a = s.player.actor;
-    const target = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, this.viewAngle);
+    const c = this.freeCam ?? a.pos, target = worldToRotatedScreen(c.x, c.y, c.z, this.viewAngle);
     if (this.snapCam) {
       this.cam.x = target.x;
       this.cam.y = target.y - 20;
@@ -273,6 +272,7 @@ export class IsoRenderer {
     this.fx.update(sim, dt, this.cut, this.tileVersion, lightAt, this.viewAngle);
     const env = s.env;
     this.weather.update(dt, w, h, isIndoors(s, s.player), ambient, env.living ? env.weather : null);
+    this.polish.update(sim, dt, { rect: { minSX, maxSX, minSY, maxSY }, cut: this.cut, tileVersion: this.tileVersion, angle: this.viewAngle, phase, weather: this.weather });
     this.atmosphere.update(dt, w, h, s, ambient, hour);
     this.combat?.update(sim, dt, this.viewAngle);
     this.build?.update(sim, this.placing, this.viewAngle);
@@ -289,7 +289,7 @@ export class IsoRenderer {
     this.build?.destroy();
     this.debug.destroy();
     this.fx.destroy();
-    this.weather.destroy();
+    this.weather.destroy(); this.polish.destroy();
     this.atmosphere.destroy();
     for (const l of this.levels) l.light.destroy();
     this.shadows.destroy();

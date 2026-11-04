@@ -10,6 +10,8 @@ export interface Appearance {
   zombie: boolean;
   hair: number;     // 0 short, 1 long, 2 bald, 3 cap
   stains: number;   // zombie blood pattern 0..2
+  tear: number;     // zombie torn-clothing pattern 0 (none)..3
+  missing: number;  // zombie injury variant: 0 none, 1 left arm torn off, 2 jaw gone
   pants: number;
   shirt: number;
   skin: number;
@@ -55,7 +57,7 @@ export function charColor(c: number, scorch: number): number {
 export function humanLook(id: number, shirt: number | null, marker: number | null): Appearance {
   const h = actorHash(id);
   return {
-    build: 'HUMAN', zombie: false, hair: (h >>> 3) % 4, stains: 0,
+    build: 'HUMAN', zombie: false, hair: (h >>> 3) % 4, stains: 0, tear: 0, missing: 0,
     shirt: shirt ?? pick(SHIRTS, h >>> 5), pants: pick(PANTS, h >>> 9), skin: pick(SKIN, h >>> 13), hairColor: pick(HAIR, h >>> 17), marker,
   };
 }
@@ -63,6 +65,22 @@ export function humanLook(id: number, shirt: number | null, marker: number | nul
 const BUILD_OF: Record<string, Build> = {
   SHAMBLER: 'SHAMBLER', SPRINTER: 'SPRINTER', BRUTE: 'BRUTE', SCREAMER: 'SCREAMER', CRAWLER: 'CRAWLER', RIOT: 'RIOT', BLOATER: 'BLOATER', STALKER: 'STALKER',
 };
+
+/** Stages of decay a zombie's skin drifts toward (grey-green, pallid, jaundiced, bruised, dark rot). */
+export const DECAY_TONES = [0x8a9a86, 0xb4b8a8, 0xaaa47c, 0x8c8098, 0x6e7a5a, 0x9aa37e];
+
+/** Linear mix of two 0xRRGGBB colours. */
+export function mixColor(a: number, b: number, t: number): number {
+  const ch = (k: number): number => Math.round(((a >> k) & 255) + (((b >> k) & 255) - ((a >> k) & 255)) * t);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+/** Missing-limb variants: ~12 % lost the left arm, ~10 % the jaw (riot helmets protect both). */
+export function zombieMissing(h: number, type: string): number {
+  if (type === 'RIOT') return 0;
+  const r = (h >>> 19) % 100;
+  return r < 12 ? 1 : r < 22 ? 2 : 0;
+}
 
 export function zombieLook(id: number, type: string, skinColor: number, outfit?: string): Appearance {
   const look = zombieBaseLook(id, type, skinColor);
@@ -74,14 +92,16 @@ export function zombieLook(id: number, type: string, skinColor: number, outfit?:
 
 function zombieBaseLook(id: number, type: string, skinColor: number): Appearance {
   const h = actorHash(id);
+  const tear = (h >>> 11) % 4;
+  const decayed = mixColor(skinColor, pick(DECAY_TONES, h >>> 23), 0.35 + ((h >>> 27) % 4) * 0.12);
   if (type === 'RIOT') {
     // Riot cop: dark armoured uniform and a helmet (cap-style hair layer).
-    return { build: 'RIOT', zombie: true, hair: 3, stains: (h >>> 7) % 3, shirt: 0x2f3d58, pants: 0x222a38, skin: grime(skinColor, 0.15), hairColor: 0x1c2230, marker: null };
+    return { build: 'RIOT', zombie: true, hair: 3, stains: (h >>> 7) % 3, tear: 0, missing: 0, shirt: 0x2f3d58, pants: 0x222a38, skin: grime(decayed, 0.15), hairColor: 0x1c2230, marker: null };
   }
-  if (type === 'BLOATER') skinColor = 0x8f9a4a;
+  const skin = type === 'BLOATER' ? mixColor(0x8f9a4a, decayed, 0.25) : decayed;
   return {
-    build: BUILD_OF[type] ?? 'SHAMBLER', zombie: true, hair: (h >>> 3) % 3, stains: (h >>> 7) % 3,
+    build: BUILD_OF[type] ?? 'SHAMBLER', zombie: true, hair: (h >>> 3) % 3, stains: (h >>> 7) % 3, tear, missing: zombieMissing(h, type),
     shirt: grime(pick(SHIRTS, h >>> 5), 0.45), pants: grime(pick(PANTS, h >>> 9), 0.35),
-    skin: grime(skinColor, 0.15) , hairColor: grime(pick(HAIR, h >>> 17), 0.4), marker: null,
+    skin: grime(skin, 0.15), hairColor: grime(pick(HAIR, h >>> 17), 0.4), marker: null,
   };
 }

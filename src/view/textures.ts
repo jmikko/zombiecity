@@ -18,7 +18,7 @@ import { STAIR_DIRS, type ViewAngle } from './view_rotation';
 import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, holeCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode, wellCode } from './tex_codes';
 import { bushFrame, drawBush, drawTree, treeFrame } from './art/tree_art';
 import { drawCover } from './art/ground_cover';
-import { COVER_LEAVES, COVER_PATCHY_SNOW, COVER_SNOW, COVER_VARIANTS } from './art/flora';
+import { COVER_LEAVES, COVER_PATCHY_SNOW, COVER_SNOW, COVER_VARIANTS, TREE_VARIANTS, isConifer } from './art/flora';
 
 export type { WallState } from './art/wall_art';
 export type { Tone } from './art/iso_draw';
@@ -31,6 +31,9 @@ export type { Tone } from './art/iso_draw';
  */
 export interface TexEntry { texture: Texture; ox: number; oy: number; }
 
+/** A baked tree / bush texture (for wind sway): kind 0 tree, 1 bush; `drops` = sheds autumn leaves. */
+export interface FloraTex { kind: number; ox: number; oy: number; fog: boolean; drops: boolean; }
+
 const H = FLOOR_HEIGHT_PX;
 /** Foliage is far darker than walls, so its fog tone is lifted to stay readable as a silhouette. */
 const floraPaint = (tone: Tone): Paint => (tone === 'fog' ? (c) => paintFor('fog')(shade(c, 1.7)) : paintFor(tone));
@@ -41,6 +44,8 @@ const SIDES: Side[] = ['out', 'in'];
 export class TextureBank {
   private map = new Map<string, TexEntry>();
   private codes = new Map<number, TexEntry>();
+  /** Every tree / bush texture baked so far. */
+  readonly flora = new Map<Texture, FloraTex>();
   /** Approximate GPU bytes held by baked textures. */
   bytes = 0;
 
@@ -140,14 +145,21 @@ export class TextureBank {
   /** Lazily baked tree for a half-season phase (only the current season's set is ever resident). */
   tree(variant: number, phase: number, tone: Tone): TexEntry {
     const t = tone === 'fog' ? 1 : 0;
-    return this.codes.get(treeCode(variant, phase, t))
-      ?? this.bake(`tree:${variant}:${phase}:${tone}`, treeFrame(variant), (g) => drawTree(g, variant, phase, floraPaint(tone)), treeCode(variant, phase, t));
+    const hit = this.codes.get(treeCode(variant, phase, t));
+    if (hit) return hit;
+    const e = this.bake(`tree:${variant}:${phase}:${tone}`, treeFrame(variant), (g) => drawTree(g, variant, phase, floraPaint(tone)), treeCode(variant, phase, t));
+    const sp = TREE_VARIANTS[variant]?.species ?? 'OAK';
+    this.flora.set(e.texture, { kind: 0, ox: e.ox, oy: e.oy, fog: t === 1, drops: !isConifer(sp) && sp !== 'SNAG' });
+    return e;
   }
 
   bush(variant: number, phase: number, tone: Tone): TexEntry {
     const t = tone === 'fog' ? 1 : 0;
-    return this.codes.get(bushCode(variant, phase, t))
-      ?? this.bake(`bush:${variant}:${phase}:${tone}`, bushFrame(), (g) => drawBush(g, variant, phase, floraPaint(tone)), bushCode(variant, phase, t));
+    const hit = this.codes.get(bushCode(variant, phase, t));
+    if (hit) return hit;
+    const e = this.bake(`bush:${variant}:${phase}:${tone}`, bushFrame(), (g) => drawBush(g, variant, phase, floraPaint(tone)), bushCode(variant, phase, t));
+    this.flora.set(e.texture, { kind: 1, ox: e.ox, oy: e.oy, fog: t === 1, drops: false });
+    return e;
   }
 
   /** Lazily baked hip-roof tile. */
@@ -160,6 +172,7 @@ export class TextureBank {
     for (const e of this.map.values()) e.texture.destroy(true);
     this.map.clear();
     this.codes.clear();
+    this.flora.clear();
     this.bytes = 0;
   }
 }

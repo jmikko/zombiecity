@@ -10,6 +10,7 @@ import type { ZombieType } from '../../data/zombies_registry';
 import { playZombieVoice, ZOMBIE_VOICE_DURATIONS } from './zombie_voices';
 import { MusicDirector } from './music_director';
 import { SoundBank } from './sound_bank';
+import { Footsteps, playStep } from './footstep_sfx';
 
 /**
  * Maps simulation events to 3D positioned sounds relative to the player, adds
@@ -25,6 +26,7 @@ export class SoundDirector {
   private readonly vehicleVoices = new Map<number, VehicleEngineVoice>();
   readonly music = new MusicDirector(this.engine);
   readonly bank = new SoundBank(this.engine);
+  private readonly steps = new Footsteps();
   private lastInVehicleId: number | null = null;
   /** Mixer levels from the settings (0..1). */
   sfxLevel = 1;
@@ -100,9 +102,11 @@ export class SoundDirector {
     if (!sp) return;
     const isGun = name === 'gunshot' || name === 'shotgun';
     sp.gain *= scale * (isGun ? 2.5 : 1.0) * this.sfxLevel;
-    const duration = this.getSoundDuration(name);
-    const out = this.engine.voice3D(sp, duration);
-    if (out) this.playAny(name, out);
+    // Footsteps pick their recipe from the surface underfoot (wood, tile, snow, puddles, ...).
+    const step = name.startsWith('step') ? this.steps.recipe(sim, name, src) : null;
+    const out = this.engine.voice3D(sp, step?.duration ?? this.getSoundDuration(name));
+    if (out && step) playStep(this.engine, out, step.recipe);
+    else if (out) this.playAny(name, out);
   }
 
   private flat(name: SfxName, gain: number): void {
@@ -180,6 +184,7 @@ export class SoundDirector {
     this.music.update(sim, dt, this.musicLevel * (this.engine.muted ? 0 : 1));
     if (!sim || !this.engine.ready || sim.state.player.sleeping) return;
     const p = sim.state.player.actor;
+    this.steps.trackZombies(sim, dt, (n, at, r, k) => this.at(n, at, r, k));
 
     const curInVeh = sim.state.player.inVehicleId;
     if (this.lastInVehicleId === null && curInVeh !== null) {

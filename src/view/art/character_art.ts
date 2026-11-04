@@ -59,7 +59,8 @@ function torso(c: GraphicsContext, pts: [Pt, Pt, Pt, Pt]): void {
   c.poly(flat).stroke({ width: 1.2, color: OUT, join: 'round' });
 }
 
-export interface Look { build: Build; zombie: boolean; hair: number; stains: number; }
+/** `missing`: 1 = the left arm is torn off at the elbow (zombies; see anim/looks). */
+export interface Look { build: Build; zombie: boolean; hair: number; stains: number; missing?: number; }
 
 export class CharacterArt {
   private cache = new Map<string, GraphicsContext>();
@@ -83,7 +84,9 @@ export class CharacterArt {
 
   /** Context for one layer; `variant` selects hair style / stain pattern. */
   layer(look: Look, pose: PoseId, frame: number, dir: number, layer: Layer): GraphicsContext {
-    const v = layer === 'hair' ? look.hair : layer === 'detail' ? look.stains + (look.zombie ? 10 : 0) : 0;
+    const arm = look.missing === 1 ? 1 : 0;
+    const v = layer === 'hair' ? look.hair : layer === 'detail' ? look.stains + (look.zombie ? 10 : 0)
+      : layer === 'shirt' && look.zombie ? look.stains + arm * 3 : layer === 'skin' ? arm : 0;
     const key = `${this.key(look, pose, frame, dir)}|${layer}|${v}`;
     let c = this.cache.get(key);
     if (!c) {
@@ -134,7 +137,8 @@ export class CharacterArt {
       }
       case 'shirt': {
         const arm = (sd: 'L' | 'R'): void => {
-          const pts = look.zombie ? [P[`sh${sd}`], P[`el${sd}`]] : [P[`sh${sd}`], P[`el${sd}`], P[`ha${sd}`]];
+          const stump: Pt = [P.shL[0] + (P.elL[0] - P.shL[0]) * 0.55, P.shL[1] + (P.elL[1] - P.shL[1]) * 0.55, P.shL[2]];
+          const pts = look.missing === 1 && sd === 'L' ? [P.shL, stump] : look.zombie ? [P[`sh${sd}`], P[`el${sd}`]] : [P[`sh${sd}`], P[`el${sd}`], P[`ha${sd}`]];
           limb(c, pts, b.limb, near(sd) ? 0xffffff : FAR);
         };
         arm(sides[0]!);
@@ -157,6 +161,7 @@ export class CharacterArt {
       case 'skin': {
         const handHidden = (sd: 'L' | 'R'): boolean => P[`ha${sd}`][2] < chest - 0.02 && Math.abs(P[`ha${sd}`][0] - (P.shL[0] + P.shR[0]) / 2) < 7;
         const hand = (sd: 'L' | 'R'): void => {
+          if (look.missing === 1 && sd === 'L') return;
           if (look.zombie) limb(c, [P[`el${sd}`], P[`ha${sd}`]], b.limb - 0.6, near(sd) ? 0xffffff : FAR);
           else if (!handHidden(sd)) c.circle(P[`ha${sd}`][0], P[`ha${sd}`][1], b.limb * 0.55).fill(near(sd) ? 0xffffff : FAR).stroke({ width: 1, color: OUT });
         };

@@ -7,7 +7,7 @@ export type ActionId =
   | 'up' | 'down' | 'left' | 'right' | 'sprint' | 'sneak' | 'interact' | 'barricade' | 'reload' | 'flashlight'
   | 'grab' | 'lock' | 'shove' | 'health' | 'inventory' | 'character' | 'trade' | 'map' | 'journal' | 'guide'
   | 'mute' | 'pause' | 'help' | 'quicksave' | 'quickload' | 'debug' | 'rotateLeft' | 'rotateRight'
-  | 'vehicle' | 'siren' | 'whistle' | 'context' | 'minimap';
+  | 'vehicle' | 'siren' | 'whistle' | 'context' | 'minimap' | 'photo';
 
 export const ACTION_LABELS: Record<ActionId, string> = {
   up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', sprint: 'Sprint (hold)', sneak: 'Sneak (toggle)',
@@ -20,6 +20,7 @@ export const ACTION_LABELS: Record<ActionId, string> = {
   whistle: 'Whistle / whisper lure',
   context: 'Action menu at cursor (or right-click)',
   minimap: 'Toggle minimap',
+  photo: 'Photo mode',
 };
 
 export const DEFAULT_BINDINGS: Record<ActionId, string> = {
@@ -32,6 +33,7 @@ export const DEFAULT_BINDINGS: Record<ActionId, string> = {
   whistle: 'KeyX',
   context: 'Tab',
   minimap: 'KeyO',
+  photo: 'F8',
 };
 
 export interface Prefs {
