@@ -64,3 +64,14 @@ The engine automatically detects `.mp3` files, pools multiple variations (e.g. `
 - **ElevenLabs Prompt:**
   > `Male survivor visceral pain grunt, sharp intake of breath, injured impact groan`
 - **Duration:** ~0.4s
+
+---
+
+## Animals
+
+### 9. Dog Bark (`bark.mp3`)
+- **Filenames:** `bark.mp3` or `bark_1.mp3` through `bark_4.mp3`
+- **Used by:** Your dog warning of nearby zombies (loud) and its soft "this way" barks while tracking (same clip, quieter). Falls back to the synthesized yaps when no file is present.
+- **ElevenLabs Prompt:**
+  > `Single medium-sized mixed-breed dog barking twice, sharp alert warning barks, gruff and tense, close microphone, dry outdoor recording, no reverb, no background noise, no other animals`
+- **Duration:** ~1.0s (set the duration manually; "auto" tends to produce long barking runs)
