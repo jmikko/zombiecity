@@ -34,6 +34,7 @@ import { cookDish } from './cooking';
 import { buryCorpse, burnCorpse } from './sanitation';
 import { setTutorialStep, advanceTutorialStep, prevTutorialStep } from '../tutorial';
 import { addMapNote, removeMapNote } from '../world/map_notes';
+import { applyEscapeCommand } from './escape';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -64,7 +65,7 @@ function groundPile(ctx: SimContext, p: PlayerState): Container {
 
 export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
   const p = ctx.state.player;
-  if (p.actor.dead) return;
+  if (p.actor.dead || applyEscapeCommand(ctx, cmd)) return;
   switch (cmd.type) {
     case 'TAKE':
     case 'PUT': {
@@ -117,10 +118,7 @@ export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
       }
       return;
     }
-    case 'READ': {
-      startReading(ctx, p, cmd.itemId);
-      return;
-    }
+    case 'READ': startReading(ctx, p, cmd.itemId); return;
     case 'DROP': {
       if (countOf(p.inventory.items, cmd.itemId) < cmd.count) return;
       if (cmd.itemId === p.equipped && countOf(p.inventory.items, cmd.itemId) <= cmd.count) {

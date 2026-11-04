@@ -5,6 +5,7 @@ import { isBleeding } from '../entities/body_health';
 import { viewLevel } from '../entities/actor';
 import { isSnowing } from '../world/seasons';
 import { outdoorTemperature } from '../world/environment';
+import { gutsMasked } from '../entities/guts';
 
 /**
  * Invisible scent trail dropped by the player.
@@ -34,7 +35,7 @@ export function updateScent(ctx: SimContext, dtSim: number): void {
   s.scentTrail = s.scentTrail.filter((n) => n.age < n.maxAge);
 
   const p = s.player;
-  if (p.actor.dead) return;
+  if (p.actor.dead || gutsMasked(p)) return;
 
   const pz = viewLevel(p.actor);
   const last = s.scentTrail[s.scentTrail.length - 1];

@@ -23,6 +23,7 @@ import { vehicleNear, finishHotwire } from './vehicle';
 import { finishButcher } from './animals';
 import { finishFishing } from './fishing';
 import { finishForage } from './foraging';
+import { finishEscapeAction } from './escape';
 
 /** Timed actions: scavenging, barricading, reloading, medical treatment, reading, trap building. */
 
@@ -166,6 +167,9 @@ function complete(ctx: SimContext, h: Human, a: TimedAction): void {
       return;
     case 'FORAGE':
       finishForage(ctx, h);
+      return;
+    case 'CLIMB': case 'TIE_ROPE': case 'DISARM': case 'SMEAR':
+      finishEscapeAction(ctx, h, a);
       return;
     case 'VAULT':
       if (a.vault) {

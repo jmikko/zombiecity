@@ -26,6 +26,8 @@ import { outdoorTemperature } from '../world/environment';
 import { isIndoors } from './body_temperature';
 import { vehicleNear, canEnterVehicle, enterVehicle, exitVehicle, toggleEngine, isVehicleUnlocked, toggleSiren } from './vehicle';
 import { updateVehiclePhysics } from './vehicle_physics';
+import { holdHidden } from './hiding';
+import { ignitionUnlocked } from './alarms';
 
 /** Translate PlayerIntent into movement, stance, combat and actions. */
 
@@ -116,7 +118,7 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
           ? (intent.moveX > 0.1 ? 1 : intent.moveX < -0.1 ? -1 : 0)
           : 0;
 
-      if (throttle !== 0 && !v.engineOn && isVehicleUnlocked(p, v)) {
+      if (throttle !== 0 && !v.engineOn && ignitionUnlocked(p, v)) {
         toggleEngine(ctx, v);
       }
       updateVehiclePhysics(ctx, v, throttle, steer, dt);
@@ -131,6 +133,7 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
     if (!wakeUp) { a.vel = { x: 0, y: 0 }; a.stance = 'PRONE'; return; }
     wake(ctx, p, 'manual');
   }
+  if (p.hiding && holdHidden(ctx, p, moving, intent.interact)) { for (const cmd of intent.commands) applyUiCommand(ctx, cmd); return; }
   if (intent.aimAt) faceToward(a, intent.aimAt.x, intent.aimAt.y);
   for (const cmd of intent.commands) applyUiCommand(ctx, cmd);
   const hauling = p.carrying !== null;

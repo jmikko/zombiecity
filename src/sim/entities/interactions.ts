@@ -14,6 +14,8 @@ import { findVaultTarget, tryVaultFence } from './vault';
 import { angleTo, clamp, dist } from '../../core/vec';
 import { furnitureUse, useFurniture, type FurnitureUse } from './utilities';
 import { corpseLabel, useCorpse } from './sanitation';
+import { applyEscapeCommand, escapeInteractable } from './escape';
+import type { EscapeCommand } from './escape_types';
 
 /** Context-sensitive E / B / T interactions. */
 
@@ -21,7 +23,7 @@ export const INTERACT_REACH = 1.5;
 export const TALK_REACH = 2.5;
 
 export interface Interactable {
-  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL' | 'FURNITURE' | 'LOW_FENCE' | 'CORPSE';
+  kind: 'CONTAINER' | 'DOOR' | 'WINDOW' | 'BED' | 'BELL' | 'FURNITURE' | 'LOW_FENCE' | 'CORPSE' | 'ESCAPE';
   label: string;
   score: number;
   containerId?: number;
@@ -29,6 +31,7 @@ export interface Interactable {
   tile?: { x: number; y: number; z: number };
   use?: FurnitureUse;
   zombieId?: number;
+  escape?: EscapeCommand;
 }
 
 function containerScore(h: Human, cx: number, cy: number): number {
@@ -99,12 +102,13 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
       best = { kind: 'LOW_FENCE', label: 'Vault fence', score, edge: vault.edge };
     }
   }
-  return best;
+  return escapeInteractable(state, h, best);
 }
 
 export function interact(ctx: SimContext, h: Human): void {
   const t = findInteractable(ctx.state, h);
   if (!t) return;
+  if (t.escape) { applyEscapeCommand(ctx, t.escape); return; }
   if (t.kind === 'BED') {
     if (h === ctx.state.player) tryStartSleep(ctx, ctx.state.player);
     return;

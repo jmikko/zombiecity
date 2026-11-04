@@ -10,6 +10,7 @@ import { startAction } from './actions';
 import { viewLevel } from './actor';
 import { skillLevel } from './skills_tracker';
 import { skillsOf } from '../combat/combat_resolver';
+import { triggerBuildingAlarm } from './alarms';
 
 /** Locked doors: pry with a crowbar (loud, certain), pick with a screwdriver (quiet, chancy). */
 
@@ -52,7 +53,7 @@ export function finishForce(ctx: SimContext, h: Human, a: TimedAction): void {
   }
   lockDoor(ctx, e, false);
   ctx.state.world.addFlags(e.x, e.y, e.z, EDGE_MASKS[e.edge].open);
-  if (a.kind === 'PRY') emitSound(ctx, h.actor.pos, 'PRY', h.actor.id);
+  if (a.kind === 'PRY') { emitSound(ctx, h.actor.pos, 'PRY', h.actor.id); triggerBuildingAlarm(ctx, e); }
   if (h === ctx.state.player) message(ctx, a.kind === 'PRY' ? 'The door splinters open.' : 'Click. The lock gives.', 'good');
 }
 
