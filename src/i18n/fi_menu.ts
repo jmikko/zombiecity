@@ -105,6 +105,7 @@ export const FI_MENU: Record<string, string> = {
   'time.daysHours': '{d, plural, one {# päivä} other {# päivää}} {h} h',
   'time.hoursMinutes': '{h} h {m} min',
   'time.minutes': '{m} min',
+  'time.clock': 'Päivä {day} klo {hh}.{mm}',
 
   'pause.title': 'Tauko',
   'pause.resume': 'Jatka',

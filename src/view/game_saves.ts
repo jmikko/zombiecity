@@ -1,4 +1,4 @@
-import { formatTime, getTimeOfDay } from '../core/clock';
+import { getTimeOfDay } from '../core/clock';
 import { serializeGameState, deserializeGameState } from '../sim/save_load';
 import { survivedSeconds } from '../sim/stats';
 import { difficultyOf } from '../sim/settings';
@@ -9,7 +9,7 @@ import { saveMeta } from './save_files';
 import { recentRunLog } from '../sim/run_log';
 import { respawnSurvivor } from '../sim/respawn';
 import { updateStreaming } from '../sim/world/streaming';
-import { t, dataText } from '../i18n';
+import { t, dataText, clockText } from '../i18n';
 
 /** Save slots, save files and the end-of-run screen data (kept out of main.ts). */
 
@@ -52,9 +52,9 @@ export function endInfo(sim: Simulation): EndInfo {
     cause: won ? t('end.evacuatedText') : s.gameOver ?? '',
     rank,
     canContinue: !won && s.settings.mode === 'SANDBOX' && s.mapKind !== 'tutorial' && s.player.actor.dead,
-    recap: recentRunLog(s, 10).map((e) => ({ when: formatTime({ totalSeconds: e.t }), text: e.text, kind: e.kind })),
+    recap: recentRunLog(s, 10).map((e) => ({ when: clockText({ totalSeconds: e.t }), text: e.text, kind: e.kind })),
     rows: [
-      [t('stats.survived'), fmtSurvived(survived)], [t('stats.until'), formatTime(s.clock)], [t('stats.kills'), String(st.kills)],
+      [t('stats.survived'), fmtSurvived(survived)], [t('stats.until'), clockText(s.clock)], [t('stats.kills'), String(st.kills)],
       [t('stats.distance'), `${(st.distance / 1000).toFixed(2)} km`], [t('stats.containers'), String(st.containersSearched)],
       [t('stats.wounds'), t('stats.woundsValue', { wounds: st.wounds, bites: st.bites })], [t('stats.mode'), `${t(`menu.mode.${s.settings.mode}.name`)} · ${dataText('diff', s.settings.difficulty, 'name', difficultyOf(s.settings).name)}`],
     ],

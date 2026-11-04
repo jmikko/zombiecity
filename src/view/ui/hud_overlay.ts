@@ -1,5 +1,5 @@
 import type { Simulation } from '../../sim/sim_loop';
-import { formatTime, ambientLight } from '../../core/clock';
+import { ambientLight } from '../../core/clock';
 import { weaponOf } from '../../data/items_registry';
 import { isBleeding, totalBleed } from '../../sim/entities/body_health';
 import { moodles } from '../../sim/entities/survival_vitals';
@@ -24,7 +24,7 @@ import { campaignObjective } from '../../sim/campaign';
 import { vehicleNear } from '../../sim/entities/vehicle';
 import { VEHICLES } from '../../data/vehicles_registry';
 import { el, esc, setHtml, bar } from './dom';
-import { t, tOr, itemName, vehicleName } from '../../i18n';
+import { t, tOr, itemName, vehicleName, clockText } from '../../i18n';
 
 export class HudOverlay {
   private root: HTMLElement;
@@ -69,7 +69,7 @@ export class HudOverlay {
     const amb = ambientLight(s.clock);
     const lvl = viewLevel(p.actor);
     const compass = extra.viewAngleName ? ` · 🧭 <b>${esc(extra.viewAngleName)}</b> <span class="dim">(${esc(this.key('rotateLeft'))}/${esc(this.key('rotateRight'))})</span>` : '';
-    setHtml(this.clock, `<div class="clock-time">${esc(formatTime(s.clock))}</div><div class="clock-sub">${amb > 0.6 ? t('hud.day') : amb > 0.3 ? t('hud.dusk') : t('hud.night')} · ${t('hud.floor', { n: lvl })}${compass}${extra.paused ? ` · <b>${t('hud.paused')}</b>` : ''}</div>` +
+    setHtml(this.clock, `<div class="clock-time">${esc(clockText(s.clock))}</div><div class="clock-sub">${amb > 0.6 ? t('hud.day') : amb > 0.3 ? t('hud.dusk') : t('hud.night')} · ${t('hud.floor', { n: lvl })}${compass}${extra.paused ? ` · <b>${t('hud.paused')}</b>` : ''}</div>` +
       envLine(sim) +
       (extra.debug ? `<div class="clock-sub">${esc(extra.renderer)} · ${extra.fps.toFixed(0)} fps · zombies ${s.zombies.filter((z) => !z.actor.dead).length} · hordes ${s.director.hordes.length}</div>` +
         (extra.perf ? `<div class="clock-sub perf">${esc(extra.perf)}</div>` : '') : ''));

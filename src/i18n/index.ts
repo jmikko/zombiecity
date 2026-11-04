@@ -20,4 +20,5 @@ export const LANGUAGES: readonly Language[] = [
 ];
 
 export { t, tOr, tk, getLocale, setLocale, onLocaleChange, i18nReport } from '../core/i18n';
+export { clockText } from './time_text';
 export { itemName, itemDesc, dataText, skillName, zombieName, vehicleName, structureName } from './data_names';

@@ -105,6 +105,7 @@ export const EN_MENU: Record<string, string> = {
   'time.daysHours': '{d, plural, one {# day} other {# days}} {h} h',
   'time.hoursMinutes': '{h} h {m} min',
   'time.minutes': '{m} min',
+  'time.clock': 'Day {day} {hh}:{mm}',
 
   'pause.title': 'Paused',
   'pause.resume': 'Resume',

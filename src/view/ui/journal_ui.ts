@@ -3,11 +3,10 @@ import { campaignObjective } from '../../sim/campaign';
 import { survivedSeconds } from '../../sim/stats';
 import { difficultyOf } from '../../sim/settings';
 import { countyPlan } from '../../sim/world/county/county_plan';
-import { formatTime } from '../../core/clock';
 import { fmtSurvived } from './menu_ui';
 import { el, esc, setHtml, onAction } from './dom';
 import { factionJournalHtml } from './faction_view';
-import { t, dataText } from '../../i18n';
+import { t, dataText, clockText } from '../../i18n';
 
 /** J: journal — current objective, campaign log, field guide and the run so far. */
 export class JournalUi {
@@ -35,8 +34,8 @@ export class JournalUi {
     const obj = campaignObjective(s);
     const st = s.stats;
     const where = s.mapKind === 'county' ? countyPlan(s.seed).name : s.mapKind === 'neighborhood' ? t('journal.neighbourhood') : t('menu.mapTest');
-    const story = (s.story?.log ?? []).slice(-12).reverse().map((e) => `<div class="entry"><span class="dim">${esc(formatTime({ totalSeconds: e.t }))} · ${e.kind === 'BROADCAST' ? t('journal.broadcast') : t('journal.note')}</span> ${esc(e.text)}</div>`).join('');
-    const log = s.campaign ? [...s.campaign.log].reverse().map((e) => `<div class="entry"><span class="dim">${esc(formatTime({ totalSeconds: e.t }))}</span> ${esc(e.text)}</div>`).join('') : '';
+    const story = (s.story?.log ?? []).slice(-12).reverse().map((e) => `<div class="entry"><span class="dim">${esc(clockText({ totalSeconds: e.t }))} · ${e.kind === 'BROADCAST' ? t('journal.broadcast') : t('journal.note')}</span> ${esc(e.text)}</div>`).join('');
+    const log = s.campaign ? [...s.campaign.log].reverse().map((e) => `<div class="entry"><span class="dim">${esc(clockText({ totalSeconds: e.t }))}</span> ${esc(e.text)}</div>`).join('') : '';
     const row = (k: string, v: string): string => `<tr><td class="dim">${t(k)}</td><td>${v}</td></tr>`;
     setHtml(this.root, `<div class="panel-head"><span>${t('journal.title', { where: esc(where) })}</span><button data-action="close">✕</button></div>
       <div style="margin-bottom:8px"><button data-action="open-guide" style="width:100%;padding:6px;font-weight:600;background:#242a36;border-color:#4a5870">📖 ${t('journal.openGuide')}</button></div>
