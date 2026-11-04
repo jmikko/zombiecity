@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 711 Vitest tests.
+> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 721 Vitest tests.
 
 ---
 
@@ -149,7 +149,7 @@ project-root/
         │   ├── furniture_vehicles.ts  vehicle_kit.ts   # Cars from tapered prisms (glass cabins, sloped screens)
         │   ├── wall_decor.ts       # Paintings, clock, poster, shelf, mirror on interior walls
         │   └── character_art.ts  weapon_art.ts
-        ├── anim/                   # PURE: pose.ts (8 dirs, pose/frame choice), skeleton.ts, looks.ts
+        ├── anim/                   # PURE: pose.ts (8 dirs, pose/frame choice), skeleton.ts, looks.ts, gait.ts (animal walk / hop)
         ├── light/                  # light_math.ts (PURE), light_map.ts (blurred), shadows.ts, power_lookup.ts
         ├── fx/                     # particles.ts, fx_state.ts, fx_events.ts (PURE); fx_layer.ts,
         │                           #   fx_textures.ts, weather_layer.ts
@@ -747,6 +747,9 @@ Built as ten parallel feature branches plus mods and i18n, merged into one relea
   an hour of its meal; a hungry dog will not track or hunt. It never attacks zombies unless defending you.
   The tutorial's "Taming & Keeping a Dog" page (`sim/tutorial_dog.ts`, after Survivors) calls a calm stray
   (fed once) with Dog Food; it completes once your dog is petted, told to stay or given an order.
+  **Rides along** (`dog_ride.ts`, `AnimalState.inVehicleId`): get into a vehicle moving < 1.5 tiles/s and a following
+  dog (no stay, no order) within 15 tiles runs over and jumps in; it moves with the vehicle, can't be hurt, still barks,
+  is not drawn, and hops out beside you when you get out (or the vehicle is gone, or it dies / deserts).
 - **World:** hospital, strip mall, library, bar, gun store, fire station, motel, warehouse in towns; story notes and
   annotated stash maps (`world/story_*.ts`); zombie outfits by location (`world/outfits.ts`); day 1–3 broadcasts +
   forecasts; sprinter escalation from day 5 and horde nights from day 4 (`escalation.ts`).

@@ -131,6 +131,7 @@ export const WORLD_STEP_DEFS: Record<WorldStep, StepDef> = {
         'F: stay / follow, or call it back from an order. F with food feeds it once it is hungry: it needs a meal every game day, or its morale drops and it runs away.',
         'Sneak + F (or the action menu, Tab) pets it: once a game hour, when it is fed and no zombie is within 10 tiles.',
         'Action menu (Tab) orders: Track leads you to wounded game, deer or rabbits, or a zombie group; Hunt chases small game and drops the kill at your feet. A hungry dog does neither.',
+        'Get into a vehicle and a following dog runs over and jumps in with you (not while the car is moving); it hops out when you get out.',
         'Zombies can kill your dog. Losing it hurts like losing a friend.',
       ],
     },

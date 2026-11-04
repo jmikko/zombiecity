@@ -14,13 +14,15 @@ import { damageZombie } from '../combat/damage';
 import { dogHungry } from './dog_shared';
 import { clearDogOrder, dropCarried, orderDog, updateDogOrder } from './dog_orders';
 import { mournDog, petDog, petProblem } from './dog_mood';
+import { unboardDog, updateDogRide } from './dog_ride';
 
 /**
  * The player's dog. A lone feral dog (no pack within 12 tiles) offered Dog Food / Raw Meat three
  * times within a few minutes becomes the player's dog (one at a time). It follows (or stays),
  * barks when zombies come within 14 tiles, bites zombies that go for the player, needs a meal
  * every game day (morale) and can be killed. Strays wander in every 8 game hours on the big maps.
- * Orders (track / hunt) live in dog_orders.ts / dog_hunt.ts, petting and company in dog_mood.ts.
+ * Orders (track / hunt) live in dog_orders.ts / dog_hunt.ts, petting and company in dog_mood.ts,
+ * riding in vehicles in dog_ride.ts.
  */
 
 const DT = 1 / 60;
@@ -128,6 +130,7 @@ function dogDies(ctx: SimContext, a: AnimalState, why: string): void {
   a.dead = true;
   a.actor.dead = true;
   a.state = 'DEAD';
+  unboardDog(ctx, a, false);
   dropCarried(ctx.state, a);
   clearDogOrder(a);
   if (a.owned) mournDog(ctx);
@@ -156,6 +159,7 @@ export function updateOwnedDog(ctx: SimContext, a: AnimalState): void {
       }
     }
   }
+  if (updateDogRide(ctx, a)) return;
   // Zombies in contact maul the dog.
   for (const zz of s.zombies) {
     if (zz.actor.dead || zz.ai.mode === 'DORMANT' || zz.ai.mode === 'PRONE' || viewLevel(zz.actor) !== z) continue;
@@ -224,6 +228,7 @@ function dogNeeds(ctx: SimContext, a: AnimalState): void {
     if (a.health <= 0) { dogDies(ctx, a, 'Your dog has starved to death.'); return; }
   } else if (since < day / 2) a.health = Math.min(a.maxHealth, a.health + 0.1);
   if ((a.morale ?? 80) <= 10) {
+    unboardDog(ctx, a, false);
     dropCarried(ctx.state, a);
     clearDogOrder(a);
     a.owned = false;

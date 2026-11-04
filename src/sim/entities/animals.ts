@@ -40,6 +40,7 @@ export interface AnimalState {
   hurtCooldown?: number;
   dogOrder?: DogOrder;   // TRACK / HUNT (dog_orders.ts)
   dogTask?: DogTask;
+  inVehicleId?: number;  // riding with the player (dog_ride.ts)
   // ---- Prey ----
   hitByPlayer?: number;  // tick the player last wounded it (a dog can track it)
   harriedUntil?: number; // tick: a hunting dog slows it until then
