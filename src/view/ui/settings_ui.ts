@@ -1,5 +1,6 @@
 import { ACTION_LABELS, DEFAULT_BINDINGS, keyName, savePrefs, type ActionId, type Prefs } from '../prefs';
 import { esc } from './dom';
+import { a11ySettingsHtml } from '../a11y/a11y_prefs';
 
 /**
  * Settings form (used by the main menu and the pause menu): audio levels,
@@ -27,7 +28,7 @@ export class SettingsForm {
         </select>
       </label>
       <h3>Help</h3><label class="set-row"><span>Show first-day hints</span><input type="checkbox" data-pref="hints" ${this.prefs.hints ? 'checked' : ''}></label>
-      <button data-action="reset-hints">Show all hints again</button>
+      <button data-action="reset-hints">Show all hints again</button>${a11ySettingsHtml(this.prefs)}
       <h3>Controls</h3><div class="dim small">Mouse: right button aims, left button attacks / fires / throws, wheel zooms.</div>
       <div class="binds">${binds}</div><button data-action="reset-binds">Reset to defaults</button>
     </div>`;

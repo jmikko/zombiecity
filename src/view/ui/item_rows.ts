@@ -35,8 +35,8 @@ function freshTag(f: FreshInfo): string {
 export function conditionBar(frac: number): string {
   const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
   const cls = frac > 0.6 ? 'good' : frac > LOW_CONDITION ? 'warnc' : 'bad';
-  const col = frac > 0.6 ? '#7ac070' : frac > LOW_CONDITION ? '#d0a040' : '#d05040';
-  return `<span class="cbar"><span style="width:${pct}%;background:${col}"></span></span><span class="${cls} small">${pct}%</span>`;
+  const col = frac > 0.6 ? 'var(--cond-good, #7ac070)' : frac > LOW_CONDITION ? 'var(--cond-warn, #d0a040)' : 'var(--cond-bad, #d05040)';
+  return `<span class="cbar"><span class="${cls}" style="width:${pct}%;background-color:${col}"></span></span><span class="${cls} small">${pct}%</span>`;
 }
 
 const COMPARE: Record<string, string> = {

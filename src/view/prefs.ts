@@ -7,7 +7,7 @@ export type ActionId =
   | 'up' | 'down' | 'left' | 'right' | 'sprint' | 'sneak' | 'interact' | 'barricade' | 'reload' | 'flashlight'
   | 'grab' | 'lock' | 'shove' | 'health' | 'inventory' | 'character' | 'trade' | 'map' | 'journal' | 'guide'
   | 'mute' | 'pause' | 'help' | 'quicksave' | 'quickload' | 'debug' | 'rotateLeft' | 'rotateRight'
-  | 'vehicle' | 'siren' | 'whistle' | 'context';
+  | 'vehicle' | 'siren' | 'whistle' | 'context' | 'minimap';
 
 export const ACTION_LABELS: Record<ActionId, string> = {
   up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', sprint: 'Sprint (hold)', sneak: 'Sneak (toggle)',
@@ -19,6 +19,7 @@ export const ACTION_LABELS: Record<ActionId, string> = {
   siren: 'Vehicle siren / horn',
   whistle: 'Whistle / whisper lure',
   context: 'Action menu at cursor (or right-click)',
+  minimap: 'Toggle minimap',
 };
 
 export const DEFAULT_BINDINGS: Record<ActionId, string> = {
@@ -30,6 +31,7 @@ export const DEFAULT_BINDINGS: Record<ActionId, string> = {
   siren: 'KeyX',
   whistle: 'KeyX',
   context: 'Tab',
+  minimap: 'KeyO',
 };
 
 export interface Prefs {
@@ -44,10 +46,15 @@ export interface Prefs {
   spatialOrientation?: 'screen' | 'character';
   /** Inventory / container list order ('none' = as picked up). */
   invSort?: InvSortKey;
+  /** Accessibility (optional: older stored prefs lack them; applied by view/a11y). */
+  soundCues?: boolean; captions?: boolean; uiScale?: number; largeText?: boolean;
+  reduceShake?: boolean; reduceFlashes?: boolean; colorBlind?: ColorBlindMode; minimap?: boolean;
 }
 
 export type InvSortKey = 'none' | 'name' | 'category' | 'weight' | 'value' | 'freshness';
 export const INV_SORT_KEYS: readonly InvSortKey[] = ['none', 'name', 'category', 'weight', 'value', 'freshness'];
+
+export type ColorBlindMode = 'none' | 'deuteranopia' | 'protanopia' | 'tritanopia';
 
 const KEY = 'zombiecity.prefs.v4';
 const KEY_V3 = 'zombiecity.prefs.v3';
@@ -56,7 +63,8 @@ const KEY_V1 = 'zombiecity.prefs.v1';
 const LEGACY_MUTE = 'zombiecity.muted';
 
 export function defaultPrefs(): Prefs {
-  return { master: 0.7, music: 0.15, sfx: 1, ambience: 1, muted: false, hints: true, bindings: { ...DEFAULT_BINDINGS }, seenHints: [], spatialOrientation: 'screen' };
+  return { master: 0.7, music: 0.15, sfx: 1, ambience: 1, muted: false, hints: true, bindings: { ...DEFAULT_BINDINGS }, seenHints: [], spatialOrientation: 'screen',
+    soundCues: false, captions: false, uiScale: 1, largeText: false, reduceShake: false, reduceFlashes: false, colorBlind: 'none', minimap: true };
 }
 
 export function loadPrefs(): Prefs {
@@ -93,6 +101,8 @@ export function loadPrefs(): Prefs {
       if (p.bindings.character === p.bindings.sneak) {
         p.bindings.character = 'KeyK';
       }
+      // A newly added action must not steal a key the player already bound elsewhere.
+      if (!saved.bindings?.minimap && Object.entries(p.bindings).some(([a, k]) => a !== 'minimap' && k === p.bindings.minimap)) p.bindings.minimap = '';
       savePrefs(p);
     } else if (localStorage.getItem(LEGACY_MUTE) === '1') {
       p.muted = true;
