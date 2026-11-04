@@ -1,7 +1,7 @@
 import { ACTION_LABELS, DEFAULT_BINDINGS, keyName, savePrefs, type ActionId, type Prefs } from '../prefs';
 import { esc } from './dom';
 import { a11ySettingsHtml } from '../a11y/a11y_prefs';
-import { t, getLocale, LANGUAGES } from '../../i18n';
+import { t } from '../../i18n';
 
 /**
  * Settings form (used by the main menu and the pause menu): audio levels,
@@ -19,9 +19,7 @@ export class SettingsForm {
       const k = this.waiting === a ? `<i>${t('set.pressKey')}</i>` : `<kbd>${esc(keyName(this.prefs.bindings[a]))}</kbd>`;
       return `<div class="bind"><span>${esc(t(`action.${a}`))}</span><button data-action="rebind" data-bind="${a}">${k}</button></div>`;
     }).join('');
-    const langs = LANGUAGES.map((l) => `<option value="${l.id}" ${getLocale() === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
     return `<div class="settings">
-      <h3>${t('set.language')}</h3><label class="set-row"><span>${t('set.languageLabel')}</span><select data-pref="language" data-rerender="1">${langs}</select></label>
       <h3>${t('set.audio')}</h3>${slider('master', t('set.master'))}${slider('music', t('set.music'))}${slider('sfx', t('set.sfx'))}${slider('ambience', t('set.ambience'))}
       <label class="set-row"><span>${t('set.mute')}</span><input type="checkbox" data-pref="muted" ${this.prefs.muted ? 'checked' : ''}></label>
       <label class="set-row"><span>${t('set.spatial')}</span>

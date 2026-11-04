@@ -2,11 +2,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  format, placeholders, t, tOr, setLocale, getLocale, lookup, missingKeys, extraKeys, scanKeyUsage, unusedKeys, registerLocale, onLocaleChange,
+  format, placeholders, t, tOr, setLocale, getLocale, missingKeys, extraKeys, scanKeyUsage, unusedKeys, registerLocale, onLocaleChange,
 } from '../src/core/i18n';
-import { LANGUAGES, itemName, itemDesc } from '../src/i18n';
+import { itemName, itemDesc } from '../src/i18n';
 import { EN } from '../src/i18n/en';
-import { FI } from '../src/i18n/fi';
 import { ITEMS } from '../src/data/items_registry';
 import { SKILLS, OCCUPATIONS, TRAITS } from '../src/data/skills_registry';
 import { DIFFICULTIES } from '../src/sim/settings';
@@ -27,10 +26,11 @@ function files(dir: string): string[] {
 const ENGLISH_KEYED = ['data.', 'prompt.', 'msg.'];
 const isUiKey = (k: string): boolean => !ENGLISH_KEYED.some((p) => k.startsWith(p));
 
-/** UI keys a locale may lack (falls back to English). Keep this short and justified. */
-const MISSING_ALLOWED: Record<string, readonly string[]> = { fi: [] };
-
-const TABLES: Record<string, Readonly<Record<string, string>>> = { fi: FI };
+/** The game ships English only; a test locale proves the table checks still catch drift. */
+const TEST_LOCALE: Record<string, string> = { 'menu.newGame': 'New game (test)', 'data.items.BaseballBat.name': 'Test Bat' };
+registerLocale('qa', TEST_LOCALE);
+const MISSING_ALLOWED: Record<string, readonly string[]> = { qa: Object.keys(EN).filter((k) => k !== 'menu.newGame') };
+const TABLES: Record<string, Readonly<Record<string, string>>> = { qa: TEST_LOCALE };
 
 afterEach(() => { setLocale('en'); });
 
@@ -47,8 +47,6 @@ describe('i18n core', () => {
     expect(format(tpl, { n: 0, who: 'you' }, 'en')).toBe('no items');
     expect(format(tpl, { n: 1, who: 'you' }, 'en')).toBe('1 item for you');
     expect(format(tpl, { n: 5, who: 'you' }, 'en')).toBe('5 items for you');
-    expect(format('{n, plural, one {# päivä} other {# päivää}}', { n: 2 }, 'fi')).toBe('2 päivää');
-    expect(format('{n, plural, one {# päivä} other {# päivää}}', { n: 1 }, 'fi')).toBe('1 päivä');
     expect(placeholders(tpl)).toEqual(['n', 'who']);
   });
 
@@ -66,22 +64,18 @@ describe('i18n core', () => {
   it('notifies listeners only on a real locale change', () => {
     let calls = 0;
     const off = onLocaleChange(() => calls++);
-    setLocale('fi'); setLocale('fi'); setLocale('en');
+    setLocale('qa'); setLocale('qa'); setLocale('en');
     off();
-    setLocale('fi');
+    setLocale('qa');
     expect(calls).toBe(2);
   });
 
-  it('translates through the registered Finnish table and data names fall back to the registry', () => {
-    setLocale('fi');
-    expect(t('menu.newGame')).toBe('Uusi peli');
-    expect(t('time.daysHours', { d: 3, h: 4 })).toBe('3 päivää 4 h');
-    expect(itemName('BaseballBat')).not.toBe(ITEMS.get('BaseballBat')!.name);
-    expect(itemName('NotAnItem')).toBe('NotAnItem');
-    setLocale('en');
+  it('the game is English: item names come from the registry', () => {
+    expect(getLocale()).toBe('en');
+    expect(t('menu.newGame')).toBe(EN['menu.newGame']);
     expect(itemName('BaseballBat')).toBe('Baseball Bat');
     expect(itemDesc('BaseballBat')).toBe(ITEMS.get('BaseballBat')!.description);
-    expect(LANGUAGES.map((l) => l.id)).toEqual(['en', 'fi']);
+    expect(itemName('NotAnItem')).toBe('NotAnItem');
   });
 });
 
@@ -117,13 +111,6 @@ describe('string tables', () => {
       }
     });
   }
-
-  it('fi: every built-in item has a Finnish name and description', () => {
-    const noName = [...ITEMS.keys()].filter((id) => !lookup(`data.items.${id}.name`, 'fi'));
-    const noDesc = [...ITEMS.values()].filter((d) => d.description && !lookup(`data.items.${d.id}.desc`, 'fi')).map((d) => d.id);
-    expect(noName).toEqual([]);
-    expect(noDesc).toEqual([]);
-  });
 
   it('no English key is unused (literal t()/tk() keys or dynamic t(`prefix.${...}`) prefixes)', () => {
     const keys = new Set<string>();

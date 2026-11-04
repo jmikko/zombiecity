@@ -116,8 +116,6 @@ export const EN_MENU: Record<string, string> = {
   'pause.quit': 'Quit to main menu',
   'pause.quitNote': '(autosaves)',
 
-  'set.language': 'Language',
-  'set.languageLabel': 'Interface language',
   'set.audio': 'Audio',
   'set.master': 'Master volume',
   'set.music': 'Music',

@@ -744,8 +744,8 @@ Built as ten parallel feature branches plus mods and i18n, merged into one relea
 - **Mods (`sim/mods/`, `mods/README.md`):** JSON items/loot/recipes/zombie stat overrides/tweaks with strict validation;
   `applyMods` before creating or loading a game; `state.mods` fingerprint warns on mismatch; unknown item ids resolve to
   an inert "Missing item".
-- **i18n (`core/i18n.ts`, `src/i18n/`):** English + Finnish, live language switch in Settings. View-only: sim, core and
-  data never import i18n; new UI text goes into `en_*` and every locale with identical `{placeholders}`.
+- **UI text (`core/i18n.ts`, `src/i18n/`):** the game is **English only** (no language setting, no browser-language
+  detection). UI strings live in the `en_*` tables and are read with `t()`; view-only, so sim, core and data never import it.
 **Tests:** `golden_saves`, `perf_budget`, `soak_replay`, `run_log`, `context_actions`, `inventory_qol`, `view_a11y`,
 `alarms_escape`, `body_condition`, `ranged_and_dog`, `world_content`, `factions_vehicles_2`, `view_polish`, `mods`, `i18n`.
 

@@ -33,7 +33,7 @@ import { downloadReplay } from './view/save_files';
 import { registerServiceWorker } from './view/pwa';
 import { applyInstalledMods } from './view/mods_store';
 import { activeStamps, modsMismatch } from './sim/mods';
-import { t, setLocale, i18nReport } from './i18n';
+import { t, i18nReport } from './i18n';
 
 /** App entry point: fixed-step Sim -> View loop, input, UI, save slots and the menus. */
 
@@ -95,7 +95,6 @@ class Game {
   }
 
   private applyPrefs(p: Prefs): void {
-    document.documentElement.lang = setLocale(p.language ?? (navigator.language.toLowerCase().startsWith('fi') ? 'fi' : 'en'));
     this.input.bindings = p.bindings;
     this.input.viewAngle = this.renderer.viewAngle;
     this.audio.viewAngle = this.renderer.viewAngle;
