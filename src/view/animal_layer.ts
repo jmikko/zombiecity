@@ -4,12 +4,14 @@ import type { AnimalState } from '../sim/entities/animals';
 import { viewLevel } from '../sim/entities/actor';
 import { DepthLayer } from '../core/iso_math';
 import { rotateVector, rotatedDepthKey, worldToRotatedScreen, type ViewAngle } from './view_rotation';
+import { GAITS, gaitPose, newGaitTrack, stepGait, type GaitPose, type GaitTrack } from './anim/gait';
 
 /**
  * Wildlife: deer, rabbits, feral dogs and crows as small procedural silhouettes, depth-sorted in
  * their storey's objects. The player's dog wears a red collar (and a tag while told to stay).
  * A tracking dog works nose-down and leaves a short dotted scent trail; game it carries rides in
- * its mouth. Like every dynamic actor, animals only show on VISIBLE tiles.
+ * its mouth. Legs follow a gait cycle driven by the distance moved (anim/gait.ts), so they walk
+ * instead of sliding. Like every dynamic actor, animals only show on VISIBLE tiles.
  */
 
 interface Look { fur: number; dark: number; len: number; height: number; leg: number; }
@@ -25,17 +27,22 @@ const SCALE = 1.3;
 
 export class AnimalLayer {
   private views = new Map<number, Graphics>();
+  private gaits = new Map<number, GaitTrack>();
+  private lastMs = -1;
 
   constructor(private containerFor: (level: number) => Container) {}
 
   update(sim: Simulation, viewLvl: number, lightAt: (x: number, y: number, z: number) => number, angle: ViewAngle = 0): void {
     const seen = new Set<number>();
+    const now = performance.now();
+    const dt = this.lastMs < 0 ? 0 : Math.min(0.1, (now - this.lastMs) / 1000);
+    this.lastMs = now;
     const carried = (sim.state.animals ?? []).find((it) => it.owned && !it.dead)?.dogTask?.carrying ?? null;
     for (const an of sim.state.animals ?? []) {
       const a = an.actor;
       const lvl = viewLevel(a);
       const goneCrow = an.type === 'CROW' && an.dead && !an.fetched && an.id !== carried;
-      if (lvl > viewLvl || an.butchered || goneCrow || !sim.isVisible(a.pos.x, a.pos.y, lvl)) continue;
+      if (lvl > viewLvl || an.butchered || goneCrow || an.inVehicleId != null || !sim.isVisible(a.pos.x, a.pos.y, lvl)) continue;
       seen.add(an.id);
       let g = this.views.get(an.id);
       if (!g) { g = new Graphics(); this.views.set(an.id, g); }
@@ -44,8 +51,11 @@ export class AnimalLayer {
       const flip = cam.u - cam.v >= 0 ? 1 : -1;
       const p = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, angle);
       if (an.owned && an.dogOrder === 'TRACK' && an.dogTask) this.trail(g, an.dogTask.trail, p, a.pos.z, angle);
+      let track = this.gaits.get(an.id);
+      if (!track) { track = newGaitTrack(a.pos.x, a.pos.y); this.gaits.set(an.id, track); }
+      stepGait(track, a.pos.x, a.pos.y, dt, GAITS[an.type]);
       if (an.dead) this.carcass(g, LOOKS[an.type], flip);
-      else this.body(g, an, LOOKS[an.type], flip);
+      else this.body(g, an, LOOKS[an.type], flip, gaitPose(GAITS[an.type], track));
       g.position.set(p.x, p.y);
       g.scale.set(SCALE);
       g.tint = lightAt(a.pos.x, a.pos.y, a.pos.z);
@@ -59,22 +69,20 @@ export class AnimalLayer {
       if ((sim.state.animals ?? []).some((an) => an.id === id)) { g.visible = false; continue; }
       g.destroy();
       this.views.delete(id);
+      this.gaits.delete(id);
     }
   }
 
-  private body(g: Graphics, an: AnimalState, k: Look, flip: number): void {
+  private body(g: Graphics, an: AnimalState, k: Look, flip: number, gait: GaitPose): void {
     const fly = an.type === 'CROW' && an.state === 'FLEE' ? 18 : 0;
+    const lift = fly + gait.bob * (GAITS[an.type].kind === 'HOP' ? k.height * 0.7 : k.leg);
     g.ellipse(0, 0, k.len * 0.8, k.len * 0.3).fill({ color: 0x000000, alpha: 0.22 });
     const top = k.height - k.leg;
-    if (!fly) {
-      for (const dx of [-0.55, -0.35, 0.35, 0.55]) {
-        g.moveTo(dx * k.len, -k.leg).lineTo(dx * k.len, 0).stroke({ width: Math.max(1, k.len / 8), color: k.dark });
-      }
-    }
-    g.ellipse(0, -k.leg - top / 2 - fly, k.len * 0.6, top / 2 + 1).fill(k.fur);
+    if (!fly) this.legs(g, k, flip, gait, lift);
+    g.ellipse(0, -k.leg - top / 2 - lift, k.len * 0.6, top / 2 + 1).fill(k.fur);
     const sniff = an.type === 'FERAL_DOG' && an.owned && (an.dogOrder === 'TRACK' || !!an.dogTask?.sniffing);
     const hx = flip * k.len * (sniff ? 0.78 : 0.62);
-    const hy = -k.height - fly + (sniff ? 6 : 0);           // nose to the ground
+    const hy = -k.height - lift + (sniff ? 6 : 0);          // nose to the ground
     g.circle(hx, hy, Math.max(1.6, k.len * 0.3)).fill(k.fur);
     if (an.type === 'CROW') {
       g.poly([hx + flip * 1.5, hy, hx + flip * 4, hy + 0.8, hx + flip * 1.5, hy + 1.6]).fill(0x3a3428);
@@ -87,7 +95,8 @@ export class AnimalLayer {
     }
     if (an.type === 'RABBIT') g.ellipse(hx - flip, hy - 4, 0.9, 3).fill(k.fur);
     if (an.type === 'FERAL_DOG') {
-      g.moveTo(-flip * k.len * 0.6, -k.height + 3).lineTo(-flip * k.len * 0.95, -k.height - 1).stroke({ width: 1.5, color: k.dark });
+      const ty = -k.height + 3 - lift;
+      g.moveTo(-flip * k.len * 0.6, ty).lineTo(-flip * k.len * (0.95 - Math.abs(gait.tail) * 0.06), ty - 4 + gait.tail * 1.6).stroke({ width: 1.5, color: k.dark });
       g.poly([hx - 2, hy - 2, hx - 1, hy - 6, hx + 1, hy - 2]).fill(k.dark);                  // ear
       if (an.owned) {
         g.moveTo(hx - flip * 3, hy + 1).lineTo(hx - flip * 1, hy + 3.5).stroke({ width: 2.8, color: COLLAR });
@@ -96,6 +105,22 @@ export class AnimalLayer {
         g.circle(hx, hy - 9, 1.5).fill({ color: 0xf0d060, alpha: 0.8 });                      // warming to you
       }
     }
+  }
+
+  /** Four legs from the hips to the feet; a lifted leg bends at the knee (hind legs at the hock, backwards). */
+  private legs(g: Graphics, k: Look, flip: number, gait: GaitPose, lift: number): void {
+    const width = Math.max(1, k.len / 8);
+    const reach = k.len * 0.2;
+    gait.legs.forEach((leg, i) => {
+      const hipX = flip * [-0.55, -0.35, 0.35, 0.55][i]! * k.len;
+      const hipY = -k.leg - lift;
+      const footX = hipX + flip * leg.swing * reach;
+      const footY = -leg.lift * k.leg * 0.35;
+      const bend = leg.lift * k.leg * 0.25 * (i < 2 ? -1 : 1) * flip;
+      const kneeX = (hipX + footX) / 2 + bend;
+      const kneeY = (hipY + footY) / 2;
+      g.moveTo(hipX, hipY).lineTo(kneeX, kneeY).lineTo(footX, footY).stroke({ width, color: k.dark, join: 'round', cap: 'round' });
+    });
   }
 
   /** Fading paw dots along the dog's recent path (oldest faintest), drawn under it. */
@@ -116,5 +141,6 @@ export class AnimalLayer {
   destroy(): void {
     for (const g of this.views.values()) g.destroy();
     this.views.clear();
+    this.gaits.clear();
   }
 }
