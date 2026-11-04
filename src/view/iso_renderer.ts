@@ -190,7 +190,7 @@ export class IsoRenderer {
       }
     }
     if (this.muzzleFlash && Math.round(this.muzzleFlash.z) === lvl) {
-      pointLights.push({ x: this.muzzleFlash.x, y: this.muzzleFlash.y, z: this.muzzleFlash.z, radius: 6.0, color: [1.0, 0.95, 0.75], intensity: 1.2 });
+      pointLights.push({ x: this.muzzleFlash.x, y: this.muzzleFlash.y, z: this.muzzleFlash.z, radius: 6.0, color: [1.0, 0.95, 0.75], intensity: 1.2 * this.fx.flashScale });
     }
     return {
       ambient,

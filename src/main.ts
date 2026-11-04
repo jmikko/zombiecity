@@ -23,7 +23,7 @@ import { HintsUi } from './view/ui/hints_ui';
 import { SettingsForm } from './view/ui/settings_ui';
 import { PlacementMode } from './view/placement_mode';
 import { TutorialRangeUi } from './view/ui/tutorial_ui';
-import { SoundDirector } from './view/audio/sound_director';
+import { SoundDirector } from './view/audio/sound_director'; import { A11yLayer } from './view/a11y/a11y_layer';
 import type { ZombieType } from './data/zombies_registry';
 import { loadPrefs, actionFor, keyName, type Prefs, type ActionId } from './view/prefs';
 import { writeSave, readSave, addRecord, type SlotId } from './view/storage';
@@ -44,7 +44,7 @@ class Game {
   sim: Simulation | null = null;
   input!: InputController; hud!: HudOverlay; body!: BodyDiagramUi; inv!: InventoryUi; placer!: PlacementMode;
   char!: CharacterUi; menu!: MenuUi; map!: WorldMapUi; pause!: PauseUi;
-  journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi; guide!: CompendiumUi;
+  journal!: JournalUi; hints!: HintsUi; tutorialRange!: TutorialRangeUi; guide!: CompendiumUi; a11y!: A11yLayer;
   paused = false; private acc = 0; private uiTimer = 0; private mapRefresh = 0;
   private fps = 60; private endShown = false; private autosavedDay = 0;
 
@@ -62,7 +62,7 @@ class Game {
     this.map = new WorldMapUi(ui, send);
     this.journal = new JournalUi(ui, () => this.guide.toggle());
     this.guide = new CompendiumUi(ui);
-    this.hints = new HintsUi(ui, () => this.prefs);
+    this.hints = new HintsUi(ui, () => this.prefs); this.a11y = new A11yLayer(ui, this.renderer, () => this.sim, () => this.prefs);
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings });
     this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings });
     this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); }, () => this.map.toggle(true), (w) => this.placer.start(w));
@@ -207,7 +207,7 @@ class Game {
         return true;
       }
       case 'help': this.hud.showHelp = !this.hud.showHelp; return true;
-      default: return false;
+      default: return this.a11y.hotkey(code);
     }
   }
 

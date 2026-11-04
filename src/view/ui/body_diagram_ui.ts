@@ -192,7 +192,7 @@ export class BodyDiagramUi {
               <span class="dim small">${esc(meta.subtitle)}</span>
             </div>
             <div class="region-hp-bar">
-              ${bar('Integrity', r.hp, 100, r.hp > 70 ? '#4ade80' : r.hp > 35 ? '#f59e0b' : '#ef4444')}
+              ${bar('Integrity', r.hp, 100, r.hp > 70 ? 'var(--sev-ok, #4ade80)' : r.hp > 35 ? 'var(--sev-mid, #f59e0b)' : 'var(--sev-bad, #ef4444)')}
             </div>
             <div class="clinical-role dim">${esc(meta.clinicalRole)}</div>
           </div>
