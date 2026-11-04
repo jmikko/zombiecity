@@ -8,6 +8,7 @@ import { SECTOR_SIZE } from './county_plan';
 import { fbm } from './county_terrain';
 import { paintBase, paintCountyRoads, addBuilding, furnishAll, findSpot, sizeFor, lr, setFloor, areaFree, type SectorCtx } from './sector_common';
 import { facingRoad, driveway, prop, scatterTrees, fenceRect, populateZombies, placeNpcs } from './sector_props';
+import { farmCoop } from './sector_coop';
 
 /** Countryside sectors: farms with fenced crops, meadows, deep forest with cabins, lake shores with docks. */
 
@@ -92,6 +93,7 @@ export function genRuralSector(ctx: SectorCtx): void {
   const seed = ctx.plan.forestSeed;
   paintBase(ctx, kind === 'FOREST' ? FloorMat.FOREST : FloorMat.GRASS);
   paintCountyRoads(ctx);
+  if (ctx.sp.coop) farmCoop(ctx);
   if (kind === 'FARM') {
     farmstead(ctx);
     if (ctx.rng.chance(0.35)) farmstead(ctx);

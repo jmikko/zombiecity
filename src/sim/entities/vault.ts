@@ -1,6 +1,6 @@
 import type { Edge, EdgeRef, Vec2 } from '../../core/types';
 import { clamp } from '../../core/vec';
-import { isLowWall } from '../../data/materials';
+import { isVaultableWall } from '../../data/materials';
 import type { SimContext } from '../context';
 import { emitSound, message } from '../context';
 import type { Human, PlayerState } from '../game_state';
@@ -27,7 +27,7 @@ export function isVaultableEdge(world: WorldGrid, x: number, y: number, z: numbe
   if (edgeStructure(world, x, y, z, edge) !== 'WALL') return false;
   if (barricadeHp(world, x, y, z, edge) > 0) return false;
   const mat = world.get(edge === 'N' ? 'northId' : 'westId', x, y, z);
-  return isLowWall(mat);
+  return isVaultableWall(mat);
 }
 
 /**

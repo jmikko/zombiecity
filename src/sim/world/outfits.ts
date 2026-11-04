@@ -36,6 +36,7 @@ export function outfitAt(state: GameState, x: number, y: number): ZombieOutfit |
     const sp = sectorAt(countyPlan(state.seed), Math.floor(tx / SECTOR_SIZE), Math.floor(ty / SECTOR_SIZE));
     if (sp?.kind === 'MILITARY' && roll < 0.6) return 'SOLDIER';
     if (sp?.kind === 'FARM' && roll < 0.35) return 'FARMER';
+    if (sp?.kind === 'PRISON' && roll < 0.65) return roll < 0.5 ? 'INMATE' : 'POLICE';
   }
   return undefined;
 }

@@ -69,6 +69,7 @@ export const WallMat = {
   CHAINLINK: 7,
   LOG: 8,
   METAL: 9,
+  BARS: 10,       // prison cell fronts: full-height steel bars (block movement, not sight; never vaulted)
 } as const;
 
 /** `low` walls are waist-high: they block movement but not sight (railings, fences). */
@@ -84,8 +85,14 @@ export const WALL_STYLES: Record<number, WallStyle> = {
   [WallMat.CHAINLINK]: { name: 'chain-link fence', color: 0x8c9296, trim: 0xa8aeb2, low: true },
   [WallMat.LOG]: { name: 'log wall', color: 0x6e4e30, trim: 0x8a6440 },
   [WallMat.METAL]: { name: 'corrugated metal', color: 0x7c8488, trim: 0x98a0a4 },
+  [WallMat.BARS]: { name: 'steel bars', color: 0x4c5258, trim: 0x6c7278, low: true },
 };
 
 export function isLowWall(material: number): boolean {
   return !!WALL_STYLES[material]?.low;
+}
+
+/** Low walls you can jump over or drive through (cell bars are see-through but solid). */
+export function isVaultableWall(material: number): boolean {
+  return isLowWall(material) && material !== WallMat.BARS;
 }

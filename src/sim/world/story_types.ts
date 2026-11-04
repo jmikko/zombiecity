@@ -4,7 +4,7 @@ import type { GameState } from '../game_state';
 
 export type ZombieOutfit =
   | 'DOCTOR' | 'NURSE' | 'PATIENT' | 'POLICE' | 'FIREFIGHTER' | 'SOLDIER' | 'FARMER'
-  | 'JANITOR' | 'TEACHER' | 'WORKER' | 'CLERK' | 'BARTENDER' | 'SURVIVOR';
+  | 'JANITOR' | 'TEACHER' | 'WORKER' | 'CLERK' | 'BARTENDER' | 'SURVIVOR' | 'INMATE';
 
 export interface StoryLogEntry { t: number; kind: 'NOTE' | 'BROADCAST'; text: string; }
 

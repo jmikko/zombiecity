@@ -40,7 +40,7 @@ export function routeRoad(plan: CountyPlan, ax: number, ay: number, isTarget: (s
       const nb = sectorAt(plan, cur.sx + dx, cur.sy + dy);
       if (!nb) continue;
       const step = cur.roads[side] ? 0.2 : 1 + (nb.river && !cur.river ? 5 : 0) + (nb.kind === 'LAKE' ? 3 : 0)
-        + (nb.townId >= 0 && nb.townId !== ownTown ? 0.5 : 0) + (nb.kind === 'MILITARY' ? 4 : 0);
+        + (nb.townId >= 0 && nb.townId !== ownTown ? 0.5 : 0) + (nb.kind === 'MILITARY' || nb.kind === 'PRISON' ? 4 : 0);
       const c = (cost[best] as number) + step;
       const ni = idx(nb);
       if (c < (cost[ni] as number)) {

@@ -1,6 +1,7 @@
 import { Rng, hashSeed } from '../../../core/rng';
 import { isLake, isRiver, riverCenterX, riverHalfWidth, fbm, type LakeSpec, type RiverSpec } from './county_terrain';
 import { routeRoad } from './county_roads';
+import { planPrisonAndCoops } from './county_landmarks';
 import type { BuildingKind } from '../../../data/buildings_registry';
 
 /**
@@ -19,7 +20,7 @@ export const SECTOR_CHUNKS = 3;
 
 export type SectorKind =
   | 'DOWNTOWN' | 'TOWN' | 'SUBURB' | 'VILLAGE' | 'FARM' | 'FIELDS' | 'FOREST' | 'LAKE'
-  | 'INDUSTRIAL' | 'TRAILER_PARK' | 'MILITARY' | 'RADIO' | 'TRUCK_STOP';
+  | 'INDUSTRIAL' | 'TRAILER_PARK' | 'MILITARY' | 'RADIO' | 'TRUCK_STOP' | 'PRISON';
 export type Side = 'N' | 'E' | 'S' | 'W';
 export const SIDES: readonly Side[] = ['N', 'E', 'S', 'W'];
 export const SIDE_VEC: Record<Side, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -37,6 +38,7 @@ export interface SectorPlan {
   lots: LotKind[];                // building program (town-like sectors)
   river: boolean;                 // the river touches this sector
   npcs: { archetype: string; groupId: number }[];  // survivors living here
+  coop?: boolean;                 // a farm co-op store stands here (rural sectors)
 }
 
 export interface Town { id: number; name: string; sx0: number; sy0: number; w: number; h: number; }
@@ -239,6 +241,8 @@ export function buildCountyPlan(seed: number): CountyPlan {
   if (lakeSector) routeRoad(plan, lakeSector.sx, lakeSector.sy, (s) => s.townId === big.id);
   // Farm lanes: a few southern farms get their own connection.
   for (const s of sectors.filter((it) => it.kind === 'FARM' && !anyRoad(it))) if (rng.chance(0.35)) routeRoad(plan, s.sx, s.sy, (o) => o !== s && (o.highway || anyRoad(o)));
+  // Later landmarks use their own generator after everything else, so the plan above never changes.
+  planPrisonAndCoops(plan);
   return plan;
 }
 

@@ -45,6 +45,8 @@ export const OUTFITS: Record<ZombieOutfit, OutfitDef> = {
   BARTENDER: { name: 'bartender', shirt: 0x1e1e22, pants: 0x1e1e22, hair: null, dropChance: 0.3,
     drops: [D('Whiskey', 1), D('Cigarettes', 2), D('Lighter', 1)] },
   SURVIVOR: { name: 'survivor', shirt: 0x3d6fb5, pants: 0x2e3a52, hair: null, dropChance: 0, drops: [] },
+  INMATE: { name: 'inmate', shirt: 0xe2741e, pants: 0xd86a18, hair: null, dropChance: 0.3,
+    drops: [D('Cigarettes', 3, 1, 3), D('ShatteredBottle', 1), D('Lighter', 1), D('Note', 1)] },
 };
 
 /** Roles of the people who worked in each building kind (the dead there wear them). */
@@ -67,6 +69,10 @@ export const OUTFITS_BY_BUILDING: Partial<Record<string, ZombieOutfit[]>> = {
   GAS_STATION: ['CLERK'],
   GUN_STORE: ['CLERK'],
   BAR: ['BARTENDER'],
+  CELL_BLOCK: ['INMATE'],
+  PRISON_SERVICES: ['INMATE', 'INMATE', 'INMATE', 'NURSE'],
+  PRISON_ADMIN: ['POLICE', 'POLICE', 'INMATE'],
+  FARM_COOP: ['FARMER', 'FARMER', 'CLERK'],
 };
 
 /** Share of the dead inside a work building who wear its role (the rest were visitors). */

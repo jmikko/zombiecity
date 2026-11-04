@@ -9,8 +9,9 @@ import { paintBase, paintCountyRoads, addBuilding, furnishAll, findSpot, sizeFor
 import { facingRoad, driveway, prop, scatterTrees, fenceRect, populateZombies, placeNpcs } from './sector_props';
 import { highwayJam } from './sector_rural';
 import { fbm } from './county_terrain';
+import { genPrison } from './sector_prison';
 
-/** Hand-designed special sectors: industrial park, trailer park, military base, radio station, truck stop. */
+/** Hand-designed special sectors: industrial park, trailer park, military base, radio station, truck stop, prison. */
 
 const PAVED: number[] = [FloorMat.GRASS, FloorMat.DIRT, FloorMat.CONCRETE];
 const MIL_LOOT = { rolls: [1, 2] as [number, number], entries: [L('MRE', 3, 1, 2), L('WaterBottle', 2), L('RifleAmmo', 1.5, 4, 10), L('Bandage', 2), L('CamoJacket', 0.6), L('CombatBoots', 0.6)] };
@@ -139,14 +140,17 @@ export function genSpecialSector(ctx: SectorCtx): void {
   else if (kind === 'TRAILER_PARK') trailerPark(ctx);
   else if (kind === 'MILITARY') military(ctx);
   else if (kind === 'RADIO') radioStation(ctx);
+  else if (kind === 'PRISON') genPrison(ctx);
   else truckStop(ctx);
   furnishAll(ctx);
   if (ctx.sp.highway) highwayJam(ctx);
   const seed = ctx.plan.forestSeed;
-  scatterTrees(ctx, (x, y) => (kind === 'RADIO' ? 0.04 + Math.max(0, fbm(seed, x, y, 70) - 0.3) * 0.4 : 0.01));
+  const walled = (x: number, y: number): boolean => kind === 'PRISON' && x - ctx.ox >= 5 && x - ctx.ox < 91 && y - ctx.oy >= 5 && y - ctx.oy < 91;
+  scatterTrees(ctx, (x, y) => (kind === 'RADIO' ? 0.04 + Math.max(0, fbm(seed, x, y, 70) - 0.3) * 0.4 : walled(x, y) ? 0 : 0.01));
   lockFrontDoors(ctx.world, ctx.rng, ctx.buildings, undefined);
-  const outdoor: Record<string, number> = { INDUSTRIAL: 16, TRAILER_PARK: 16, MILITARY: 24, RADIO: 4, TRUCK_STOP: 12 };
-  const inside: [number, number] = kind === 'MILITARY' ? [1, 3] : kind === 'TRAILER_PARK' ? [0, 1] : [0, 2];
-  populateZombies(ctx, outdoor[kind] ?? 8, inside, kind === 'MILITARY' ? { SOLDIER: 160 } : undefined);
+  const outdoor: Record<string, number> = { INDUSTRIAL: 16, TRAILER_PARK: 16, MILITARY: 24, RADIO: 4, TRUCK_STOP: 12, PRISON: 30 };
+  const inside: [number, number] = kind === 'MILITARY' ? [1, 3] : kind === 'TRAILER_PARK' ? [0, 1] : kind === 'PRISON' ? [5, 9] : [0, 2];
+  const extra = kind === 'MILITARY' ? { SOLDIER: 160 } : kind === 'PRISON' ? { RIOT: 22, BRUTE: 6 } : undefined;
+  populateZombies(ctx, outdoor[kind] ?? 8, inside, extra);
   placeNpcs(ctx);
 }

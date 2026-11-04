@@ -7,7 +7,7 @@ import { checkVehicleZombieCollisions, applyZombieVehicleSwarm, onVehicleObstacl
 import { findHuman } from '../game_state';
 import type { EdgeRef } from '../../core/types';
 import { TileFlags } from '../../core/types';
-import { FloorMat, isLowWall } from '../../data/materials';
+import { FloorMat, isVaultableWall } from '../../data/materials';
 import type { WorldGrid } from '../world/chunk_manager';
 import { removeFurniture } from '../world/world_builder';
 
@@ -205,7 +205,7 @@ function checkObstacleCollision(
 
 function isFenceEdge(w: WorldGrid, x: number, y: number, z: number, edge: 'N' | 'W'): boolean {
   if (edgeStructure(w, x, y, z, edge) !== 'WALL') return false;
-  return isLowWall(w.get(edge === 'N' ? 'northId' : 'westId', x, y, z));
+  return isVaultableWall(w.get(edge === 'N' ? 'northId' : 'westId', x, y, z));
 }
 
 function breakFence(ctx: SimContext, v: VehicleState, ref: EdgeRef): void {

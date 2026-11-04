@@ -2,6 +2,7 @@ import { WallMat } from './materials';
 import { L, type LootTable, type RoomType } from './rooms_registry';
 import type { ItemStack } from '../sim/entities/inventory';
 import { WORLD_BUILDINGS, type WorldBuildingKind } from './buildings_world';
+import { COUNTY_BUILDINGS, type CountyBuildingKind } from './buildings_county';
 
 /** Procedural building archetypes, room programs, furniture rules and loot tables. */
 
@@ -11,7 +12,7 @@ export type { RoomType, RoomDef, FurnitureRule, LootEntry, LootTable } from './r
 export type BuildingKind =
   | 'HOUSE' | 'CLINIC' | 'HARDWARE_STORE' | 'GROCERY' | 'POLICE_STATION' | 'GAS_STATION' | 'SCHOOL' | 'CHURCH'
   | 'FIRE_STATION' | 'OFFICE' | 'APARTMENTS' | 'DINER' | 'MOTEL' | 'FARMHOUSE' | 'BARN' | 'CABIN' | 'WAREHOUSE' | 'FACTORY'
-  | 'TRAILER' | 'BARRACKS' | 'MILITARY_HQ' | 'RADIO_STATION' | WorldBuildingKind;
+  | 'TRAILER' | 'BARRACKS' | 'MILITARY_HQ' | 'RADIO_STATION' | WorldBuildingKind | CountyBuildingKind;
 
 export interface BuildingDef {
   kind: BuildingKind;
@@ -81,6 +82,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   RADIO_STATION: { kind: 'RADIO_STATION', name: 'Radio Station', floors: 1, width: [11, 13], height: [8, 10], wall: WallMat.CONCRETE,
     rooms: [['BROADCAST', 'OFFICE', 'STORAGE']], guaranteed: [{ room: 'STORAGE', items: [{ itemId: 'Gasoline', count: 1 }] }] },
   ...WORLD_BUILDINGS,
+  ...COUNTY_BUILDINGS,
 };
 
 /** Lot assignment for the 16-lot neighbourhood (EMPTY = park / parking). */

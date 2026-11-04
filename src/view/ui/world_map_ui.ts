@@ -16,7 +16,7 @@ import { t, onLocaleChange } from '../../i18n';
 const KIND_COLOR: Record<SectorKind, string> = {
   DOWNTOWN: '#5e5e64', TOWN: '#66665e', SUBURB: '#5c6650', VILLAGE: '#4e5e42', FARM: '#6e6c44', FIELDS: '#4e6038',
   FOREST: '#2c4228', LAKE: '#3e5a3a', INDUSTRIAL: '#5a5650', TRAILER_PARK: '#62584a', MILITARY: '#48523c', RADIO: '#2e4428',
-  TRUCK_STOP: '#5a5852',
+  TRUCK_STOP: '#5a5852', PRISON: '#58544e',
 };
 
 export interface MapMarker { x: number; y: number; label: string; color: string; }
