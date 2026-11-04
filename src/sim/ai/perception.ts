@@ -9,6 +9,8 @@ import { targetLight, flashlightActive } from '../entities/rest_and_light';
 import { angleTo, degToRad } from '../../core/vec';
 import { TileFlags } from '../../core/types';
 import { weatherSightMult, weatherHearingMult, isPowered } from '../world/environment';
+import { hiddenFrom } from '../entities/hiding';
+import { gutsSightMult, gutsProximityMult } from '../entities/guts';
 
 /** Zombie senses: directional sight cone and occluded hearing. */
 
@@ -23,7 +25,7 @@ export function zombieSightRange(state: GameState, z: ZombieState, target: Human
   let lit = targetLight(state, target.actor.id, ambientLight(state.clock));
   if (indoors && isPowered(state, t.pos.x, t.pos.y, Math.round(t.pos.z))) lit = Math.max(lit, 0.75);
   const light = 0.35 + 0.65 * lit;
-  let r = def.sightRange * light * weatherSightMult(state.env);
+  let r = def.sightRange * light * weatherSightMult(state.env) * gutsSightMult(state, target);
   if (t.stance === 'SNEAK') r *= 0.55;
   if (indoors) r *= 0.85;
   if (z.ai.mode === 'DORMANT') r *= DORMANT_SIGHT_MULT;
@@ -40,14 +42,14 @@ function seesBeam(state: GameState, target: Human): boolean {
 export function zombieCanSee(state: GameState, z: ZombieState, target: Human): boolean {
   const a = z.actor;
   const t = target.actor;
-  if (t.dead || viewLevel(a) !== viewLevel(t)) return false;
+  if (t.dead || viewLevel(a) !== viewLevel(t) || hiddenFrom(state, z, target)) return false;
   const dx = t.pos.x - a.pos.x;
   const dy = t.pos.y - a.pos.y;
   const d = Math.sqrt(dx * dx + dy * dy);
   const sneaking = t.stance === 'SNEAK';
   const ang = angleTo(a.facing, dx, dy);
   const behind = ang > Math.PI / 2;
-  const proximity = sneaking && behind ? false : d <= (sneaking ? PROXIMITY_SENSE * 0.6 : PROXIMITY_SENSE);
+  const proximity = sneaking && behind ? false : d <= (sneaking ? PROXIMITY_SENSE * 0.6 : PROXIMITY_SENSE) * gutsProximityMult(state, target);
   if (!proximity) {
     if (d > zombieSightRange(state, z, target)) return false;
     const omni = ZOMBIES[z.type].lightSeeker && seesBeam(state, target);

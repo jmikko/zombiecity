@@ -8,6 +8,7 @@ import { GUN_ITEMS } from './items_guns';
 import { BLUNT_ITEMS } from './items_blunt';
 import { EDGED_ITEMS } from './items_edged';
 import { SPECIAL_ITEMS } from './items_special';
+import { SURVIVAL_ITEMS } from './items_survival';
 
 import { MEDICINE_ITEMS } from './items_medicine';
 
@@ -110,6 +111,7 @@ const items: ItemDef[] = [
 export const ITEMS: ReadonlyMap<string, ItemDef> = new Map([
   ...items, ...GEAR_ITEMS, ...COUNTY_ITEMS, ...BOOK_ITEMS,
   ...GUN_ITEMS, ...BLUNT_ITEMS, ...EDGED_ITEMS, ...SPECIAL_ITEMS, ...MEDICINE_ITEMS,
+  ...SURVIVAL_ITEMS,
 ].map((i) => [i.id, i]));
 
 export const FISTS: WeaponStats = {

@@ -46,7 +46,8 @@ export interface UndergroundRegion {
   z: number;
 }
 
-export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE' | 'VAULT' | 'EXERCISE';
+export type ActionKind = 'LOOT' | 'BARRICADE' | 'RELOAD' | 'MEDICAL' | 'BUILD' | 'COOK' | 'PRY' | 'PICK' | 'READ' | 'HOTWIRE' | 'BUTCHER' | 'FISH' | 'FORAGE' | 'VAULT' | 'EXERCISE'
+  | 'CLIMB' | 'TIE_ROPE' | 'DISARM' | 'SMEAR';
 
 export interface TimedAction {
   kind: ActionKind;
@@ -102,6 +103,8 @@ export interface PlayerState extends Human {
   carrying: CarriedFurniture | null;
   hotbar?: (string | null)[];
   condition?: BodyCondition;  // weight, mood, medicines (created lazily, body_condition.ts)
+  hiding?: import('./entities/escape_types').HidingState | null;
+  gutsTimer?: number;        // game seconds of zombie-guts scent masking left
 }
 
 export type NpcArchetype = 'FRIENDLY_TRADER' | 'CAUTIOUS_NEUTRAL' | 'HOSTILE_RAIDER';
@@ -175,6 +178,7 @@ export interface ZombieState {
   corpseAge: number;
   burnTimer: number;         // > 0 while on fire (sim seconds)
   scorch?: number;           // 0..1 how charred the body is by fire (render only)
+  gutted?: boolean;          // corpse already used for a guts smear
 }
 
 export interface Horde {
@@ -252,6 +256,8 @@ export interface GameState {
   tutorial: TutorialState | null;
   /** Notable run moments for the death recap (created on first entry). */
   runLog?: import('./run_log').RunLog;
+  /** Break-in alarms, sheet ropes and ladders (created on first use). */
+  escape?: import('./entities/escape_types').EscapeState;
 }
 
 export const SAVE_VERSION = 19;

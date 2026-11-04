@@ -20,6 +20,7 @@ import { STRUCTURES, type StructureId } from '../../data/structures_registry';
 import { canTrade } from '../../sim/ai/npc_trade';
 import { isVehicleUnlocked } from '../../sim/entities/vehicle';
 import { renderVehicle } from './vehicle_view';
+import { escapeButtons, escapeCommand } from './escape_view';
 import { el, esc, setHtml, onAction } from './dom';
 import { INV_SORT_KEYS, savePrefs, type InvSortKey, type Prefs } from '../prefs';
 import { orderStacks, planDrop, primaryAction, hotbarSlotForKey, type DragPayload, type DropTarget } from './inv_sort';
@@ -186,6 +187,7 @@ export class InventoryUi {
       case 'build': this.onPlace?.({ kind: 'STRUCTURE', id: item as StructureId }); return;
       case 'veh': if (this.vehicleId !== null) this.send(vehicleCommand(this.vehicleId, item)); if (item === 'BOARD') this.close(); return;
       case 'read': this.send({ type: 'READ', itemId: item }); return;
+      case 'esc': this.send(escapeCommand(item)); return;
       case 'drop': this.send({ type: 'DROP', itemId: item, count }); return;
       case 'offer': addItem(this.give, item, 1); return;
       case 'want': addItem(this.take, item, 1); return;
@@ -257,7 +259,7 @@ export class InventoryUi {
       const cost = d.materials.map((m) => `${m.count} ${ITEMS.get(m.itemId)?.name ?? m.itemId}`).join(', ');
       return btn('build', esc(d.name), d.id, 1, !why, `${d.requiresTool} · ${cost} · Carpentry ${d.skillLevel}${why ? ` — ${why}` : ''}`);
     }).join('')}</div>`;
-    setHtml(this.bodyEl, `<div class="cols"><div class="col" data-drop="inv"><h3>You${holding}</h3>${hotbarStrip(p)}${mine}${wornSection(p)}${craft}${build}</div>${theirs}</div>`);
+    setHtml(this.bodyEl, `<div class="cols"><div class="col" data-drop="inv"><h3>You${holding}</h3>${hotbarStrip(p)}${mine}${wornSection(p)}${craft}${escapeButtons(s, p)}${build}</div>${theirs}</div>`);
   }
 }
 
@@ -266,6 +268,7 @@ function vehicleCommand(vehicleId: number, action: string): UiCommand {
   const [kind, part] = action.split(':');
   if (kind === 'BOARD') return { type: 'ENTER_VEHICLE', vehicleId };
   if (kind === 'HOTWIRE') return { type: 'HOTWIRE', vehicleId };
+  if (kind === 'SMASH') return { type: 'SMASH_CAR_WINDOW', vehicleId };
   if (kind === 'REFUEL') return { type: 'REFUEL_VEHICLE', vehicleId };
   if (kind === 'SIPHON') return { type: 'SIPHON_FUEL', vehicleId };
   if (kind === 'JUMP') return { type: 'JUMP_START', vehicleId };

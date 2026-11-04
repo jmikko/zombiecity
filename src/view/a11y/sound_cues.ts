@@ -23,6 +23,7 @@ export const CUE_CATEGORY: Record<SoundType, CueCategory | null> = {
   FIRE: 'fire', BELL: 'alarm', BLOAT: 'zombie', GENERATOR: 'vehicle', CAR_ENGINE: 'vehicle',
   SIREN: 'siren', META_EVENT: null, // the META_EVENT bus event names siren vs helicopter
   WHISTLE: 'footsteps', WHISPER: null,
+  BURGLAR_ALARM: 'alarm', CAR_ALARM: 'alarm', ALARM_BEEP: 'alarm',
 };
 
 /** Caption wording for each simulated sound. */
@@ -33,6 +34,7 @@ export const SOUND_CAPTION: Record<SoundType, string> = {
   PRY: 'Prying', LOCKPICK: 'Lock clicks', ALARM: 'Alarm ringing', FIRECRACKER: 'Firecrackers', FIRE: 'Fire crackles',
   BELL: 'Bell tolls', BLOAT: 'Wet burst', GENERATOR: 'Generator hum', CAR_ENGINE: 'Engine', SIREN: 'Siren wails',
   META_EVENT: 'Distant siren', WHISTLE: 'Whistle', WHISPER: 'Whisper',
+  BURGLAR_ALARM: 'Burglar alarm', CAR_ALARM: 'Car alarm', ALARM_BEEP: 'Alarm panel beeping',
 };
 
 /** Glyph drawn on each cue (colour is never the only signal). */

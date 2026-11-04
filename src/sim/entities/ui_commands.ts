@@ -32,6 +32,7 @@ import { buryCorpse, burnCorpse } from './sanitation';
 import { addMapNote, removeMapNote } from '../world/map_notes';
 import { useConditionItem } from './medicine';
 import { startExercise } from './exercise';
+import { applyEscapeCommand } from './escape';
 
 /** Apply discrete UI commands issued by the view (inventory, medical, trade). */
 
@@ -39,7 +40,7 @@ export { CONTAINER_REACH, containerInReach } from './inventory_commands';
 
 export function applyUiCommand(ctx: SimContext, cmd: UiCommand): void {
   const p = ctx.state.player;
-  if (p.actor.dead) return;
+  if (p.actor.dead || applyEscapeCommand(ctx, cmd)) return;
   if (applyInventoryCommand(ctx, p, cmd) || applyTutorialCommand(ctx, p, cmd)) return;
   switch (cmd.type) {
     case 'EQUIP': {

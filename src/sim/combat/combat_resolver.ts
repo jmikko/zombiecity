@@ -15,6 +15,7 @@ import { BodyRegionId } from '../../core/types';
 import { damageZombie, knockDown, weaponWoundsHuman } from './damage';
 import { wearWeapon } from '../entities/item_condition';
 import { damageAnimal, type AnimalState } from '../entities/animals';
+import { swingAtParkedCar } from '../entities/alarms';
 
 /** Deliberate melee: aimed arcs, stamina costs, shoves, knockdowns and stomps. */
 
@@ -186,6 +187,7 @@ export function resolveMelee(ctx: SimContext, h: Human, includeHumans: boolean):
     } else if (h === ctx.state.player) message(ctx, 'The window shatters loudly.', 'warn');
     return;
   }
+  if (h === ctx.state.player) swingAtParkedCar(ctx, ctx.state.player, w.range);
 }
 
 /** Returns true if there is a prone zombie to stomp or a standing target in shove reach. */
