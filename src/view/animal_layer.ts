@@ -8,7 +8,8 @@ import { rotateVector, rotatedDepthKey, worldToRotatedScreen, type ViewAngle } f
 /**
  * Wildlife: deer, rabbits, feral dogs and crows as small procedural silhouettes, depth-sorted in
  * their storey's objects. The player's dog wears a red collar (and a tag while told to stay).
- * Like every dynamic actor, animals only show on VISIBLE tiles.
+ * A tracking dog works nose-down and leaves a short dotted scent trail; game it carries rides in
+ * its mouth. Like every dynamic actor, animals only show on VISIBLE tiles.
  */
 
 interface Look { fur: number; dark: number; len: number; height: number; leg: number; }
@@ -19,6 +20,8 @@ const LOOKS: Record<AnimalState['type'], Look> = {
   CROW: { fur: 0x1c1c22, dark: 0x0c0c10, len: 4, height: 4, leg: 1 },
 };
 const COLLAR = 0xd8302a;
+const TRAIL = 0xe0cf98;
+const SCALE = 1.3;
 
 export class AnimalLayer {
   private views = new Map<number, Graphics>();
@@ -27,21 +30,24 @@ export class AnimalLayer {
 
   update(sim: Simulation, viewLvl: number, lightAt: (x: number, y: number, z: number) => number, angle: ViewAngle = 0): void {
     const seen = new Set<number>();
+    const carried = (sim.state.animals ?? []).find((it) => it.owned && !it.dead)?.dogTask?.carrying ?? null;
     for (const an of sim.state.animals ?? []) {
       const a = an.actor;
       const lvl = viewLevel(a);
-      if (lvl > viewLvl || an.butchered || (an.type === 'CROW' && an.dead) || !sim.isVisible(a.pos.x, a.pos.y, lvl)) continue;
+      const goneCrow = an.type === 'CROW' && an.dead && !an.fetched && an.id !== carried;
+      if (lvl > viewLvl || an.butchered || goneCrow || !sim.isVisible(a.pos.x, a.pos.y, lvl)) continue;
       seen.add(an.id);
       let g = this.views.get(an.id);
       if (!g) { g = new Graphics(); this.views.set(an.id, g); }
       g.clear();
       const cam = rotateVector(a.facing.x, a.facing.y, angle);
       const flip = cam.u - cam.v >= 0 ? 1 : -1;
+      const p = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, angle);
+      if (an.owned && an.dogOrder === 'TRACK' && an.dogTask) this.trail(g, an.dogTask.trail, p, a.pos.z, angle);
       if (an.dead) this.carcass(g, LOOKS[an.type], flip);
       else this.body(g, an, LOOKS[an.type], flip);
-      const p = worldToRotatedScreen(a.pos.x, a.pos.y, a.pos.z, angle);
       g.position.set(p.x, p.y);
-      g.scale.set(1.3);
+      g.scale.set(SCALE);
       g.tint = lightAt(a.pos.x, a.pos.y, a.pos.z);
       g.zIndex = rotatedDepthKey(a.pos.x, a.pos.y, lvl, an.dead ? DepthLayer.CORPSE : DepthLayer.ACTOR, angle);
       const layer = this.containerFor(Math.max(0, Math.min(3, lvl)));
@@ -66,8 +72,9 @@ export class AnimalLayer {
       }
     }
     g.ellipse(0, -k.leg - top / 2 - fly, k.len * 0.6, top / 2 + 1).fill(k.fur);
-    const hx = flip * k.len * 0.62;
-    const hy = -k.height - fly;
+    const sniff = an.type === 'FERAL_DOG' && an.owned && (an.dogOrder === 'TRACK' || !!an.dogTask?.sniffing);
+    const hx = flip * k.len * (sniff ? 0.78 : 0.62);
+    const hy = -k.height - fly + (sniff ? 6 : 0);           // nose to the ground
     g.circle(hx, hy, Math.max(1.6, k.len * 0.3)).fill(k.fur);
     if (an.type === 'CROW') {
       g.poly([hx + flip * 1.5, hy, hx + flip * 4, hy + 0.8, hx + flip * 1.5, hy + 1.6]).fill(0x3a3428);
@@ -88,6 +95,15 @@ export class AnimalLayer {
       } else if ((an.tame ?? 0) > 0) {
         g.circle(hx, hy - 9, 1.5).fill({ color: 0xf0d060, alpha: 0.8 });                      // warming to you
       }
+    }
+  }
+
+  /** Fading paw dots along the dog's recent path (oldest faintest), drawn under it. */
+  private trail(g: Graphics, pts: readonly number[], at: { x: number; y: number }, z: number, angle: ViewAngle): void {
+    const n = pts.length / 2;
+    for (let i = 0; i < n; i++) {
+      const q = worldToRotatedScreen(pts[i * 2] as number, pts[i * 2 + 1] as number, z, angle);
+      g.circle((q.x - at.x) / SCALE, (q.y - at.y) / SCALE, 1.1).fill({ color: TRAIL, alpha: 0.15 + 0.5 * (i / n) });
     }
   }
 

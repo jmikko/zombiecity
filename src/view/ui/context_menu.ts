@@ -185,9 +185,12 @@ export class ContextMenu {
     }
     const all = this.overCanvas && !this.d.input.placing ? contextActions(sim.state, this.cursorAt(sim)) : [];
     const hot = hotkeyActions(all);
-    if (!hot.length) { this.hint.style.display = 'none'; return; }
+    // Your dog out of reach still names itself and its order ("Your dog (tracking)").
+    const dog = !hot.length ? all.find((a) => a.id.startsWith('dog-')) : undefined;
+    if (!hot.length && !dog) { this.hint.style.display = 'none'; return; }
     const more = all.length > hot.length ? ` · <span class="dim">${t('ctx.more')}</span>` : '';
-    setHtml(this.hint, hot.map((a) => `<kbd>${esc(this.keyLabel(a))}</kbd> ${esc(ctxText(a.label))}`).join(' · ') + more);
+    const head = dog ? esc(ctxText(dog.target)) : hot.map((a) => `<kbd>${esc(this.keyLabel(a))}</kbd> ${esc(ctxText(a.label))}`).join(' · ');
+    setHtml(this.hint, head + more);
     const c = this.cursorClient();
     this.hint.style.display = 'block';
     this.hint.style.left = `${c.x + 18}px`;

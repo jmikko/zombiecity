@@ -11,12 +11,16 @@ import { faceToward, viewLevel } from './actor';
 import { moveActor } from './movement';
 import { spawnAnimal, type AnimalState } from './animals';
 import { damageZombie } from '../combat/damage';
+import { dogHungry } from './dog_shared';
+import { clearDogOrder, dropCarried, orderDog, updateDogOrder } from './dog_orders';
+import { mournDog, petDog, petProblem } from './dog_mood';
 
 /**
  * The player's dog. A lone feral dog (no pack within 12 tiles) offered Dog Food / Raw Meat three
  * times within a few minutes becomes the player's dog (one at a time). It follows (or stays),
  * barks when zombies come within 14 tiles, bites zombies that go for the player, needs a meal
  * every game day (morale) and can be killed. Strays wander in every 8 game hours on the big maps.
+ * Orders (track / hunt) live in dog_orders.ts / dog_hunt.ts, petting and company in dog_mood.ts.
  */
 
 const DT = 1 / 60;
@@ -49,7 +53,20 @@ function foodFor(h: Human): string | null {
   return DOG_FOODS.find((f) => countOf(h.inventory.items, f) > 0) ?? null;
 }
 
-const hungry = (state: GameState, a: AnimalState): boolean => state.clock.totalSeconds - (a.fedAt ?? 0) > GAME_SECONDS_PER_DAY / 3;
+const hungry = (state: GameState, a: AnimalState): boolean => dogHungry(state.clock.totalSeconds, a);
+
+/** What your dog is doing, for prompts: "following", "staying", "tracking", "hunting". */
+export function dogOrderName(a: AnimalState): string {
+  return a.dogOrder === 'TRACK' ? 'tracking' : a.dogOrder === 'HUNT' ? 'hunting' : a.stay ? 'staying' : 'following';
+}
+
+function ownedDogLabel(state: GameState, h: Human, a: AnimalState, food: string | null, name: string): string {
+  if (h.actor.stance === 'SNEAK' && !petProblem(state, h, a)) return 'Pet your dog';
+  if (food && hungry(state, a)) return `Feed your dog (${name})`;
+  const now = dogOrderName(a);
+  if (a.dogOrder) return `Call your dog back (${now})`;
+  return a.stay ? `Call your dog to follow (${now})` : `Tell your dog to stay (${now})`;
+}
 
 /** The dog an F press would address, with its prompt (null = none in reach / nothing to do). */
 export function dogInteractable(state: GameState, h: Human): { label: string; score: number; animalId: number } | null {
@@ -63,28 +80,25 @@ export function dogInteractable(state: GameState, h: Human): { label: string; sc
   if (!best) return null;
   const food = foodFor(h);
   const name = food ? ITEMS.get(food)?.name ?? food : '';
-  if (best.owned) {
-    const label = food && hungry(state, best) ? `Feed your dog (${name})` : best.stay ? 'Call your dog to follow' : 'Tell your dog to stay';
-    return { label, score: bestD, animalId: best.id };
-  }
+  if (best.owned) return { label: ownedDogLabel(state, h, best, food, name), score: bestD, animalId: best.id };
   return food ? { label: `Offer ${name} to the stray dog (${best.tame ?? 0}/${TAME_FEEDS})`, score: bestD, animalId: best.id } : null;
 }
 
-/** F at a dog: feed / tame a stray, feed your dog, or toggle stay / follow. */
+/** F at a dog: feed / tame a stray, pet (sneaking) or feed your dog, call it back, or toggle stay / follow. */
 export function interactDog(ctx: SimContext, h: Human, animalId: number): void {
   const s = ctx.state;
   const a = s.animals.find((it) => it.id === animalId);
   if (!a || a.dead) return;
   const food = foodFor(h);
   if (a.owned) {
+    if (h.actor.stance === 'SNEAK' && !petProblem(s, h, a)) { petDog(ctx, h, a); return; }
     if (food && hungry(s, a)) {
       removeItem(h.inventory.items, food, 1);
       a.fedAt = s.clock.totalSeconds;
       a.morale = Math.min(100, (a.morale ?? 80) + 35);
       message(ctx, 'Your dog wolfs down the food and wags its tail.', 'good');
     } else {
-      a.stay = !a.stay;
-      message(ctx, a.stay ? 'Your dog sits and stays put.' : 'Your dog trots after you.', 'info');
+      orderDog(ctx, a, a.dogOrder || a.stay ? 'FOLLOW' : 'STAY');
     }
     return;
   }
@@ -114,6 +128,9 @@ function dogDies(ctx: SimContext, a: AnimalState, why: string): void {
   a.dead = true;
   a.actor.dead = true;
   a.state = 'DEAD';
+  dropCarried(ctx.state, a);
+  clearDogOrder(a);
+  if (a.owned) mournDog(ctx);
   message(ctx, why, 'danger');
 }
 
@@ -176,6 +193,7 @@ export function updateOwnedDog(ctx: SimContext, a: AnimalState): void {
   }
   a.state = 'IDLE';
   a.targetId = null;
+  if (a.dogOrder && updateDogOrder(ctx, a)) return;
   if (a.stay || p.actor.dead || p.inVehicleId !== null) return;
   const pp = p.actor.pos;
   const d = dist(ax, ay, pp.x, pp.y);
@@ -206,6 +224,8 @@ function dogNeeds(ctx: SimContext, a: AnimalState): void {
     if (a.health <= 0) { dogDies(ctx, a, 'Your dog has starved to death.'); return; }
   } else if (since < day / 2) a.health = Math.min(a.maxHealth, a.health + 0.1);
   if ((a.morale ?? 80) <= 10) {
+    dropCarried(ctx.state, a);
+    clearDogOrder(a);
     a.owned = false;
     a.tame = 0;
     a.stay = false;

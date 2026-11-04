@@ -10,7 +10,8 @@ import { livingHumans } from '../game_state';
 import { damageZombie } from '../combat/damage';
 import { inflictWound } from '../entities/body_health';
 import { BodyRegionId } from '../../core/types';
-import { dogIsCalm, updateOwnedDog } from '../entities/dog_companion';
+import { dogIsCalm, playerDog, updateOwnedDog } from '../entities/dog_companion';
+import { HARRY_SLOW } from '../entities/dog_hunt';
 
 const DT = 1 / 60;
 
@@ -58,6 +59,14 @@ function updatePrey(ctx: SimContext, a: AnimalState, fleeRadius: number, speed: 
       nearestDist = d;
     }
   }
+
+  // A hunting dog is a threat too (a tracking one keeps downwind and quiet).
+  const dog = playerDog(ctx.state);
+  if (dog && dog.dogOrder === 'HUNT' && viewLevel(dog.actor) === z) {
+    const d = dist(a.actor.pos.x, a.actor.pos.y, dog.actor.pos.x, dog.actor.pos.y);
+    if (d < nearestDist * 0.7) { nearestThreat = dog.actor; nearestDist = d; }
+  }
+  if ((a.harriedUntil ?? -1) > ctx.state.tick) speed *= HARRY_SLOW;
 
   if (nearestThreat) {
     a.state = 'FLEE';

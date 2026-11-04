@@ -13,6 +13,7 @@ import type { TutorialStep } from './tutorial';
 import type { MapNoteIcon } from './world/map_notes';
 import type { ItemGroup } from './entities/inventory_commands';
 import type { EscapeCommand } from './entities/escape_types';
+import type { DogCommand } from './entities/dog_shared';
 
 /**
  * Device-independent player input for one sim tick. The view layer translates
@@ -91,6 +92,7 @@ export type UiCommand =
   | { type: 'FISH' }
   | { type: 'EXERCISE' }
   | { type: 'BUTCHER'; animalId: number }
+  | { type: 'DOG_ORDER'; order: DogCommand }
   | { type: 'SPAWN_TUTORIAL_ZOMBIE'; zombieType: ZombieType; offset: Vec2; mode: 'DORMANT' | 'PURSUE' }
   | { type: 'CLEAR_TUTORIAL_ZOMBIES' }
   | { type: 'SPAWN_TUTORIAL_SURVIVOR' }

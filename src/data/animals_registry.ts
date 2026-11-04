@@ -61,6 +61,6 @@ export const ANIMALS: Record<AnimalType, AnimalDef> = {
     radius: 0.2,
     fleeRadius: 6,
     soundRadius: 10,
-    loot: [],
+    loot: [{ itemId: 'RawMeat', count: 1 }],   // only a crow your dog brings back can be butchered
   },
 };
