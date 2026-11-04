@@ -21,6 +21,7 @@ import { Rng } from '../core/rng';
 import { inRect, revealHomeAndBlock } from './world/world_builder';
 import { outfitAt } from './world/outfits';
 import { planFactionBases } from './ai/faction_bases';
+import { activeStamps } from './mods/apply';
 
 /** New-game construction: map, player, containers, zombies, NPCs, hordes. */
 
@@ -45,7 +46,13 @@ export function buildMap(kind: MapKind, seed: number): MapResult {
 }
 
 export function createGameState(opts: NewGameOptions): GameState {
-  if (opts.map === 'county') return createCountyState(opts);
+  const state = opts.map === 'county' ? createCountyState(opts) : createFixedMapState(opts);
+  const mods = activeStamps();
+  if (mods.length) state.mods = mods;
+  return state;
+}
+
+function createFixedMapState(opts: NewGameOptions): GameState {
   const map = buildMap(opts.map, opts.seed);
   const shell = emptyStateShell(opts.seed, opts.map, map.world);
   const state = { ...shell, player: null as unknown as GameState['player'] } as GameState;

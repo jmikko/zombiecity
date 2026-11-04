@@ -259,8 +259,8 @@ export interface GameState {
   projectiles?: Projectile[];
   /** Notable run moments for the death recap (created on first entry). */
   runLog?: import('./run_log').RunLog;
-  /** Break-in alarms, sheet ropes and ladders (created on first use). */
-  escape?: import('./entities/escape_types').EscapeState;
+  /** Break-in alarms, sheet ropes and ladders (created on first use); mods active at new game (absent = vanilla). */
+  escape?: import('./entities/escape_types').EscapeState; mods?: import('./mods/mod_types').ModStamp[];
 }
 
 export const SAVE_VERSION = 19;

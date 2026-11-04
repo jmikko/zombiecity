@@ -6,7 +6,9 @@ import { ITEMS } from '../../data/items_registry';
 import type { SkillId } from '../../data/skills_registry';
 import { RANGED_RECIPES, recipeBlocker, recipeCrafted, type RangedRecipeId } from './ranged_recipes';
 
-export type RecipeId = 'MOLOTOV' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST' | 'SUPPRESSED_PISTOL' | 'SPIKED_BAT' | 'FLASHLIGHT_SHOTGUN' | RangedRecipeId;
+/** Recipes added by mods are namespaced `<modId>:<recipeId>`. */
+export type ModRecipeId = `${string}:${string}`;
+export type RecipeId = 'MOLOTOV' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST' | 'SUPPRESSED_PISTOL' | 'SPIKED_BAT' | 'FLASHLIGHT_SHOTGUN' | RangedRecipeId | ModRecipeId;
 
 /** Simple instant recipes (crates and barricades have their own timed actions). */
 export interface Recipe {
@@ -14,7 +16,7 @@ export interface Recipe {
   bench?: string; skill?: { id: SkillId; level: number }; xp?: number; // workstation, skill gate, XP
 }
 
-export const RECIPES: readonly Recipe[] = [
+const RECIPE_LIST: Recipe[] = [
   {
     id: 'MOLOTOV', name: 'Molotov Cocktail',
     inputs: [{ itemId: 'EmptyBottle', count: 1 }, { itemId: 'Gasoline', count: 1 }, { itemId: 'RippedSheet', count: 1 }],
@@ -52,6 +54,25 @@ export const RECIPES: readonly Recipe[] = [
   },
   ...RANGED_RECIPES,
 ];
+const VANILLA_RECIPES = RECIPE_LIST.length;
+
+/** Every craftable recipe (vanilla first, then mod recipes in load order). */
+export const RECIPES: readonly Recipe[] = RECIPE_LIST;
+
+/** Mod-added recipes only (shown in their own inventory row). */
+export const modRecipes = (): readonly Recipe[] => RECIPE_LIST.slice(VANILLA_RECIPES);
+
+/** Add or replace a recipe by id (mod loader only). */
+export function registerRecipe(r: Recipe): void {
+  const i = RECIPE_LIST.findIndex((it) => it.id === r.id);
+  if (i >= 0) RECIPE_LIST[i] = r;
+  else RECIPE_LIST.push(r);
+}
+
+/** Drop every mod recipe. */
+export function resetRecipes(): void {
+  RECIPE_LIST.length = VANILLA_RECIPES;
+}
 
 export function canCraft(h: Human, r: Recipe): boolean {
   return r.inputs.every((i) => countOf(h.inventory.items, i.itemId) >= i.count);

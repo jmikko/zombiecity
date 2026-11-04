@@ -31,6 +31,8 @@ import { serializeGameState } from './sim/save_load';
 import { saveSim, loadSim, endInfo, continueSurvivor } from './view/game_saves';
 import { downloadReplay } from './view/save_files';
 import { registerServiceWorker } from './view/pwa';
+import { applyInstalledMods } from './view/mods_store';
+import { activeStamps, modsMismatch } from './sim/mods';
 
 /** App entry point: fixed-step Sim -> View loop, input, UI, save slots and the menus. */
 
@@ -56,6 +58,7 @@ class Game {
   replay: ReplayRecorder | null = null;
 
   async boot(): Promise<void> {
+    applyInstalledMods(); // enabled mods register into the item / loot / recipe / zombie registries before any game exists
     const host = document.getElementById('game') as HTMLElement;
     const ui = document.getElementById('ui') as HTMLElement;
     await this.renderer.init(host);
@@ -73,7 +76,8 @@ class Game {
     const replay = (): string | null => downloadReplay(this.sim, this.replay);
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings, replay });
     this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings, replay,
-      survivor: () => { const ok = !!this.sim && continueSurvivor(this.sim); if (ok) this.endShown = false; return ok; } });
+      survivor: () => { const ok = !!this.sim && continueSurvivor(this.sim); if (ok) this.endShown = false; return ok; },
+      modsChanged: () => { if (this.sim?.state.gameOver) this.sim = null; } });
     this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); }, () => this.map.toggle(true), (w) => this.placer.start(w));
     this.ctxMenu = new ContextMenu(ui, { input: this.input, renderer: this.renderer, sim: () => this.sim, bindings: () => this.prefs.bindings, openTrade: (id) => this.inv.showTrade(id), blocked: () => this.menu.open || this.pause.open || this.settings.capturing || this.placer.what !== null }); this.input.onHotkey = (code) => this.ctxMenu.key(code) || this.hotkey(code);
     for (const ev of ['keydown', 'mousedown']) window.addEventListener(ev, () => this.audio.unlock());
@@ -103,6 +107,7 @@ class Game {
   }
 
   start(opts: NewGameOptions): void {
+    applyInstalledMods();
     this.attach(new Simulation(createGameState(opts)), { kind: 'new', options: opts });
   }
 
@@ -144,12 +149,15 @@ class Game {
   }
 
   async loadFrom(slot: SlotId): Promise<boolean> {
+    applyInstalledMods();
     const sim = await loadSim(slot);
     if (typeof sim === 'string') { this.sim?.bus.emit('MESSAGE', { text: sim, tone: 'warn' }); return false; }
     this.attach(sim);
     this.menu.hide();
     this.pause.toggle(false);
     sim.bus.emit('MESSAGE', { text: 'Game loaded.', tone: 'good' });
+    const modWarning = modsMismatch(sim.state.mods, activeStamps());
+    if (modWarning) sim.bus.emit('MESSAGE', { text: modWarning, tone: 'warn' });
     return true;
   }
 

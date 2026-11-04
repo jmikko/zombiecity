@@ -1,7 +1,7 @@
 import type { SimContext } from '../context';
 import type { Human } from '../game_state';
 import type { Recipe } from './crafting';
-import { furnitureDef } from '../../data/furniture_registry';
+import { furnitureByKey, furnitureDef } from '../../data/furniture_registry';
 import { viewLevel } from './actor';
 import { grantXp, skillLevel, type SkillsState } from './skills_tracker';
 
@@ -65,7 +65,10 @@ export function recipeBlocker(ctx: SimContext, h: Human, r: Recipe): string | nu
     const lvl = skillLevel(skillsOf(h), r.skill.id);
     if (lvl < r.skill.level) return `${r.name} needs ${r.skill.id} level ${r.skill.level} (you have ${lvl}).`;
   }
-  if (r.bench && !nearFurniture(ctx, h, r.bench)) return `${r.name} must be made at a reloading bench (build one with a hammer).`;
+  if (r.bench && !nearFurniture(ctx, h, r.bench)) {
+    return r.bench === RELOADING_BENCH ? `${r.name} must be made at a reloading bench (build one with a hammer).`
+      : `${r.name} must be made next to a ${furnitureByKey(r.bench).name.toLowerCase()}.`;
+  }
   return null;
 }
 

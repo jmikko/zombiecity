@@ -5,7 +5,8 @@ import { addItem, removeItem, countOf, type ItemStack } from '../../sim/entities
 import { carriedWeight, carryCapacity } from '../../sim/entities/wearables';
 import { waterSource } from '../../sim/entities/food';
 import { canCook } from '../../sim/entities/utilities';
-import { RECIPES, canCraft, type RecipeId } from '../../sim/entities/crafting';
+import { RECIPES, canCraft, modRecipes, type RecipeId } from '../../sim/entities/crafting';
+import { furnitureByKey } from '../../data/furniture_registry';
 import { RANGED_RECIPES } from '../../sim/entities/ranged_recipes';
 import type { WearSlot } from '../../data/item_types';
 import type { CompanionOrder } from '../../sim/game_state';
@@ -257,7 +258,7 @@ export class InventoryUi {
     const craft = `<h4>Craft</h4><div class="buttons">${btn('crate', `Build crate (Hammer, ${CRATE_PLANKS} planks, ${CRATE_NAILS} nails)`, '', 1, canCrate, 'Pick a spot to build it')}` +
       `${btn('molotov', 'Molotov (bottle + gasoline + rag)', '', 1, !!molotov && canCraft(p, molotov))}` +
       `${btn('campfire', 'Campfire (2 planks + lighter)', '', 1, countOf(inv.items, 'Lighter') > 0 && countOf(inv.items, 'WoodenPlank') >= 2, 'Pick a spot outdoors')}</div>` +
-      `<div class="buttons">${RANGED_RECIPES.map((r) => btn('craft', esc(r.name), r.id, 1, canCraft(p, r), `${r.inputs.map((i) => `${i.count} ${ITEMS.get(i.itemId)?.name ?? i.itemId}`).join(' + ')}${r.bench ? ' · at a reloading bench' : ''}`)).join('')}</div>`;
+      `<div class="buttons">${[...RANGED_RECIPES, ...modRecipes()].map((r) => btn('craft', esc(r.name), r.id, 1, canCraft(p, r), `${r.inputs.map((i) => `${i.count} ${ITEMS.get(i.itemId)?.name ?? i.itemId}`).join(' + ')}${r.bench ? ` · at a ${furnitureByKey(r.bench).name.toLowerCase()}` : ''}`)).join('')}</div>`;
     const holding = p.equipped ? ` <span class="dim">(holding ${esc(ITEMS.get(p.equipped)?.name ?? '')})</span>` : '';
     const build = `<h4>Build</h4><div class="buttons">${Object.values(STRUCTURES).map((d) => {
       const why = structureShortfall(p, d.id);

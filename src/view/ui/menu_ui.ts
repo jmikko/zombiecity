@@ -6,6 +6,8 @@ import { listSaves, deleteSave, loadRecords, SLOT_NAMES, type SlotId } from '../
 import type { SettingsForm } from './settings_ui';
 import { el, esc, onAction } from './dom';
 import { exportSlot, importSaveFile } from '../save_files';
+import { renderMods, modAction } from './mods_ui';
+import { installedMods } from '../mods_store';
 
 /** Title screen, new-game setup, load / settings / records screens and the end-of-run screen. */
 
@@ -17,6 +19,8 @@ export interface MenuHooks {
   replay?(): string | null;
   /** Sandbox: continue as a new survivor in the same world; true when it worked. */
   survivor?(): boolean;
+  /** The installed / enabled mods changed (the registries were re-applied). */
+  modsChanged?(): void;
 }
 
 export interface EndInfo {
@@ -61,7 +65,9 @@ export class MenuUi {
         case 'end-replay': { const err = this.hooks.replay?.() ?? null; const n = this.root.querySelector('.end-note'); if (n) n.textContent = err ?? 'Replay downloaded.'; return; }
         case 'continue': void this.continueLatest(); return;
         case 'survivor': if (this.hooks.survivor?.()) this.hide(); return;
+        case 'mods': this.showMods(); return;
         default:
+          if (action.startsWith('mod-')) void modAction(action, data).then((r) => { if (r) { this.hooks.modsChanged?.(); this.showMods(...r); } });
       }
     });
   }
@@ -75,6 +81,7 @@ export class MenuUi {
     if (defaults) this.defaults = defaults;
     const saves = await listSaves();
     const latest = saves.filter((s) => s.savedAt > 0).sort((a, b) => b.savedAt - a.savedAt)[0];
+    const mods = installedMods().filter((m) => m.enabled).length;
     this.card(`<h1>ZOMBIE CITY</h1><div class="dim">An isometric survival simulation. This is how you died.</div>
       <div class="menu-buttons">
         ${latest ? `<button class="primary" data-action="continue">Continue <span class="dim small">${esc(SLOT_NAMES[latest.slot])} · ${esc(latest.when)}</span></button>` : ''}
@@ -82,6 +89,7 @@ export class MenuUi {
         <button data-action="tutorial">Tutorial & Audio Training</button>
         <button data-action="load-screen">Load game</button>
         <button data-action="settings">Settings</button>
+        <button data-action="mods">Mods${mods ? ` <span class="dim small">${mods} enabled</span>` : ''}</button>
         <button data-action="records">Records</button>
       </div>`);
   }
@@ -141,6 +149,10 @@ export class MenuUi {
       this.hooks.settings.attach(this.root, draw);
     };
     draw();
+  }
+
+  showMods(note = '', errors: string[] = []): void {
+    this.card(renderMods(note, errors), true);
   }
 
   private showRecords(): void {

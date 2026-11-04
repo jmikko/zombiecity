@@ -101,3 +101,26 @@ export const ZOMBIE_TYPES = Object.keys(ZOMBIES) as ZombieType[];
 
 /** Seconds a shove / hit knockdown keeps a zombie on the ground. */
 export const KNOCKDOWN_TIME = 2.5;
+
+/** Numeric zombie stats a mod may override (tiles, seconds and multipliers as above). */
+export const ZOMBIE_TUNABLES = [
+  'speed', 'wanderSpeed', 'hp', 'hearing', 'sightRange', 'sightConeDeg',
+  'attackInterval', 'damageMult', 'barricadeMult',
+] as const;
+export type ZombieTunable = typeof ZOMBIE_TUNABLES[number];
+
+/** Vanilla copies captured before any mod ran. */
+const PRISTINE_ZOMBIES: Record<ZombieType, ZombieDef> = Object.fromEntries(
+  ZOMBIE_TYPES.map((t) => [t, { ...ZOMBIES[t] }]),
+) as Record<ZombieType, ZombieDef>;
+
+/** Overwrite tunable stats in place (other modules keep their ZOMBIES[type] references). Mod loader only. */
+export function tuneZombie(type: ZombieType, stats: Partial<Record<ZombieTunable, number>>): void {
+  const d = ZOMBIES[type] as unknown as Record<ZombieTunable, number>;
+  for (const k of ZOMBIE_TUNABLES) { const v = stats[k]; if (v !== undefined) d[k] = v; }
+}
+
+/** Restore every zombie archetype to vanilla. */
+export function resetZombies(): void {
+  for (const t of ZOMBIE_TYPES) Object.assign(ZOMBIES[t], PRISTINE_ZOMBIES[t]);
+}

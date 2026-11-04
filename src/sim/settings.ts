@@ -2,6 +2,7 @@
  * New-game settings chosen on the menu and stored in the GameState: game mode,
  * difficulty preset, custom sandbox options and the living-world flag.
  */
+import { DIFFICULTY_MULTS, difficultyTweaked } from './mods/tweaks';
 
 export type GameMode = 'SANDBOX' | 'CAMPAIGN' | 'DAILY_CHALLENGE';
 export type DifficultyId = 'CASUAL' | 'SURVIVOR' | 'NIGHTMARE';
@@ -54,13 +55,18 @@ export interface GameSettings {
 export const DEFAULT_SETTINGS: GameSettings = { mode: 'SANDBOX', difficulty: 'SURVIVOR', livingWorld: true };
 
 export function difficultyOf(s: GameSettings | undefined): Difficulty {
-  const base = DIFFICULTIES[s?.difficulty ?? 'SURVIVOR'] ?? DIFFICULTIES.SURVIVOR;
-  if (!s?.custom) return base;
+  const preset = DIFFICULTIES[s?.difficulty ?? 'SURVIVOR'] ?? DIFFICULTIES.SURVIVOR;
+  const base = s?.custom ? {
+    ...preset,
+    zombieDensity: s.custom.zombieDensity ?? preset.zombieDensity,
+    lootMult: s.custom.lootRarity ?? preset.lootMult,
+    hordeMult: s.custom.hordeFrequency ?? preset.hordeMult,
+  } : preset;
+  if (!difficultyTweaked()) return base;
+  const m = DIFFICULTY_MULTS;
   return {
-    ...base,
-    zombieDensity: s.custom.zombieDensity ?? base.zombieDensity,
-    lootMult: s.custom.lootRarity ?? base.lootMult,
-    hordeMult: s.custom.hordeFrequency ?? base.hordeMult,
+    ...base, zombieDensity: base.zombieDensity * m.zombieDensity, lootMult: base.lootMult * m.lootMult, hordeMult: base.hordeMult * m.hordeMult,
+    hungerMult: base.hungerMult * m.hungerMult, infectionMult: base.infectionMult * m.infectionMult, damageTakenMult: base.damageTakenMult * m.damageTakenMult,
   };
 }
 

@@ -111,20 +111,52 @@ const items: ItemDef[] = [
   { id: 'Cigarettes', name: 'Cigarettes', category: 'MISC', weight: 0.1, value: 5, stackable: true, stressRelief: 20, description: 'Relieves stress (-20), but terrible for your lungs.' },
 ];
 
-export const ITEMS: ReadonlyMap<string, ItemDef> = new Map([
+const ITEM_MAP = new Map<string, ItemDef>([
   ...items, ...GEAR_ITEMS, ...COUNTY_ITEMS, ...BOOK_ITEMS,
   ...GUN_ITEMS, ...BLUNT_ITEMS, ...EDGED_ITEMS, ...SPECIAL_ITEMS, ...MEDICINE_ITEMS, ...ROAD_ITEMS,
   ...SURVIVAL_ITEMS, ...RANGED_ITEMS, ...WORLD_ITEMS,
 ].map((i) => [i.id, i]));
 
+/** Read-only view of the item registry (vanilla + applied mods). */
+export const ITEMS: ReadonlyMap<string, ItemDef> = ITEM_MAP;
+/** The vanilla items, captured before any mod touched the registry. */
+const PRISTINE_ITEMS: ReadonlyMap<string, ItemDef> = new Map(ITEM_MAP);
+let revision = 0;
+
+/** Was this id part of the vanilla game? */
+export const isVanillaItem = (id: string): boolean => PRISTINE_ITEMS.has(id);
+/** Bumped on every registry change, so lazily derived caches can rebuild. */
+export const itemsRevision = (): number => revision;
+
+/** Add or replace an item definition (mod loader only; definitions are never mutated in place). */
+export function registerItem(def: ItemDef): void {
+  ITEM_MAP.set(def.id, def);
+  revision++;
+}
+
+/** Restore the vanilla registry (same entries, same order). */
+export function resetItems(): void {
+  ITEM_MAP.clear();
+  for (const [id, d] of PRISTINE_ITEMS) ITEM_MAP.set(id, d);
+  revision++;
+}
+
 export const FISTS: WeaponStats = {
   kind: 'UNARMED', damage: 0.35, range: 0.85, arcDeg: 70, swingTime: 0.55, maxHits: 1, knockdown: 0.1, soundRadius: 6,
 };
 
+const MISSING = new Map<string, ItemDef>();
+
+/** Definition of an item; ids no registry knows (a save from a mod that is no longer active) get an inert placeholder. */
 export function itemDef(id: string): ItemDef {
   const d = ITEMS.get(id);
-  if (!d) throw new Error(`Unknown item ${id}`);
-  return d;
+  if (d) return d;
+  let m = MISSING.get(id);
+  if (!m) {
+    m = { id, name: `Missing item (${id})`, category: 'MISC', weight: 0, value: 0, stackable: true, description: 'Added by a mod that is not active.' };
+    MISSING.set(id, m);
+  }
+  return m;
 }
 
 export function weaponOf(itemId: string | null): WeaponStats {

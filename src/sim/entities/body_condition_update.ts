@@ -4,7 +4,7 @@ import type { SimContext } from '../context';
 import { message } from '../context';
 import type { Human, PlayerState } from '../game_state';
 import type { ItemDef } from '../../data/item_types';
-import { ITEMS } from '../../data/items_registry';
+import { ITEMS, itemsRevision } from '../../data/items_registry';
 import { XP_THRESHOLDS, occupationById } from '../../data/skills_registry';
 import { difficultyOf } from '../settings';
 import { maxEndurance } from './survival_vitals';
@@ -35,8 +35,10 @@ const FATIGUE_PER_GAME_SEC = 1 / 600;
 const THIRST_PER_GAME_SEC = 1 / 900;
 
 let cookedIds: Set<string> | null = null;
+let cookedRev = -1;
 function isCooked(def: ItemDef): boolean {
-  if (!cookedIds) {
+  if (!cookedIds || cookedRev !== itemsRevision()) {
+    cookedRev = itemsRevision();
     cookedIds = new Set();
     for (const d of ITEMS.values()) if (d.cookInto) cookedIds.add(d.cookInto);
   }
