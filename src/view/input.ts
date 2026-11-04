@@ -21,6 +21,9 @@ export class InputController {
   private lmbPressed = false;
   private lmbHeld = false;
   private lmbWhileAiming = false;
+  private rmbDown: { t: number; x: number; y: number } | null = null;
+  /** A short right click (press + release < 180 ms, no travel): the context menu, not aiming. */
+  onRightClick: () => void = () => undefined;
   private pending: UiCommand[] = [];
   sneakToggle = false;
   viewAngle: ViewAngle = 0;
@@ -54,15 +57,21 @@ export class InputController {
         if (e.button === 2) this.placeCancel = true;
         return;
       }
-      if (e.button === 2) this.rmb = true;
+      if (e.button === 2) { this.rmb = true; this.rmbDown = { t: performance.now(), x: e.clientX, y: e.clientY }; }
       if (e.button === 0) {
+        this.rmbDown = null;
         this.lmbPressed = true;
         this.lmbHeld = true;
         this.lmbWhileAiming = this.rmb;
       }
     });
     window.addEventListener('mouseup', (e) => {
-      if (e.button === 2) this.rmb = false;
+      if (e.button === 2) {
+        const d = this.rmbDown;
+        this.rmb = false;
+        this.rmbDown = null;
+        if (d && performance.now() - d.t < 180 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) this.onRightClick();
+      }
       if (e.button === 0) this.lmbHeld = false;
     });
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.onWheel(e.deltaY); }, { passive: false });
@@ -87,6 +96,11 @@ export class InputController {
   /** Queue a UI command for the next tick. */
   command(cmd: UiCommand): void {
     this.pending.push(cmd);
+  }
+
+  /** Press a bound action key for the next tick (context-menu choices). */
+  press(a: ActionId): void {
+    this.latched.add(this.bindings[a]);
   }
 
   private held(a: ActionId): boolean {
