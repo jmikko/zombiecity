@@ -59,7 +59,7 @@ export const USE_IDS: readonly string[] = ['Battery', 'Generator', 'EmergencyRad
 
 export function isUsable(itemId: string): boolean {
   const d = ITEMS.get(itemId);
-  return !!(d?.food || d?.medical === 'PAINKILLERS' || d?.repair || d?.stressRelief || USE_IDS.includes(itemId));
+  return !!(d?.food || d?.medical === 'PAINKILLERS' || d?.drug || d?.comfort || d?.repair || d?.stressRelief || USE_IDS.includes(itemId));
 }
 
 export interface PanelAction { action: string; item: string; }

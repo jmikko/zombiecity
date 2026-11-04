@@ -7,6 +7,7 @@ import { isBleeding } from './body_health';
 import { lineOfSight } from '../world/raycast';
 import { furnitureDef } from '../../data/furniture_registry';
 import { dist } from '../../core/vec';
+import { minFatigueToSleep, wakeSoundMult } from './medicine';
 
 /** Sleeping in beds (the only way to shed fatigue) and the battery flashlight. */
 
@@ -36,7 +37,7 @@ function threatsNearby(state: GameState, p: PlayerState): boolean {
 }
 
 export function tryStartSleep(ctx: SimContext, p: PlayerState): boolean {
-  const why = p.vitals.fatigue < MIN_FATIGUE_TO_SLEEP ? "You're not tired enough to sleep."
+  const why = p.vitals.fatigue < minFatigueToSleep(p, MIN_FATIGUE_TO_SLEEP) ? "You're not tired enough to sleep."
     : isBleeding(p.body) ? 'You are bleeding — treat your wounds first.'
     : threatsNearby(ctx.state, p) ? "You can't sleep with zombies this close."
     : p.carrying ? 'Put the furniture down first.' : null;
@@ -70,7 +71,7 @@ export function attachSleepHooks(ctx: SimContext): void {
     const p = ctx.state.player;
     if (!p.sleeping || s.sourceId === p.actor.id) return;
     const floors = Math.abs(s.origin.z - viewLevel(p.actor));
-    const reach = s.radius * WAKE_SOUND_FRACTION * Math.pow(0.6, floors);
+    const reach = s.radius * WAKE_SOUND_FRACTION * wakeSoundMult(p) * Math.pow(0.6, floors);
     if (dist(s.origin.x, s.origin.y, p.actor.pos.x, p.actor.pos.y) <= reach) wake(ctx, p, 'noise');
   });
   ctx.bus.on('WOUND_INFLICTED', (e) => {

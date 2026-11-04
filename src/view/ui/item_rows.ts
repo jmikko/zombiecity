@@ -86,7 +86,7 @@ export function playerItemButtons(p: PlayerState, st: ItemStack, c: ItemContext)
     const lbl = d?.repair ? 'Repair held' : d?.stressRelief ? 'Smoke' : st.itemId === 'Generator' ? 'Set down'
       : st.itemId === 'EmergencyRadio' ? 'Listen' : st.itemId === 'CopperWire' ? 'Lay wire'
       : st.itemId === 'SolarPanel' ? 'Install solar' : st.itemId === 'PipeWrench' ? 'Plumb sink'
-      : st.itemId === 'Trowel' ? 'Till soil' : 'Use';
+      : st.itemId === 'Trowel' ? 'Till soil' : d?.drug || d?.medical ? 'Take' : 'Use';
     out.push(btn('use', lbl, st.itemId));
   }
   if (st.itemId === 'EmptyBottle') out.push(btn('fill', 'Fill', st.itemId, 1, c.toilet, c.toilet ? '' : 'Stand by a sink, toilet, rain barrel or open water'));

@@ -9,6 +9,7 @@ import { ITEMS } from '../../data/items_registry';
 import { conditionBar } from './item_rows';
 import { el, esc, setHtml, onAction, bar } from './dom';
 import { REGION_METADATA, renderMannequinSvg } from './body_silhouette';
+import { woundInfectionTags, medicineSection } from './medicine_view';
 
 /** H: anatomical inspection & field medical treatment workstation. */
 
@@ -27,6 +28,7 @@ function describeWound(w: Wound): string {
   else if (w.type === 'FRACTURE') tags.push('<span class="badge bad">Needs Splint</span>');
   if (w.isDisinfected) tags.push('<span class="badge good">🧪 Sterilized</span>');
   if (w.causesZombieInfection) tags.push('<span class="badge bad blink">☣ Biohazard</span>');
+  tags.push(...woundInfectionTags(w));
 
   const h = Math.max(0, w.healRemaining / 3600);
   const typeName = w.type.replace('_', ' ').toLowerCase();
@@ -65,6 +67,7 @@ export class BodyDiagramUi {
       if (action === 'select') this.selected = data.region as BodyRegionId;
       if (action === 'treat') this.send({ type: 'MEDICAL', action: data.kind as MedicalAction, region: this.selected });
       if (action === 'use-painkillers') this.send({ type: 'USE', itemId: 'Painkillers' });
+      if (action === 'use-med' && data.item) this.send({ type: 'USE', itemId: data.item });
       if (action === 'cycle-prev') this.cycle(-1);
       if (action === 'cycle-next') this.cycle(1);
       if (action === 'close') this.root.classList.remove('open');
@@ -223,6 +226,8 @@ export class BodyDiagramUi {
             </div>
             ${busy}
           </div>
+
+          ${medicineSection(p)}
 
           <div class="penalties-card">
             <div class="pen-stat"><span>Melee Swing:</span> <b>×${meleeSpeedMult(body).toFixed(2)}</b></div>

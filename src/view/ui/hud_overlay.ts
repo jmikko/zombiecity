@@ -3,6 +3,8 @@ import { formatTime, ambientLight } from '../../core/clock';
 import { ITEMS, weaponOf } from '../../data/items_registry';
 import { isBleeding, totalBleed } from '../../sim/entities/body_health';
 import { moodles } from '../../sim/entities/survival_vitals';
+import { conditionMoodles } from '../../sim/entities/body_condition';
+const BAD_MOODLES = new Set(['Bleeding', 'Agony', 'Fever', 'Depressed', 'Emaciated', 'Septic Fever']);
 import { countOf, IMMOBILE_LOAD_RATIO } from '../../sim/entities/inventory';
 import { carriedWeight, carryCapacity } from '../../sim/entities/wearables';
 import { skillLevel } from '../../sim/entities/skills_tracker';
@@ -60,7 +62,7 @@ export class HudOverlay {
       bar('Thirst', v.thirst, 100, '#3c8ad6', true),
       bar('Fatigue', v.fatigue, 100, '#7a6ab8', true),
       bar('Pain', v.pain, 100, '#d65a8a', true),
-      `<div class="moodles">${moodles(v, bleeding).map((m) => `<span class="moodle${m === 'Bleeding' || m === 'Agony' || m === 'Fever' ? ' bad' : ''}">${esc(m)}</span>`).join('')}</div>`,
+      `<div class="moodles">${[...moodles(v, bleeding), ...conditionMoodles(p)].map((m) => `<span class="moodle${BAD_MOODLES.has(m) ? ' bad' : ''}">${esc(m)}</span>`).join('')}</div>`,
       bleeding ? `<div class="warn">Bleeding ${totalBleed(p.body).toFixed(2)} HP/s — press H</div>` : '',
     ].join(''));
     const amb = ambientLight(s.clock);

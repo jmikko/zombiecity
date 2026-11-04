@@ -1,4 +1,4 @@
-import type { Wound, WoundType } from '../core/types';
+import type { WoundType } from '../core/types';
 import type { SimContext } from './context';
 import type { GameState, PlayerState } from './game_state';
 import { REGION_NAMES, totalBleed } from './entities/body_health';
@@ -56,9 +56,6 @@ const THRESHOLDS: Threshold[] = [
 /** Latched bit for "infected" (after the thresholds). */
 const INFECTED_BIT = 1 << THRESHOLDS.length;
 
-/** Transient per-Simulation bookkeeping: which wound objects were already logged. */
-const trackers = new WeakMap<SimContext, WeakSet<Wound>>();
-
 function logOf(state: GameState): RunLog {
   return (state.runLog ??= { entries: [], flags: 0 });
 }
@@ -76,19 +73,12 @@ export function recentRunLog(state: GameState, n = 10): RunLogEntry[] {
   return state.runLog ? state.runLog.entries.slice(-n) : [];
 }
 
-function markAll(seen: WeakSet<Wound>, p: PlayerState): void {
-  for (const r of p.body.regions) for (const w of r.wounds) seen.add(w);
-}
-
 function setFlag(state: GameState, bit: number, on: boolean): void {
   const log = logOf(state);
   log.flags = on ? log.flags | bit : log.flags & ~bit;
 }
 
 export function attachRunLog(ctx: SimContext): void {
-  const seen = new WeakSet<Wound>();
-  trackers.set(ctx, seen);
-  markAll(seen, ctx.state.player);
   const isPlayer = (id: number): boolean => id === ctx.state.player.actor.id;
 
   ctx.bus.on('WOUND_INFLICTED', (e) => {
@@ -96,7 +86,7 @@ export function attachRunLog(ctx: SimContext): void {
     const s = ctx.state;
     const wounds = s.player.body.regions.find((r) => r.id === e.region)?.wounds;
     const w = wounds?.[wounds.length - 1];
-    if (w) seen.add(w);
+    if (w) w.logged = true;
     const where = REGION_NAMES[e.region].toLowerCase();
     pushRunLog(s, e.type === 'BITE' ? 'BITE' : 'WOUND', `${WOUND_LABEL[e.type]} on the ${where}${e.source ? ` (${e.source})` : ''}`);
     if (e.infectious && !((s.runLog?.flags ?? 0) & INFECTED_BIT)) {
@@ -129,14 +119,12 @@ export function updateRunLog(ctx: SimContext): void {
   const s = ctx.state;
   const p = s.player;
   if (p.actor.dead && s.runLog?.entries.at(-1)?.kind === 'DEATH') return;
-  const seen = trackers.get(ctx);
-  if (seen) {
-    for (const r of p.body.regions) {
-      for (const w of r.wounds) {
-        if (seen.has(w)) continue;
-        seen.add(w);
-        pushRunLog(s, w.type === 'BITE' ? 'BITE' : 'WOUND', `${WOUND_LABEL[w.type]} on the ${REGION_NAMES[r.id].toLowerCase()}`);
-      }
+  // The "already logged" mark lives on the saved wound, so a loaded game logs exactly like the original run.
+  for (const r of p.body.regions) {
+    for (const w of r.wounds) {
+      if (w.logged) continue;
+      w.logged = true;
+      pushRunLog(s, w.type === 'BITE' ? 'BITE' : 'WOUND', `${WOUND_LABEL[w.type]} on the ${REGION_NAMES[r.id].toLowerCase()}`);
     }
   }
   const flags = s.runLog?.flags ?? 0;

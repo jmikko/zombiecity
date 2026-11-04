@@ -7,6 +7,7 @@ import { normalize } from '../../core/vec';
 import { faceToward, viewLevel } from './actor';
 import { moveActor } from './movement';
 import { canSprint, moveSpeedMult } from './body_health';
+import { sprintMultOf } from './body_condition';
 import { humanEncumbranceMult, humanLoadRatio } from './wearables';
 import { skillLevel, traitMult, type SkillsState } from './skills_tracker';
 import { applyUiCommand } from './ui_commands';
@@ -51,6 +52,7 @@ export function humanMoveSpeed(h: Human, stance: Stance): number {
   let v = stanceSpeed(stance) * moveSpeedMult(h.body) * humanEncumbranceMult(h, skillLevel(s, 'Strength'));
   if ('carrying' in h && (h as PlayerState).carrying) v *= CARRY_SPEED_MULT;
   if (h.vitals.endurance < 10 && stance !== 'SPRINT') v *= 0.8;
+  if (stance === 'SPRINT') v *= sprintMultOf(h);
   return v;
 }
 

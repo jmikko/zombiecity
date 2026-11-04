@@ -10,6 +10,7 @@ export interface SkillsState {
   occupation: string;
   traits: string[];
   readBooks?: string[];
+  moodXpMult?: number;   // < 1 while unhappy (set by body_condition_update)
 }
 
 export function createSkills(occupationId: string, traits: string[] = []): SkillsState {
@@ -54,7 +55,7 @@ export function xpMultiplier(s: SkillsState, id: SkillId): number {
       }
     }
   }
-  return occMult * trait * bookMult;
+  return occMult * trait * bookMult * (s.moodXpMult ?? 1);
 }
 
 /** Grant XP; returns the new level if this crossed a threshold, else null. */

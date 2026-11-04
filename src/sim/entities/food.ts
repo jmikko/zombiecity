@@ -13,6 +13,7 @@ import { consumeFood } from './survival_vitals';
 import { inflictWound } from './body_health';
 import { startAction } from './actions';
 import { viewLevel } from './actor';
+import { noteMeal } from './body_condition_update';
 
 /** Spoilage, can openers, cooking on stoves and refilling bottles. */
 
@@ -58,6 +59,7 @@ export function eatItem(ctx: SimContext, h: Human, itemId: string): boolean {
   const fresh = freshness(piece, ctx.state.clock.totalSeconds);
   const mult = fresh === 'STALE' ? 0.6 : fresh === 'ROTTEN' ? 0.3 : 1;
   consumeFood(h.vitals, { hunger: def.food.hunger * mult, thirst: def.food.thirst * mult });
+  noteMeal(ctx, h, def, fresh, mult);
   let sick = 0;
   if (fresh === 'ROTTEN') sick = 45;
   else if (fresh === 'STALE' && ctx.state.rng.chance(0.15)) sick = 20;
