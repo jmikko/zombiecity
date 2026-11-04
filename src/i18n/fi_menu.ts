@@ -1,7 +1,6 @@
 /** Suomi: valikot, tallennukset, asetukset, saavutettavuus, modit, loppuruutu. */
 export const FI_MENU: Record<string, string> = {
   'common.back': 'Takaisin',
-  'common.close': 'Sulje',
   'common.downloadReplay': 'Lataa uusinta',
   'common.replayDownloaded': 'Uusinta ladattu.',
 

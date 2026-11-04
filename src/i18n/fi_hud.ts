@@ -111,6 +111,18 @@ export const FI_HUD: Record<string, string> = {
   'hint.power': 'Sähköverkko on kaatunut. Jääkaapit lämpenevät ja liedet lakkaavat toimimasta. Aggregaatit (rautakaupat, maatilat, tehtaat) tuovat virran takaisin.',
   'hint.radio': 'Sinulla on hätäradio. Käytä sitä tavaroista aamunkoitteessa (06.00–09.00) kuullaksesi lähetyksen.',
 
+  'photo.help': '<b>VALOKUVAUSTILA</b> · WASD panoroi (Vaihto nopeasti) · rulla zoomaa · Q/E kääntää · F4 sää · G sävy: {grade} · V vinjetti ja rae: {fx} · Enter tallentaa PNG:n · H piilottaa ohjeen · Esc poistuu',
+  'photo.on': 'päällä',
+  'photo.off': 'pois',
+  'photo.saved': 'Tallennettu {name}',
+  'photo.failed': 'Kuvakaappaus epäonnistui: {err}',
+
+  'place.point': 'osoita paikkaa',
+  'place.cancel': 'oikea klikkaus / Esc: peruuta',
+  'place.click': 'klikkaa paikkaa ulottuvillasi',
+  'place.ok': 'Sopii tähän',
+  'place.okPowers': 'Sopii tähän: antaa virtaa rakennukselle (koko rakennukselle)',
+
   'ctx.nothing': 'Ei tekemistä tässä',
   'ctx.more': 'Oikea: lisää',
   'ctx.notPossible': 'ei enää mahdollista',

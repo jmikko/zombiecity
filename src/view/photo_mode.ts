@@ -3,6 +3,7 @@ import type { Simulation } from '../sim/sim_loop';
 import { voidColor } from './lighting_mask';
 import type { IsoRenderer } from './iso_renderer';
 import type { Prefs } from './prefs';
+import { t } from '../i18n';
 import { clampToRadius, gradeMatrix, nextGrade, panDirection, photoFilename, GRADE_NAMES, type GradeId } from './photo_math';
 
 /**
@@ -142,9 +143,9 @@ export class PhotoMode {
     const name = photoFilename(new Date());
     try {
       app.renderer.extract.download({ target: app.stage, frame: new Rectangle(0, 0, app.screen.width, app.screen.height), clearColor: voidColor(), filename: name });
-      this.flash = `Saved ${name}`;
+      this.flash = t('photo.saved', { name });
     } catch (err) {
-      this.flash = `Screenshot failed: ${String(err)}`;
+      this.flash = t('photo.failed', { err: String(err) });
     }
     this.flashTimer = 3;
   }
@@ -162,7 +163,7 @@ export class PhotoMode {
     const flash = this.flash ? `<div style="color:#9cf0b0">${this.flash}</div>` : '';
     this.hint.style.display = this.help || this.flash ? '' : 'none';
     this.hint.innerHTML = this.help
-      ? `<b>PHOTO MODE</b> · WASD pan (Shift fast) · wheel zoom · Q/E rotate · F4 weather · G grade: ${GRADE_NAMES[this.grade]} · V vignette &amp; grain: ${this.fx ? 'on' : 'off'} · Enter save PNG · H hide help · Esc exit${flash}`
+      ? `${t('photo.help', { grade: GRADE_NAMES[this.grade], fx: this.fx ? t('photo.on') : t('photo.off') })}${flash}`
       : flash;
   }
 }

@@ -111,6 +111,18 @@ export const EN_HUD: Record<string, string> = {
   'hint.power': 'The grid is down. Fridges warm up and stoves stop working. Generators (hardware stores, farms, factories) bring power back.',
   'hint.radio': 'You have the emergency radio. Use it from the inventory at dawn (06:00–09:00) to hear the broadcast.',
 
+  'photo.help': '<b>PHOTO MODE</b> · WASD pan (Shift fast) · wheel zoom · Q/E rotate · F4 weather · G grade: {grade} · V vignette &amp; grain: {fx} · Enter save PNG · H hide help · Esc exit',
+  'photo.on': 'on',
+  'photo.off': 'off',
+  'photo.saved': 'Saved {name}',
+  'photo.failed': 'Screenshot failed: {err}',
+
+  'place.point': 'point at a spot',
+  'place.cancel': 'right-click / Esc: cancel',
+  'place.click': 'click a spot within reach',
+  'place.ok': 'OK here',
+  'place.okPowers': 'OK here: powers a building (all of it)',
+
   'ctx.nothing': 'Nothing to do here',
   'ctx.more': 'RMB: more',
   'ctx.notPossible': 'not possible any more',

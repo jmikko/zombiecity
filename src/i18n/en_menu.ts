@@ -1,7 +1,6 @@
 /** English UI strings: title / pause menus, saves, settings, accessibility, mods, end screen. */
 export const EN_MENU: Record<string, string> = {
   'common.back': 'Back',
-  'common.close': 'Close',
   'common.downloadReplay': 'Download replay',
   'common.replayDownloaded': 'Replay downloaded.',
 

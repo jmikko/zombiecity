@@ -129,7 +129,8 @@ describe('string tables', () => {
     const keys = new Set<string>();
     const direct = new Set<string>();
     const prefixes: string[] = [];
-    for (const f of files(ROOT)) {
+    // The string tables themselves list every key, so they never count as a use.
+    for (const f of files(ROOT).filter((p) => !p.includes(join('src', 'i18n')))) {
       const src = readFileSync(f, 'utf8');
       const u = scanKeyUsage(src);
       u.keys.forEach((k) => keys.add(k));
