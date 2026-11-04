@@ -13,6 +13,9 @@ kbd { background: #2a2c30; border: 1px solid #444; border-radius: 3px; padding: 
 .dim { color: var(--dim); } .small { font-size: 11px; } .bad { color: var(--bad); } .warnc { color: var(--warn); }
 .panel-glass { background: linear-gradient(145deg, rgba(18, 22, 28, 0.92) 0%, rgba(10, 12, 16, 0.95) 100%); border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 10px; padding: 10px 13px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65); backdrop-filter: blur(6px); }
 .hud-vitals { position: absolute; top: 12px; left: 12px; width: 250px; }
+.hud-face { position: absolute; top: 12px; left: 270px; width: 66px; padding: 5px 4px 4px; text-align: center; }
+.hud-face-img { display: block; margin: 0 auto; }
+.hud-face-cap { font-size: 10px; line-height: 1.15; color: var(--dim); margin-top: 2px; }
 .bar { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
 .bar-label { width: 70px; font-size: 11px; color: var(--dim); }
 .bar-track { flex: 1; height: 9px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 5px; overflow: hidden; }

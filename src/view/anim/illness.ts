@@ -134,6 +134,26 @@ export function isHealthyLook(il: IllnessLook): boolean {
   return il.pallor === 0 && il.castAmount === 0 && faceCode(il) === 0 && veinCode(il) === 0 && il.twitch === 0 && il.retch === 0 && il.slump === 0;
 }
 
+/** The HUD portrait's caption (`face.<id>`): the most telling sign wins. */
+export type FaceLabel = 'healthy' | 'unwell' | 'pale' | 'ashen' | 'turning' | 'feverish' | 'nauseous' | 'cold' | 'tired';
+
+export function faceLabel(il: IllnessLook): FaceLabel {
+  if (il.stage >= 4) return 'turning';
+  if (il.stage === 3) return 'ashen';
+  if (il.flush > 0) return 'feverish';
+  if (il.stage === 2) return 'pale';
+  if (il.retch > 0) return 'nauseous';
+  if (il.blueLips) return 'cold';
+  if (il.slump > 0) return 'tired';
+  return isHealthyLook(il) ? 'healthy' : 'unwell';
+}
+
+/** Quantised look (+ base skin) for the HUD portrait: redraw only when this changes. */
+export function portraitKey(il: IllnessLook, skin: number): string {
+  const cast = Math.round(il.castAmount * 24);
+  return `${skin}|${Math.round(il.pallor * 24)}|${cast > 0 ? il.cast : 0}|${cast}|${faceCode(il)}|${veinCode(il)}|${Math.round(il.slump * 4)}|${il.retch > 0 ? 1 : 0}|${il.stage}`;
+}
+
 /** Luminance (0..255) of a 0xRRGGBB colour. */
 export function luminance(c: number): number {
   return 0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255);

@@ -97,6 +97,10 @@ export const EN_HUD: Record<string, string> = {
   'moodle.Septic Fever': 'Septic Fever', 'moodle.Unhappy': 'Unhappy', 'moodle.Emaciated': 'Emaciated', 'moodle.Underweight': 'Underweight',
   'moodle.Overweight': 'Overweight', 'moodle.Normal': 'Normal',
 
+  'face.title': 'How you look — {state}',
+  'face.healthy': 'Healthy', 'face.unwell': 'Unwell', 'face.pale': 'Pale', 'face.ashen': 'Ashen, clammy', 'face.turning': 'Grey, twitching',
+  'face.feverish': 'Flushed, sweaty', 'face.nauseous': 'Green, retching', 'face.cold': 'Blue-lipped', 'face.tired': 'Drooping',
+
   'hint.tag': 'Tip',
   'hint.move': '{up}{left}{down}{right} to move, the mouse to look around. {sprint} sprints, {sneak} sneaks.',
   'hint.search': 'Press {interact} to search containers and open doors. Searching takes a moment and makes a little noise.',

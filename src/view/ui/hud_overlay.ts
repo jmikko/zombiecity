@@ -24,6 +24,7 @@ import { campaignObjective } from '../../sim/campaign';
 import { vehicleNear } from '../../sim/entities/vehicle';
 import { VEHICLES } from '../../data/vehicles_registry';
 import { el, esc, setHtml, bar } from './dom';
+import { FacePortrait } from './face_portrait';
 import { t, tOr, itemName, vehicleName, clockText } from '../../i18n';
 
 export class HudOverlay {
@@ -35,6 +36,7 @@ export class HudOverlay {
   private log: HTMLElement;
   private help: HTMLElement;
   private objective: HTMLElement;
+  private face: FacePortrait;
   showHelp = true;
   /** Set while placing something: replaces the action prompts. */
   placingHint = '';
@@ -49,6 +51,7 @@ export class HudOverlay {
     this.log = el('div', 'hud-log', this.root);
     this.help = el('div', 'hud-help panel-glass', this.root);
     this.objective = el('div', 'hud-objective', this.root);
+    this.face = new FacePortrait(this.root);
   }
 
   update(sim: Simulation, extra: { debug: boolean; renderer: string; fps: number; paused: boolean; viewAngleName?: string; perf?: string }): void {
@@ -56,6 +59,7 @@ export class HudOverlay {
     const p = s.player;
     const v = p.vitals;
     const bleeding = isBleeding(p.body);
+    this.face.update(p);
     setHtml(this.vitals, [
       bar(t('hud.health'), p.body.health, 100, 'var(--meter-health, #c84a3c)'),
       bar(t('hud.endurance'), v.endurance, 100, 'var(--meter-endurance, #d6b13c)'),
