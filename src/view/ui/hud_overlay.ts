@@ -3,6 +3,8 @@ import { formatTime, ambientLight } from '../../core/clock';
 import { ITEMS, weaponOf } from '../../data/items_registry';
 import { isBleeding, totalBleed } from '../../sim/entities/body_health';
 import { moodles } from '../../sim/entities/survival_vitals';
+import { conditionMoodles } from '../../sim/entities/body_condition';
+const BAD_MOODLES = new Set(['Bleeding', 'Agony', 'Fever', 'Depressed', 'Emaciated', 'Septic Fever']);
 import { countOf, IMMOBILE_LOAD_RATIO } from '../../sim/entities/inventory';
 import { carriedWeight, carryCapacity } from '../../sim/entities/wearables';
 import { skillLevel } from '../../sim/entities/skills_tracker';
@@ -54,13 +56,13 @@ export class HudOverlay {
     const v = p.vitals;
     const bleeding = isBleeding(p.body);
     setHtml(this.vitals, [
-      bar('Health', p.body.health, 100, '#c84a3c'),
-      bar('Endurance', v.endurance, 100, '#d6b13c'),
-      bar('Hunger', v.hunger, 100, '#a8703a', true),
-      bar('Thirst', v.thirst, 100, '#3c8ad6', true),
-      bar('Fatigue', v.fatigue, 100, '#7a6ab8', true),
-      bar('Pain', v.pain, 100, '#d65a8a', true),
-      `<div class="moodles">${moodles(v, bleeding).map((m) => `<span class="moodle${m === 'Bleeding' || m === 'Agony' || m === 'Fever' ? ' bad' : ''}">${esc(m)}</span>`).join('')}</div>`,
+      bar('Health', p.body.health, 100, 'var(--meter-health, #c84a3c)'),
+      bar('Endurance', v.endurance, 100, 'var(--meter-endurance, #d6b13c)'),
+      bar('Hunger', v.hunger, 100, 'var(--meter-hunger, #a8703a)', true),
+      bar('Thirst', v.thirst, 100, 'var(--meter-thirst, #3c8ad6)', true),
+      bar('Fatigue', v.fatigue, 100, 'var(--meter-fatigue, #7a6ab8)', true),
+      bar('Pain', v.pain, 100, 'var(--meter-pain, #d65a8a)', true),
+      `<div class="moodles">${[...moodles(v, bleeding), ...conditionMoodles(p)].map((m) => `<span class="moodle${BAD_MOODLES.has(m) ? ' bad' : ''}">${esc(m)}</span>`).join('')}</div>`,
       bleeding ? `<div class="warn">Bleeding ${totalBleed(p.body).toFixed(2)} HP/s — press H</div>` : '',
     ].join(''));
     const amb = ambientLight(s.clock);
@@ -80,7 +82,7 @@ export class HudOverlay {
     const held = equippedStack(p);
     const cond = held ? conditionFraction(held) : null;
     const condLine = cond === null ? '' : `<div class="weapon-cond"><span class="dim">condition</span>${conditionBar(cond)}${cond <= CRITICAL_CONDITION ? ' <span class="bad">about to break!</span>' : cond <= LOW_CONDITION ? ' <span class="warnc">worn — repair it</span>' : ''}</div>`;
-    const action = p.action ? `<div class="action"><span>${esc(p.action.kind.toLowerCase())}…</span><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (p.action.elapsed / p.action.duration) * 100).toFixed(0)}%;background:#9ad08a"></div></div></div>` : '';
+    const action = p.action ? `<div class="action"><span>${esc(p.action.kind.toLowerCase())}…</span><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (p.action.elapsed / p.action.duration) * 100).toFixed(0)}%;background:var(--meter-action, #9ad08a)"></div></div></div>` : '';
     const light = hasFlashlight(p)
       ? `<div class="clock-sub">🔦 ${p.flashlightOn ? '<b>ON</b>' : 'off'} · ${p.flashlightCharge.toFixed(0)}% <kbd>${esc(this.key('flashlight'))}</kbd></div>` : '';
     const carry = p.carrying ? `<div class="clock-sub warnc">Carrying ${esc(furnitureDef(p.carrying.furnitureId)?.name ?? 'furniture')} — <kbd>${esc(this.key('grab'))}</kbd> put down</div>` : '';

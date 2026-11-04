@@ -123,7 +123,7 @@ export function zombieWoundsHuman(ctx: SimContext, z: ZombieState, victim: Human
     return;
   }
   const w = inflictWound(victim.body, regionId, type, rng, { infectious: true });
-  ctx.bus.emit('WOUND_INFLICTED', { victimId: victim.actor.id, region: regionId, type, infectious: w.causesZombieInfection });
+  ctx.bus.emit('WOUND_INFLICTED', { victimId: victim.actor.id, region: regionId, type, infectious: w.causesZombieInfection, source: def.name });
   if (victim === ctx.state.player) {
     message(ctx, `A ${def.name.toLowerCase()} ${type === 'BITE' ? 'bites' : 'claws'} your ${REGION_NAMES[regionId].toLowerCase()}! (${type.toLowerCase().replace('_', ' ')})`, 'danger');
   }
@@ -168,7 +168,7 @@ export function weaponWoundsHuman(
     const before = victim.body.health;
     inflictWound(victim.body, regionId, type, rng);
     impact -= before - victim.body.health;
-    ctx.bus.emit('WOUND_INFLICTED', { victimId: victim.actor.id, region: regionId, type, infectious: false });
+    ctx.bus.emit('WOUND_INFLICTED', { victimId: victim.actor.id, region: regionId, type, infectious: false, source: attacker.name });
   }
   victim.body.health = Math.max(0, victim.body.health - Math.max(0, impact));
   faceToward(victim.actor, attacker.actor.pos.x, attacker.actor.pos.y);

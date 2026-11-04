@@ -26,6 +26,7 @@ export function renderVehicle(v: VehicleState, p: PlayerState): string {
   const b: string[] = [btn('veh', 'Get in (Z)', 'BOARD', 1, unlocked, unlocked ? 'Drive: W / S accelerate and reverse, A / D steer, V engine, X horn. F or Z to get out (slow down first).' : 'Locked')];
   if (v.keyRequired && !v.hotwired && !has('CarKey')) {
     b.push(btn('veh', 'Hotwire', 'HOTWIRE', 1, skillLevel(p.skills, 'Mechanics') >= 2 && has('Screwdriver'), 'Needs Mechanics 2 and a Screwdriver. A failed try sparks loudly.'));
+    if (!v.windowSmashed) b.push(btn('veh', 'Smash window', 'SMASH', 1, true, 'Opens the doors (not the ignition). Loud, and many cars have an alarm.'));
   }
   b.push(btn('veh', 'Refuel +20 L', 'REFUEL', 1, has('Gasoline') && v.fuel < def.fuelCapacity, 'Pours in one Gasoline Can'));
   b.push(btn('veh', 'Siphon fuel', 'SIPHON', 1, has('SiphonHose') && has('EmptyBottle') && v.fuel >= 1, 'Needs a Fuel Siphon Hose and an Empty Bottle; fills it with gasoline from the tank'));

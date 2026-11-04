@@ -36,6 +36,9 @@ export const WOUND_TABLE: Record<WoundType, { bleed: number; pain: number; heal:
 export const NECK_LACERATION_BLEED = 1.75;
 const SCRATCH_SELF_CLOT = 30 * 60;             // game seconds (30 real seconds)
 const BANDAGE_DIRTY_AFTER = 2 * 3600;          // game seconds
+/** An infected (septic, non-zombie) wound heals at 30 % speed and hurts more. */
+export const INFECTED_HEAL_MULT = 0.3;
+export const INFECTED_PAIN = 15;
 
 export function createBody(): BodyHealth {
   return {
@@ -113,6 +116,7 @@ function healRate(w: Wound): number {
   if (w.isDisinfected) rate *= 1.25;
   if (w.type === 'DEEP_WOUND' && !w.isStitched) rate *= 0.25;
   if (w.type === 'FRACTURE' && !w.isSplinted) rate *= 0.3;
+  if (w.infected) rate *= INFECTED_HEAL_MULT;
   return rate;
 }
 
@@ -120,7 +124,7 @@ export function woundPain(w: Wound): number {
   const t = WOUND_TABLE[w.type];
   const progress = w.healRemaining / t.heal;
   const treated = w.isBandaged || w.isSplinted || w.isStitched ? 0.6 : 1;
-  return w.pain * treated * (0.4 + 0.6 * progress);
+  return w.pain * treated * (0.4 + 0.6 * progress) + (w.infected ? INFECTED_PAIN : 0);
 }
 
 export function totalPain(body: BodyHealth): number {
@@ -130,8 +134,8 @@ export function totalPain(body: BodyHealth): number {
   return Math.min(100, p);
 }
 
-/** Advance bleeding (sim seconds) and healing (game seconds). */
-export function updateBody(body: BodyHealth, dtSim: number, dtGame: number): void {
+/** Advance bleeding (sim seconds) and healing (game seconds); `healMult` scales wound healing (nutrition). */
+export function updateBody(body: BodyHealth, dtSim: number, dtGame: number, healMult = 1): void {
   body.health = Math.max(0, body.health - totalBleed(body) * dtSim);
   if (body.painkillerTimer > 0) body.painkillerTimer = Math.max(0, body.painkillerTimer - dtGame);
   for (const r of body.regions) {
@@ -142,7 +146,7 @@ export function updateBody(body: BodyHealth, dtSim: number, dtGame: number): voi
         w.bandageAge += dtGame;
         if (w.bandageAge > BANDAGE_DIRTY_AFTER) w.bandageDirty = true;
       }
-      w.healRemaining -= dtGame * healRate(w);
+      w.healRemaining -= dtGame * healRate(w) * healMult;
       if (w.healRemaining <= 0) r.wounds.splice(i, 1);
     }
     if (r.wounds.length === 0 && r.hp < 100) r.hp = Math.min(100, r.hp + dtGame * 0.01);

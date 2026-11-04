@@ -86,7 +86,7 @@ export class ActorLayer {
     this.world = s.world;
     this.sun = sun;
     const p = s.player;
-    if (p.inVehicleId === null) {
+    if (p.inVehicleId === null && !p.hiding) {
       this.drawHuman(p, humanLook(p.actor.id, PLAYER_SHIRT, null), lightAt, true, angle);
     }
     for (const n of s.npcs) {

@@ -16,6 +16,8 @@ export class FxLayer {
   readonly decals = new DecalStore();
   readonly shake = new Shake();
   readonly holes = new BulletHoles();
+  /** Accessibility: muzzle-flash brightness multiplier (reduce flashes). */
+  flashScale = 1;
   private tex: FxTextures;
   private parts: SpritePool[];
   private glow: SpritePool[];
@@ -56,7 +58,7 @@ export class FxLayer {
       const pool = flash ? this.glow[z]! : this.parts[z]!;
       const light = flash ? 0xffffff : lightAt(p.x, p.y, z);
       const tint = flash ? PARTICLE_COLORS.FLASH : multiply(PARTICLE_COLORS[p.kind], light);
-      const alpha = p.kind === 'SMOKE' || p.kind === 'DUST' ? fade * 0.55 : p.landed ? fade : Math.min(1, fade * 2);
+      const alpha = flash ? Math.min(1, fade * 2) * this.flashScale : p.kind === 'SMOKE' || p.kind === 'DUST' ? fade * 0.55 : p.landed ? fade : Math.min(1, fade * 2);
       const s = pool.put(this.tex.particle(p.kind), sp.x, sp.y - p.h, tint, alpha, 0);
       pool.shapeLast();
       s.position.set(sp.x, sp.y - p.h);

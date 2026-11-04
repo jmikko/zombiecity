@@ -3,6 +3,7 @@ import type { Simulation } from '../sim/sim_loop';
 import { SeenState } from '../core/types';
 import { poweredNodes, wireLinked, type WireNode } from '../sim/entities/wiring';
 import { worldToRotatedScreen, type ViewAngle } from './view_rotation';
+import { drawEscapeProps } from './escape_layer';
 
 const COPPER = 0xb8733a;
 const LIVE = 0xffc04a;
@@ -23,6 +24,7 @@ export class WireLayer {
     const g = this.g;
     g.clear();
     const s = sim.state;
+    drawEscapeProps(g, sim, viewLvl, angle, this.t);
     const nodes = s.wireNodes ?? [];
     if (nodes.length === 0) return;
     const shown = nodes.map((n) => n.z <= viewLvl && s.world.seen(n.x, n.y, n.z) !== SeenState.UNSEEN);
