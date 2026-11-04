@@ -3,7 +3,8 @@ import { emitSound, message } from '../context';
 import type { Horde } from '../game_state';
 import { allocId } from '../game_state';
 import { HORDE_ATTRACT_RADIUS, type SoundEvent } from '../events';
-import { ZOMBIE_TYPES, ZOMBIES, type ZombieType } from '../../data/zombies_registry';
+import type { ZombieType } from '../../data/zombies_registry';
+import { escalatedZombieType } from '../world/escalation';
 import { isNode } from './pathfinder';
 import { spawnZombie } from '../spawn_entities';
 import { investigate } from './zombie_fsm';
@@ -98,12 +99,9 @@ function activeZombies(ctx: SimContext): number {
   return n;
 }
 
+/** Sandbox sprinter ratio plus the day-5+ escalation share (world/escalation.ts). */
 function pickType(ctx: SimContext): ZombieType {
-  const custom = ctx.state.settings.custom;
-  if (custom?.sprinterRatio !== undefined && ctx.state.rng.chance(custom.sprinterRatio)) {
-    return 'SPRINTER';
-  }
-  return ctx.state.rng.weighted(ZOMBIE_TYPES, (t) => ZOMBIES[t].spawnWeight);
+  return escalatedZombieType(ctx.state);
 }
 
 function materialize(ctx: SimContext, h: Horde): void {

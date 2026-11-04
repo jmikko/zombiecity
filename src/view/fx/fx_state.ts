@@ -78,10 +78,12 @@ export class BulletHoles {
 /** Trauma-based screen shake: offset grows with trauma squared and decays linearly. */
 export class Shake {
   trauma = 0;
+  /** Accessibility: multiplier on added trauma (reduce screen shake). */
+  scale = 1;
   private t = 0;
 
   add(amount: number): void {
-    this.trauma = Math.min(1, this.trauma + amount);
+    this.trauma = Math.min(1, this.trauma + amount * this.scale);
   }
 
   /** Advance and return the camera offset in screen px. */

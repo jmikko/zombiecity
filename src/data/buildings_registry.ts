@@ -1,6 +1,7 @@
 import { WallMat } from './materials';
 import { L, type LootTable, type RoomType } from './rooms_registry';
 import type { ItemStack } from '../sim/entities/inventory';
+import { WORLD_BUILDINGS, type WorldBuildingKind } from './buildings_world';
 
 /** Procedural building archetypes, room programs, furniture rules and loot tables. */
 
@@ -10,7 +11,7 @@ export type { RoomType, RoomDef, FurnitureRule, LootEntry, LootTable } from './r
 export type BuildingKind =
   | 'HOUSE' | 'CLINIC' | 'HARDWARE_STORE' | 'GROCERY' | 'POLICE_STATION' | 'GAS_STATION' | 'SCHOOL' | 'CHURCH'
   | 'FIRE_STATION' | 'OFFICE' | 'APARTMENTS' | 'DINER' | 'MOTEL' | 'FARMHOUSE' | 'BARN' | 'CABIN' | 'WAREHOUSE' | 'FACTORY'
-  | 'TRAILER' | 'BARRACKS' | 'MILITARY_HQ' | 'RADIO_STATION';
+  | 'TRAILER' | 'BARRACKS' | 'MILITARY_HQ' | 'RADIO_STATION' | WorldBuildingKind;
 
 export interface BuildingDef {
   kind: BuildingKind;
@@ -49,8 +50,9 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   CHURCH: { kind: 'CHURCH', name: 'Church', floors: 1, width: [12, 14], height: [11, 13], wall: WallMat.PLASTER,
     rooms: [['NAVE', 'OFFICE']], guaranteed: [] },
   FIRE_STATION: { kind: 'FIRE_STATION', name: 'Fire Station', floors: 2, width: [13, 15], height: [11, 13], wall: WallMat.BRICK,
-    rooms: [['GARAGE', 'LOCKER_ROOM', 'BREAK_ROOM'], ['DORM', 'OFFICE']],
-    guaranteed: [{ room: 'GARAGE', items: [{ itemId: 'FireAxe', count: 1 }, { itemId: 'Raincoat', count: 1 }] }] },
+    rooms: [['GARAGE', 'FIRE_GEAR', 'BREAK_ROOM'], ['DORM', 'OFFICE']],
+    guaranteed: [{ room: 'GARAGE', items: [{ itemId: 'FireAxe', count: 2 }, { itemId: 'Raincoat', count: 1 }] },
+      { room: 'FIRE_GEAR', items: [{ itemId: 'TurnoutCoat', count: 1 }, { itemId: 'FireHelmet', count: 1 }] }] },
   OFFICE: { kind: 'OFFICE', name: 'Office Building', floors: 2, width: [12, 15], height: [10, 13], wall: WallMat.CONCRETE,
     rooms: [['RECEPTION', 'OFFICE', 'OFFICE'], ['OFFICE', 'OFFICE', 'BREAK_ROOM']], guaranteed: [] },
   APARTMENTS: { kind: 'APARTMENTS', name: 'Apartment Block', floors: 2, width: [13, 16], height: [12, 14], wall: WallMat.BRICK,
@@ -78,6 +80,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     guaranteed: [{ room: 'ARSENAL', items: [{ itemId: 'HuntingRifle', count: 1 }, { itemId: 'RifleAmmo', count: 20 }, { itemId: 'MilitaryHelmet', count: 1 }] }] },
   RADIO_STATION: { kind: 'RADIO_STATION', name: 'Radio Station', floors: 1, width: [11, 13], height: [8, 10], wall: WallMat.CONCRETE,
     rooms: [['BROADCAST', 'OFFICE', 'STORAGE']], guaranteed: [{ room: 'STORAGE', items: [{ itemId: 'Gasoline', count: 1 }] }] },
+  ...WORLD_BUILDINGS,
 };
 
 /** Lot assignment for the 16-lot neighbourhood (EMPTY = park / parking). */

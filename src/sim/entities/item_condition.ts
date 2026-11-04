@@ -3,6 +3,7 @@ import { message } from '../context';
 import type { Human } from '../game_state';
 import { ITEMS } from '../../data/items_registry';
 import { countOf, removeItem, type ItemStack } from './inventory';
+import { CARTRIDGE_AMMO, FIREARM_DEFAULT_CONDITION, GUN_CLEANERS } from '../../data/items_ranged';
 
 /** Melee weapon durability: wear on hits, breakage, and repair with tape/glue. */
 
@@ -10,7 +11,13 @@ import { countOf, removeItem, type ItemStack } from './inventory';
 export const WORN_WARNING = 0.25;
 
 export function maxConditionOf(itemId: string): number | undefined {
-  return ITEMS.get(itemId)?.maxCondition;
+  return ITEMS.get(itemId)?.maxCondition ?? (isCartridgeGun(itemId) ? FIREARM_DEFAULT_CONDITION : undefined);
+}
+
+/** A firearm firing cartridges: wears per shot, jams when worn, ejects casings. */
+export function isCartridgeGun(itemId: string): boolean {
+  const w = ITEMS.get(itemId)?.weapon;
+  return !!w && w.kind === 'FIREARM' && !!w.ammoItem && CARTRIDGE_AMMO.has(w.ammoItem);
 }
 
 export function conditionOf(stack: ItemStack): number {
@@ -25,7 +32,7 @@ export function equippedStack(h: Human): ItemStack | undefined {
 /** A successful melee swing wears the held weapon down by one point. */
 export function wearWeapon(ctx: SimContext, h: Human): void {
   const s = equippedStack(h);
-  if (!s || maxConditionOf(s.itemId) === undefined) return;
+  if (!s || maxConditionOf(s.itemId) === undefined || ITEMS.get(s.itemId)?.weapon?.kind === 'FIREARM') return;
   const max = maxConditionOf(s.itemId) as number;
   const before = conditionOf(s);
   s.condition = before - 1;
@@ -47,15 +54,21 @@ export function repairWeapon(ctx: SimContext, h: Human, repairItemId: string): b
   const s = equippedStack(h);
   const max = s ? maxConditionOf(s.itemId) : undefined;
   if (!fix || !s || max === undefined) {
-    message(ctx, 'Hold the melee weapon you want to repair.', 'warn');
+    message(ctx, 'Hold the weapon you want to repair.', 'warn');
     return false;
   }
-  if (conditionOf(s) >= max) {
+  const gun = ITEMS.get(s.itemId)?.weapon?.kind === 'FIREARM';
+  if (gun !== GUN_CLEANERS.has(repairItemId)) {
+    message(ctx, gun ? 'Guns need gun oil or a cleaning kit, not tape or glue.' : 'Gun oil is for firearms.', 'warn');
+    return false;
+  }
+  if (conditionOf(s) >= max && !s.jammed) {
     message(ctx, 'It is already in perfect shape.', 'info');
     return false;
   }
   if (!removeItem(h.inventory.items, repairItemId, 1)) return false;
   s.condition = Math.min(max, conditionOf(s) + Math.round(max * fix));
+  delete s.jammed;
   message(ctx, `Repaired: ${Math.round((s.condition / max) * 100)}% condition.`, 'good');
   return true;
 }

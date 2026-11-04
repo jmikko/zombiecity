@@ -12,7 +12,8 @@ export type StructureId =
   | 'RAIN_COLLECTOR'
   | 'WORKBENCH'
   | 'BED'
-  | 'SHELF';
+  | 'SHELF'
+  | 'RELOADING_BENCH';
 
 export interface MaterialCost {
   itemId: string;
@@ -160,5 +161,21 @@ export const STRUCTURES: Record<StructureId, StructureDef> = {
     requiresTool: 'Hammer',
     furnitureKey: 'SHELF',
     description: 'Upright wooden shelving unit for storing loot.',
+  },
+  RELOADING_BENCH: {
+    id: 'RELOADING_BENCH',
+    name: 'Reloading Bench',
+    target: 'TILE',
+    skillLevel: 2,
+    buildTime: 4.0,
+    hp: 40,
+    materials: [
+      { itemId: 'WoodenPlank', count: 4 },
+      { itemId: 'Nails', count: 4 },
+      { itemId: 'ScrapMetal', count: 2 },
+    ],
+    requiresTool: 'Hammer',
+    furnitureKey: 'RELOADING_BENCH',
+    description: 'Sturdy bench with a bolted-down press. Hand-load casings + gunpowder + scrap into 9mm rounds and shotgun shells (Mechanics 1 / 2).',
   },
 };

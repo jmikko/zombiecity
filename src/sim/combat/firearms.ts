@@ -15,6 +15,8 @@ import { degToRad } from '../../core/vec';
 import { damageZombie, weaponWoundsHuman } from './damage';
 import { damageAnimal } from '../entities/animals';
 import { skillsOf } from './combat_resolver';
+import { afterShot, checkJam } from './gun_condition';
+import { isProjectileWeapon, launchProjectile } from './projectiles';
 
 /** Hitscan firearms: scatter cone, wall-aware raycast, acoustic emission. */
 
@@ -32,7 +34,7 @@ export function scatterHalfAngle(h: Human, weapon: WeaponStats): number {
 }
 
 /** Distance along a ray until a movement-blocking edge (bullets punch through glass), and that edge. */
-function rayWallDistance(ctx: SimContext, ox: number, oy: number, angle: number, range: number, z: number, shooterId: number): { d: number; edge: EdgeRef | null } {
+export function rayWallDistance(ctx: SimContext, ox: number, oy: number, angle: number, range: number, z: number, shooterId: number): { d: number; edge: EdgeRef | null } {
   const world = ctx.state.world;
   const ex = ox + Math.cos(angle) * range;
   const ey = oy + Math.sin(angle) * range;
@@ -74,7 +76,7 @@ function bulletImpact(ctx: SimContext, e: EdgeRef, ox: number, oy: number, angle
 }
 
 /** Ray-circle intersection distance along a unit ray, or null. */
-function rayHit(ox: number, oy: number, dx: number, dy: number, a: Actor, maxD: number): number | null {
+export function rayHit(ox: number, oy: number, dx: number, dy: number, a: Actor, maxD: number): number | null {
   const fx = a.pos.x - ox;
   const fy = a.pos.y - oy;
   const t = fx * dx + fy * dy;
@@ -94,12 +96,15 @@ export function fireWeapon(ctx: SimContext, h: Human, includeHumans: boolean): b
     if (h === ctx.state.player) message(ctx, '*click* Out of ammo. Press R to reload.', 'warn');
     return false;
   }
+  if (checkJam(ctx, h)) return false;
   h.loadedAmmo--;
   h.combat.cooldown = weapon.swingTime;
   const a = h.actor;
   const z = viewLevel(a);
   const spread = scatterHalfAngle(h, weapon);
   const base = facingAngle(a);
+  if (isProjectileWeapon(weapon)) return launchProjectile(ctx, h, weapon, base + ctx.state.rng.range(-spread, spread), includeHumans);
+  afterShot(ctx, h);
   emitSound(ctx, a.pos, weapon.ammoItem === 'ShotgunShells' ? 'SHOTGUN' : 'GUNSHOT_9MM', a.id, weapon.soundRadius);
   const pellets = weapon.pellets ?? 1;
   for (let p = 0; p < pellets; p++) {
@@ -124,7 +129,7 @@ export function fireWeapon(ctx: SimContext, h: Human, includeHumans: boolean): b
     });
     if (ctx.state.animals) {
       ctx.state.animals.forEach((an, ai) => {
-        if (an.dead || viewLevel(an.actor) !== z) return;
+        if (an.dead || an.owned || viewLevel(an.actor) !== z) return;
         const d = rayHit(ox, oy, dx, dy, an.actor, wallD);
         if (d !== null && (!best || d < best.d)) best = { d, zi: -1, hi: -1, ai };
       });

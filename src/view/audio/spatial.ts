@@ -10,7 +10,7 @@ export type SfxName =
   | 'step' | 'stepHeavy' | 'stepSoft' | 'gunshot' | 'shotgun' | 'hit' | 'glass' | 'door' | 'rummage'
   | 'hammer' | 'bash' | 'shriek' | 'scrape' | 'groan' | 'hurt' | 'siren' | 'helicopter' | 'horde'
   | 'click' | 'whoosh' | 'chime' | 'alarm' | 'crack' | 'fire' | 'bell' | 'pry' | 'splat' | 'hum' | 'rain'
-  | 'whistle' | 'whisper';
+  | 'whistle' | 'whisper' | 'burglarAlarm' | 'carAlarm' | 'bark';
 
 /** Which recipe plays for each simulated sound (null = handled elsewhere / silent). */
 export const SFX_FOR: Record<SoundType, SfxName | null> = {
@@ -34,12 +34,18 @@ export const SFX_FOR: Record<SoundType, SfxName | null> = {
   FIRE: 'fire',
   BELL: 'bell',
   BLOAT: 'splat',
+  DRY_FIRE: 'click',
+  BOW_SHOT: 'whoosh',
+  DOG_BARK: 'bark',
   GENERATOR: 'hum',
   CAR_ENGINE: null,
   SIREN: 'siren',
   META_EVENT: null, // the META_EVENT bus event picks siren vs helicopter
   WHISTLE: 'whistle',
   WHISPER: 'whisper',
+  BURGLAR_ALARM: 'burglarAlarm',
+  CAR_ALARM: 'carAlarm',
+  ALARM_BEEP: 'click',
 };
 
 export interface Spatial {

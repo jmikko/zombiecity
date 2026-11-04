@@ -3,12 +3,11 @@ import { message } from '../context';
 import { GAME_SECONDS_PER_TICK } from '../../core/clock';
 import { VEHICLES } from '../../data/vehicles_registry';
 import type { VehicleState } from './vehicle';
-import { silenceCarAlarm, updateCarAlarm } from './car_alarm';
 import { updateTow } from './vehicle_tow';
 
 /**
- * Headlights, fuel / battery warnings and per-tick upkeep for vehicle add-ons
- * (car alarms, towing). Headlights: V while driving; with the engine off they drain
+ * Headlights, fuel / battery warnings and per-tick upkeep for towing (car alarms
+ * live in alarms.ts). Headlights: V while driving; with the engine off they drain
  * the battery (100 % per 6 game hours) and die below 5 %. Untouched headlights follow
  * the engine (on while it runs), as before.
  */
@@ -49,14 +48,10 @@ function fuelWarnings(ctx: SimContext, v: VehicleState): void {
   else if (level > was) message(ctx, `Fuel low: ${Math.round(v.fuel)} L left.`, 'warn');
 }
 
-/** Per-tick upkeep: alarms, towing, headlight drain and the driver's fuel warnings. */
+/** Per-tick upkeep: towing, headlight drain and the driver's fuel warnings. */
 export function updateVehicleExtras(ctx: SimContext, dt: number): void {
   const s = ctx.state;
   for (const v of s.vehicles ?? []) {
-    if (v.alarmTimer !== undefined) {
-      if (v.driverId !== null) silenceCarAlarm(v);
-      else updateCarAlarm(ctx, v, dt);
-    }
     if (v.towId !== undefined) updateTow(ctx, v, dt);
     if (v.headlightsOn && !v.engineOn) {
       v.parts.battery.condition = Math.max(0, v.parts.battery.condition - HEADLIGHT_DRAIN_PER_GAME_SEC * GAME_SECONDS_PER_TICK);

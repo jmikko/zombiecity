@@ -5,6 +5,7 @@ import type { MapKind } from '../../sim/game_state';
 import { listSaves, deleteSave, loadRecords, SLOT_NAMES, type SlotId } from '../storage';
 import type { SettingsForm } from './settings_ui';
 import { el, esc, onAction } from './dom';
+import { exportSlot, importSaveFile } from '../save_files';
 
 /** Title screen, new-game setup, load / settings / records screens and the end-of-run screen. */
 
@@ -12,6 +13,10 @@ export interface MenuHooks {
   start(o: NewGameOptions): void;
   load(slot: SlotId): Promise<boolean>;
   settings: SettingsForm;
+  /** Download the finished run's input replay; returns an error message or null. */
+  replay?(): string | null;
+  /** Sandbox: continue as a new survivor in the same world; true when it worked. */
+  survivor?(): boolean;
 }
 
 export interface EndInfo {
@@ -20,7 +25,13 @@ export interface EndInfo {
   cause: string;
   rows: [string, string][];
   rank: number;
+  /** Last run-log entries, oldest first ("what led to your death"). */
+  recap?: { when: string; text: string; kind: string }[];
+  canContinue?: boolean;    // sandbox death: offer "Continue as a new survivor"
 }
+
+/** Timeline colours per run-log kind. */
+const RECAP_COLORS: Record<string, string> = { BITE: '#ef4444', WOUND: '#f97316', INFECTED: '#a3e635', BLEEDING: '#dc2626', DEATH: '#ef4444', KILL: '#9ca3af', NEED: '#f59e0b', PANIC: '#c084fc' };
 
 const MODES: { id: GameMode; name: string; text: string }[] = [
   { id: 'SANDBOX', name: 'Sandbox', text: 'No goal but one: survive as long as you can. Your best runs go on the records board.' },
@@ -45,7 +56,11 @@ export class MenuUi {
         case 'start': this.start(); return;
         case 'load': void this.hooks.load(data.slot as SlotId).then((ok) => { if (ok) this.hide(); }); return;
         case 'delete': void deleteSave(data.slot as SlotId).then(() => this.showLoad()); return;
+        case 'export': void exportSlot(data.slot as SlotId).then((err) => { if (err) void this.showLoad(err); }); return;
+        case 'import': void this.importFile(); return;
+        case 'end-replay': { const err = this.hooks.replay?.() ?? null; const n = this.root.querySelector('.end-note'); if (n) n.textContent = err ?? 'Replay downloaded.'; return; }
         case 'continue': void this.continueLatest(); return;
+        case 'survivor': if (this.hooks.survivor?.()) this.hide(); return;
         default:
       }
     });
@@ -65,7 +80,7 @@ export class MenuUi {
         ${latest ? `<button class="primary" data-action="continue">Continue <span class="dim small">${esc(SLOT_NAMES[latest.slot])} · ${esc(latest.when)}</span></button>` : ''}
         <button class="${latest ? '' : 'primary'}" data-action="new">New game</button>
         <button data-action="tutorial">Tutorial & Audio Training</button>
-        <button data-action="load-screen" ${saves.length ? '' : 'disabled'}>Load game</button>
+        <button data-action="load-screen">Load game</button>
         <button data-action="settings">Settings</button>
         <button data-action="records">Records</button>
       </div>`);
@@ -103,12 +118,21 @@ export class MenuUi {
     (this.root.querySelector('#m-map') as HTMLSelectElement).value = this.defaults.map;
   }
 
-  async showLoad(): Promise<void> {
+  private async importFile(): Promise<void> {
+    const err = await importSaveFile('import');
+    if (err === 'cancelled') return;
+    if (err) { void this.showLoad(err); return; }
+    if (await this.hooks.load('import')) this.hide();
+    else void this.showLoad('The imported save is stored as "Imported file" but could not be started.');
+  }
+
+  async showLoad(error = ''): Promise<void> {
     const saves = await listSaves();
     const rows = saves.map((s) => `<div class="item"><span class="iname"><span class="itop"><b>${esc(SLOT_NAMES[s.slot])}</b> · ${esc(s.when)}</span>
       <span class="inote dim">${esc(s.mode.toLowerCase())} · ${esc(s.difficulty.toLowerCase())} · ${esc(s.map)}${s.objective ? ` · ${esc(s.objective)}` : ''}${s.savedAt ? ` · saved ${new Date(s.savedAt).toLocaleString()}` : ''}</span></span>
-      <span class="ib"><button class="primary" data-action="load" data-slot="${s.slot}">Load</button><button data-action="delete" data-slot="${s.slot}">Delete</button></span></div>`).join('');
-    this.card(`<h2>Load game</h2>${rows || '<div class="dim">No saves yet.</div>'}<div class="buttons"><button data-action="title">Back</button></div>`, true);
+      <span class="ib"><button class="primary" data-action="load" data-slot="${s.slot}">Load</button><button data-action="export" data-slot="${s.slot}" title="Download as a .zcsave file">Export</button><button data-action="delete" data-slot="${s.slot}">Delete</button></span></div>`).join('');
+    this.card(`<h2>Load game</h2>${error ? `<div class="warn">${esc(error)}</div>` : ''}${rows || '<div class="dim">No saves yet.</div>'}
+      <div class="buttons"><button data-action="import" title="Load a .zcsave file from disk">Import save file…</button><button data-action="title">Back</button></div>`, true);
   }
 
   showSettings(): void {
@@ -130,9 +154,13 @@ export class MenuUi {
   showEnd(info: EndInfo): void {
     const rows = info.rows.map(([k, v]) => `<tr><td class="dim">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
     const rank = info.rank > 0 ? `<div class="good">New record board entry: #${info.rank}</div>` : '';
+    const recap = info.recap?.length ? `<h3>${info.won ? 'The last stretch' : 'What led to your death'}</h3>
+      <ol style="list-style:none;margin:0;padding:0 0 0 10px;border-left:2px solid rgba(255,255,255,0.15);font-size:12px">${info.recap.map((e) =>
+        `<li style="margin:3px 0 3px -12px;padding-left:8px;border-left:3px solid ${RECAP_COLORS[e.kind] ?? '#9ca3af'}"><span class="dim">${esc(e.when)}</span> · ${esc(e.text)}</li>`).join('')}</ol>` : '';
     this.card(`<h1 class="${info.won ? 'won' : ''}">${esc(info.title)}</h1><div>${esc(info.cause)}</div>${rank}
-      <table class="records">${rows}</table>
-      <div class="buttons"><button class="primary" data-action="new">New game</button><button data-action="load-screen">Load a save</button><button data-action="title">Main menu</button></div>`);
+      <table class="records">${rows}</table>${recap}
+      <div class="buttons">${info.canContinue && this.hooks.survivor ? '<button class="primary" data-action="survivor">Continue as a new survivor</button>' : ''}<button class="${info.canContinue ? '' : 'primary'}" data-action="new">New game</button><button data-action="load-screen">Load a save</button><button data-action="title">Main menu</button>
+        ${this.hooks.replay ? '<button data-action="end-replay" title="Input replay of this run, for bug reports">Download replay</button>' : ''}</div><div class="end-note dim small"></div>`, true);
   }
 
   hide(): void {

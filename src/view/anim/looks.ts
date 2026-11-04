@@ -1,5 +1,7 @@
 import { actorHash } from '../art/variants';
 import type { Build } from './skeleton';
+import { OUTFITS } from '../../data/outfits_registry';
+import type { ZombieOutfit } from '../../sim/world/story_types';
 
 /** Pure per-actor appearance: build, hair style and clothing colours from an id hash. */
 
@@ -62,7 +64,15 @@ const BUILD_OF: Record<string, Build> = {
   SHAMBLER: 'SHAMBLER', SPRINTER: 'SPRINTER', BRUTE: 'BRUTE', SCREAMER: 'SCREAMER', CRAWLER: 'CRAWLER', RIOT: 'RIOT', BLOATER: 'BLOATER', STALKER: 'STALKER',
 };
 
-export function zombieLook(id: number, type: string, skinColor: number): Appearance {
+export function zombieLook(id: number, type: string, skinColor: number, outfit?: string): Appearance {
+  const look = zombieBaseLook(id, type, skinColor);
+  const o = outfit ? OUTFITS[outfit as ZombieOutfit] : undefined;
+  if (!o || type === 'RIOT') return look;
+  // Work clothes from where it turned: scrubs, uniforms, turnout gear, fatigues, overalls.
+  return { ...look, shirt: grime(o.shirt, 0.3), pants: grime(o.pants, 0.25), hair: o.hair ?? look.hair, hairColor: o.hairColor !== undefined ? grime(o.hairColor, 0.2) : look.hairColor };
+}
+
+function zombieBaseLook(id: number, type: string, skinColor: number): Appearance {
   const h = actorHash(id);
   if (type === 'RIOT') {
     // Riot cop: dark armoured uniform and a helmet (cap-style hair layer).

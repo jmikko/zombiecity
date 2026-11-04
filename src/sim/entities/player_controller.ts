@@ -7,6 +7,7 @@ import { normalize } from '../../core/vec';
 import { faceToward, viewLevel } from './actor';
 import { moveActor } from './movement';
 import { canSprint, moveSpeedMult } from './body_health';
+import { sprintMultOf } from './body_condition';
 import { humanEncumbranceMult, humanLoadRatio } from './wearables';
 import { skillLevel, traitMult, type SkillsState } from './skills_tracker';
 import { applyUiCommand } from './ui_commands';
@@ -26,6 +27,8 @@ import { outdoorTemperature } from '../world/environment';
 import { isIndoors } from './body_temperature';
 import { vehicleNear, canEnterVehicle, enterVehicle, exitVehicle, toggleEngine, isVehicleUnlocked, toggleSiren } from './vehicle';
 import { updateVehiclePhysics } from './vehicle_physics';
+import { holdHidden } from './hiding';
+import { ignitionUnlocked } from './alarms';
 
 /** Translate PlayerIntent into movement, stance, combat and actions. */
 
@@ -51,6 +54,7 @@ export function humanMoveSpeed(h: Human, stance: Stance): number {
   let v = stanceSpeed(stance) * moveSpeedMult(h.body) * humanEncumbranceMult(h, skillLevel(s, 'Strength'));
   if ('carrying' in h && (h as PlayerState).carrying) v *= CARRY_SPEED_MULT;
   if (h.vitals.endurance < 10 && stance !== 'SPRINT') v *= 0.8;
+  if (stance === 'SPRINT') v *= sprintMultOf(h);
   return v;
 }
 
@@ -116,7 +120,7 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
           ? (intent.moveX > 0.1 ? 1 : intent.moveX < -0.1 ? -1 : 0)
           : 0;
 
-      if (throttle !== 0 && !v.engineOn && isVehicleUnlocked(p, v)) {
+      if (throttle !== 0 && !v.engineOn && ignitionUnlocked(p, v)) {
         toggleEngine(ctx, v);
       }
       updateVehiclePhysics(ctx, v, throttle, steer, dt);
@@ -131,6 +135,7 @@ export function updatePlayer(ctx: SimContext, intent: PlayerIntent, dt: number):
     if (!wakeUp) { a.vel = { x: 0, y: 0 }; a.stance = 'PRONE'; return; }
     wake(ctx, p, 'manual');
   }
+  if (p.hiding && holdHidden(ctx, p, moving, intent.interact)) { for (const cmd of intent.commands) applyUiCommand(ctx, cmd); return; }
   if (intent.aimAt) faceToward(a, intent.aimAt.x, intent.aimAt.y);
   for (const cmd of intent.commands) applyUiCommand(ctx, cmd);
   const hauling = p.carrying !== null;

@@ -150,7 +150,23 @@ const bunkBed: Draw = (g, d, p) => {
   }
 };
 
+/** Bench with a bolted single-stage press, powder measure and a tray of brass. */
+const reloadingBench: Draw = (g, d, p) => {
+  const e = ext(0.1, 0.9, 0.16, 0.8);
+  legs(g, e, d.height - 4, shade(d.color, 0.72), p, 0.07);
+  boxE(g, e, 4, d.color, p, d.height - 4);
+  boxE(g, ext(0.56, 0.7, 0.3, 0.44), 4, 0x3c4048, p, d.height);
+  boxE(g, ext(0.6, 0.66, 0.34, 0.4), 16, 0x5a5f68, p, d.height + 4);
+  boxE(g, ext(0.22, 0.3, 0.3, 0.38), 12, 0xb8c0c8, p, d.height);
+  boxE(g, ext(0.2, 0.46, 0.52, 0.72), 2, 0x4a3a28, p, d.height);
+  for (const [u, v] of [[0.25, 0.58], [0.31, 0.62], [0.37, 0.57], [0.41, 0.66]] as const) {
+    const [x, y] = topAt(e, u, v, d.height + 2);
+    g.circle(x, y, 1.3).fill(p(0xd8b048));
+  }
+};
+
 export const RURAL_DRAWS: Record<string, Draw> = {
+  RELOADING_BENCH: reloadingBench,
   HAY_BALE: hayBale, RADIO_CONSOLE: radioConsole, RADIO_MAST: radioMast, TENT: tent, SANDBAGS: sandbags,
   GENERATOR: generator, RAIN_BARREL: rainBarrel, CAMPFIRE: campfire, PICNIC_TABLE: picnicTable,
   DUMPSTER: dumpster, GUN_RACK: gunRack, BUNK_BED: bunkBed,

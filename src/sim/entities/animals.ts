@@ -11,6 +11,7 @@ import { addItem, countOf } from './inventory';
 import { grantXp } from './skills_tracker';
 import { skillsOf } from '../combat/combat_resolver';
 import { startAction } from './actions';
+import { updateDogs } from './dog_companion';
 
 export type AnimalStateKind = 'IDLE' | 'FLEE' | 'ATTACK' | 'DEAD';
 
@@ -27,6 +28,15 @@ export interface AnimalState {
   attackCooldown: number;
   dead: boolean;
   butchered?: boolean;
+  // ---- Dog companion (dog_companion.ts) ----
+  tame?: number;         // feedings a stray has accepted
+  tameTick?: number;     // tick of the last feeding
+  owned?: boolean;       // the player's dog
+  stay?: boolean;        // ordered to stay put
+  morale?: number;       // 0..100, falls when unfed for a day
+  fedAt?: number;        // game second of its last meal
+  barkCooldown?: number;
+  hurtCooldown?: number;
 }
 
 const BUTCHER_BLADES = ['KitchenKnife', 'HuntingKnife', 'Machete', 'FireAxe'];
@@ -85,6 +95,7 @@ export function updateAnimals(ctx: SimContext, _dt: number): void {
   for (const a of ctx.state.animals) {
     updateAnimalBrain(ctx, a);
   }
+  updateDogs(ctx);
 }
 
 export function hasButcherBlade(h: Human): boolean {

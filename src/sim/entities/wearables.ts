@@ -4,6 +4,7 @@ import { message } from '../context';
 import type { Human } from '../game_state';
 import { ITEMS, type WearSlot } from '../../data/items_registry';
 import { WEAR_SLOTS, type WearStats } from '../../data/item_types';
+import { carryModOf } from './body_condition';
 import { addItem, addStack, currentWeight, loadSpeedMult, maxCarryWeight, takeItem, type ItemStack } from './inventory';
 
 /** Worn clothing, armour and bags: protection rolls, wear and tear, carry capacity. */
@@ -106,7 +107,7 @@ export function carriedWeight(h: Human): number {
 }
 
 export function carryCapacity(h: Human, strengthLevel: number): number {
-  return maxCarryWeight(h.inventory, strengthLevel) + bagCapacity(h) + (h.carryBonus ?? 0);
+  return maxCarryWeight(h.inventory, strengthLevel) + bagCapacity(h) + (h.carryBonus ?? 0) + carryModOf(h);
 }
 
 export function humanLoadRatio(h: Human, strengthLevel: number): number {

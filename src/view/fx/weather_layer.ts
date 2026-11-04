@@ -27,6 +27,8 @@ export class WeatherLayer {
   private ring: Texture;
   private flash = new Sprite(Texture.WHITE);
   private flashAlpha = 0;
+  /** Accessibility: lightning brightness multiplier (reduce flashes). */
+  flashScale = 1;
   private nextBolt = 6;
   private t = 0;
 
@@ -89,7 +91,7 @@ export class WeatherLayer {
       if (this.nextBolt <= 0) { this.flashAlpha = 0.45; this.nextBolt = 7 + Math.random() * 14; }
     }
     this.flashAlpha = Math.max(0, this.flashAlpha - dt * 1.8);
-    this.flash.alpha = this.flashAlpha * (Math.random() < 0.85 ? 1 : 0.4);
+    this.flash.alpha = this.flashAlpha * this.flashScale * (Math.random() < 0.85 ? 1 : 0.4);
   }
 
   private updateRain(dt: number, w: number, h: number, amount: number): void {

@@ -8,6 +8,7 @@ import {
   LOW_CONDITION, SPOIL_SOON_HOURS, type FreshInfo,
 } from '../../sim/entities/item_info';
 import { esc } from './dom';
+import { isUsable, type DragZone } from './inv_sort';
 
 /** Shared item-row rendering for the inventory, container and trade views. */
 
@@ -34,8 +35,8 @@ function freshTag(f: FreshInfo): string {
 export function conditionBar(frac: number): string {
   const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
   const cls = frac > 0.6 ? 'good' : frac > LOW_CONDITION ? 'warnc' : 'bad';
-  const col = frac > 0.6 ? '#7ac070' : frac > LOW_CONDITION ? '#d0a040' : '#d05040';
-  return `<span class="cbar"><span style="width:${pct}%;background:${col}"></span></span><span class="${cls} small">${pct}%</span>`;
+  const col = frac > 0.6 ? 'var(--cond-good, #7ac070)' : frac > LOW_CONDITION ? 'var(--cond-warn, #d0a040)' : 'var(--cond-bad, #d05040)';
+  return `<span class="cbar"><span class="${cls}" style="width:${pct}%;background-color:${col}"></span></span><span class="${cls} small">${pct}%</span>`;
 }
 
 const COMPARE: Record<string, string> = {
@@ -61,11 +62,13 @@ export function itemLabel(s: ItemStack, now: number, who: Human): string {
   return `<span class="iname" title="${esc(d?.description ?? '')}"><span class="itop">${name} ${tags.join(' ')}</span>${notes.length ? `<span class="inote">${notes.join(' · ')}</span>` : ''}</span>`;
 }
 
-export function rows(items: readonly ItemStack[], now: number, who: Human, buttons: (s: ItemStack) => string): string {
-  if (items.length === 0) return '<div class="dim">Empty</div>';
+/** Item rows; with a drag `zone` each row can be dragged (and double-clicked) from that zone. */
+export function rows(items: readonly ItemStack[], now: number, who: Human, buttons: (s: ItemStack) => string, zone?: DragZone, empty = 'Empty'): string {
+  if (items.length === 0) return `<div class="dim">${empty}</div>`;
   return items.map((s) => {
     const d = ITEMS.get(s.itemId);
-    return `<div class="item">${itemLabel(s, now, who)}<span class="iw">${((d?.weight ?? 0) * s.count).toFixed(1)}</span><span class="ib">${buttons(s)}</span></div>`;
+    const drag = zone ? ` draggable="true" data-drag="${zone}" data-item="${esc(s.itemId)}" data-count="${s.count}"` : '';
+    return `<div class="item"${drag}>${itemLabel(s, now, who)}<span class="iw" title="Weight (kg)">${((d?.weight ?? 0) * s.count).toFixed(1)}</span><span class="ib">${buttons(s)}</span></div>`;
   }).join('');
 }
 
@@ -79,12 +82,11 @@ export function playerItemButtons(p: PlayerState, st: ItemStack, c: ItemContext)
   if (d?.wear) out.push(btn('wear', 'Wear', st.itemId));
   if (d?.cookInto) out.push(btn('cook', st.itemId === 'TaintedWater' ? 'Boil' : 'Cook', st.itemId, 1, c.stove, c.stove ? '' : 'Stand by a powered stove or a lit campfire'));
   if (d?.reading) out.push(btn('read', 'Read', st.itemId));
-  const usable = d?.food || d?.medical === 'PAINKILLERS' || d?.repair || d?.stressRelief || ['Battery', 'Generator', 'EmergencyRadio', 'CopperWire', 'SolarPanel', 'PipeWrench', 'Trowel'].includes(st.itemId);
-  if (usable) {
+  if (isUsable(st.itemId)) {
     const lbl = d?.repair ? 'Repair held' : d?.stressRelief ? 'Smoke' : st.itemId === 'Generator' ? 'Set down'
       : st.itemId === 'EmergencyRadio' ? 'Listen' : st.itemId === 'CopperWire' ? 'Lay wire'
       : st.itemId === 'SolarPanel' ? 'Install solar' : st.itemId === 'PipeWrench' ? 'Plumb sink'
-      : st.itemId === 'Trowel' ? 'Till soil' : 'Use';
+      : st.itemId === 'Trowel' ? 'Till soil' : d?.drug || d?.medical ? 'Take' : 'Use';
     out.push(btn('use', lbl, st.itemId));
   }
   if (st.itemId === 'EmptyBottle') out.push(btn('fill', 'Fill', st.itemId, 1, c.toilet, c.toilet ? '' : 'Stand by a sink, toilet, rain barrel or open water'));
@@ -103,8 +105,9 @@ export function wornSection(p: PlayerState): string {
     const d = effectiveDefence(s);
     const cond = conditionFraction(s);
     const stats = d ? `bite ${Math.round(d.bite * 100)}% / scratch ${Math.round(d.scratch * 100)}%` : ws?.capacity ? `+${ws.capacity} kg` : '';
-    parts.push(`<div class="item"><span class="iname"><span class="itop"><span class="dim">${slot.toLowerCase()}</span> ${esc(ITEMS.get(s.itemId)?.name ?? s.itemId)} ${cond !== null ? conditionBar(cond) : ''}</span>` +
+    parts.push(`<div class="item" draggable="true" data-drag="worn" data-item="${esc(s.itemId)}" data-slot="${slot}" data-count="1"><span class="iname"><span class="itop"><span class="dim">${slot.toLowerCase()}</span> ${esc(ITEMS.get(s.itemId)?.name ?? s.itemId)} ${cond !== null ? conditionBar(cond) : ''}</span>` +
       `${stats ? `<span class="inote dim">${stats}${ws?.faceGuard ? ' · face guard' : ''}</span>` : ''}</span><span class="ib">${btn('unwear', 'Take off', slot)}</span></div>`);
   }
-  return parts.length ? `<div class="worn-box"><div class="worn-title">Worn gear</div>${parts.join('')}</div>` : '';
+  const body = parts.length ? parts.join('') : '<div class="dim small">Drag clothing here to wear it.</div>';
+  return `<div class="worn-box" data-drop="worn"><div class="worn-title">Worn gear</div>${body}</div>`;
 }

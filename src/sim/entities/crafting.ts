@@ -3,11 +3,16 @@ import { message } from '../context';
 import type { Human } from '../game_state';
 import { addItem, countOf, removeItem, type ItemStack } from './inventory';
 import { ITEMS } from '../../data/items_registry';
+import type { SkillId } from '../../data/skills_registry';
+import { RANGED_RECIPES, recipeBlocker, recipeCrafted, type RangedRecipeId } from './ranged_recipes';
 
-export type RecipeId = 'MOLOTOV' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST' | 'SUPPRESSED_PISTOL' | 'SPIKED_BAT' | 'FLASHLIGHT_SHOTGUN';
+export type RecipeId = 'MOLOTOV' | 'TRIPWIRE' | 'SPIKES' | 'LURE_POST' | 'SUPPRESSED_PISTOL' | 'SPIKED_BAT' | 'FLASHLIGHT_SHOTGUN' | RangedRecipeId;
 
 /** Simple instant recipes (crates and barricades have their own timed actions). */
-export interface Recipe { id: RecipeId; name: string; inputs: ItemStack[]; output: ItemStack; }
+export interface Recipe {
+  id: RecipeId; name: string; inputs: ItemStack[]; output: ItemStack;
+  bench?: string; skill?: { id: SkillId; level: number }; xp?: number; // workstation, skill gate, XP
+}
 
 export const RECIPES: readonly Recipe[] = [
   {
@@ -45,6 +50,7 @@ export const RECIPES: readonly Recipe[] = [
     inputs: [{ itemId: 'Shotgun', count: 1 }, { itemId: 'Flashlight', count: 1 }, { itemId: 'DuctTape', count: 1 }],
     output: { itemId: 'FlashlightShotgun', count: 1 },
   },
+  ...RANGED_RECIPES,
 ];
 
 export function canCraft(h: Human, r: Recipe): boolean {
@@ -58,8 +64,11 @@ export function craft(ctx: SimContext, h: Human, id: RecipeId): boolean {
     message(ctx, `Missing ingredients: ${r.inputs.map((i) => `${i.count} ${ITEMS.get(i.itemId)?.name}`).join(', ')}.`, 'warn');
     return false;
   }
+  const why = recipeBlocker(ctx, h, r);
+  if (why) { message(ctx, why, 'warn'); return false; }
   for (const i of r.inputs) removeItem(h.inventory.items, i.itemId, i.count);
   addItem(h.inventory.items, r.output.itemId, r.output.count);
+  recipeCrafted(h, r);
   message(ctx, `Crafted: ${r.name}.`, 'good');
   return true;
 }
