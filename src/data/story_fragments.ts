@@ -38,7 +38,7 @@ export const NOTE_HINTS = [
 export const LAST_MESSAGES = [
   'Tell my kids I tried.',
   'It is in my arm. I have maybe a day. Do not let me come back.',
-  'They got in through the kitchen window. Board your windows.',
+  'They got in through the kitchen window — board yours up.',
   'Out of water. Going for the river. If I am not back, I am not coming back.',
   'Forgive me.',
   'I can hear them on the stairs.',

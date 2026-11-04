@@ -97,7 +97,7 @@ export class ActorLayer {
     for (const z of s.zombies) {
       if (!this.shown(sim, z.actor, viewLvl)) continue;
       const def = ZOMBIES[z.type];
-      const v = this.viewFor(z.actor, () => zombieLook(z.actor.id, z.type, 0x9aa37e));
+      const v = this.viewFor(z.actor, () => zombieLook(z.actor.id, z.type, 0x9aa37e, z.outfit));
       const lunge = z.attackWindup > 0 ? 1 - z.attackWindup / ATTACK_WINDUP : -1;
       const pose = this.pose(v, z.actor, {
         zombie: true, crawler: def.permanentlyProne && !z.actor.dead, swing: -1, lunge,

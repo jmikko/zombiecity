@@ -16,6 +16,8 @@ import { isNode } from '../ai/pathfinder';
 import { HORDE_ATTRACT_RADIUS } from '../events';
 import type { FrozenChunk, StreamState } from './stream_types';
 import type { NpcArchetype } from '../game_state';
+import { outfitAt } from './outfits';
+import { escalateSpawnType } from './escalation';
 
 /**
  * World streaming for the county map. Sectors are generated deterministically
@@ -67,8 +69,8 @@ export function adoptSector(state: GameState, res: SectorResult): void {
   for (const b of res.buildings) state.buildings.push({ id: b.id, kind: b.kind, rect: b.rect, floors: b.floors });
   for (const z of res.zombieSpawns) {
     const [cx, cy] = chunkOfPos(z.x, z.y);
-    const type = z.type as keyof typeof ZOMBIES;
-    frozenAt(st, w.chunkIndex(cx, cy)).zombies.push({ type, x: z.x, y: z.y, z: z.z, hp: ZOMBIES[type].hp, dormant: z.dormant });
+    const type = escalateSpawnType(state, z.type as keyof typeof ZOMBIES, z.x, z.y);
+    frozenAt(st, w.chunkIndex(cx, cy)).zombies.push({ type, x: z.x, y: z.y, z: z.z, hp: ZOMBIES[type].hp, dormant: z.dormant, outfit: outfitAt(state, z.x, z.y) });
   }
   for (const f of res.features) {
     if (f.key === 'GENERATOR') state.env.generators.push({ x: f.x, y: f.y, z: f.z, fuel: 0, on: false, noise: 0 });
@@ -119,6 +121,8 @@ function thaw(ctx: SimContext, chunk: number): void {
   for (const z of f.zombies) {
     const zs = spawnZombie(state, z.type, { x: z.x, y: z.y, z: z.z }, z.dormant);
     zs.hp = z.hp;
+    zs.outfit = z.outfit;
+    zs.carried = z.carried;
   }
   for (const n of f.npcs) state.npcs.push(n);
   for (const c of f.containers) state.containers.push(c);
@@ -137,7 +141,7 @@ function freezeOutside(state: GameState, active: Set<number>): void {
     const c = chunkIndexOf(state, z.actor.pos.x, z.actor.pos.y);
     if (active.has(c)) { keepZ.push(z); continue; }
     if (z.actor.dead) continue;
-    frozenAt(st, c).zombies.push({ type: z.type, x: z.actor.pos.x, y: z.actor.pos.y, z: z.actor.level, hp: z.hp, dormant: z.ai.mode === 'DORMANT' });
+    frozenAt(st, c).zombies.push({ type: z.type, x: z.actor.pos.x, y: z.actor.pos.y, z: z.actor.level, hp: z.hp, dormant: z.ai.mode === 'DORMANT', outfit: z.outfit, carried: z.carried });
   }
   state.zombies = keepZ;
   const keepN: NpcState[] = [];
@@ -187,11 +191,13 @@ function updateMigrants(ctx: SimContext, dt: number, active: Set<number>): void 
       if (t) {
         const z = spawnZombie(state, m.type, { x: t.x + 0.5, y: t.y + 0.5, z: 0 }, false);
         z.hp = m.hp;
+        z.outfit = m.outfit;
+        z.carried = m.carried;
         investigate(z, m.tx, m.ty, 0, 0.8);
         continue;
       }
     }
-    if (len < 2) { frozenAt(st, c).zombies.push({ type: m.type, x: m.x, y: m.y, z: 0, hp: m.hp, dormant: false }); continue; }
+    if (len < 2) { frozenAt(st, c).zombies.push({ type: m.type, x: m.x, y: m.y, z: 0, hp: m.hp, dormant: false, outfit: m.outfit, carried: m.carried }); continue; }
     keep.push(m);
   }
   st.migrants = keep;
@@ -213,7 +219,7 @@ export function attachStreaming(ctx: SimContext): void {
       f.zombies = f.zombies.filter((z) => {
         if (z.z !== 0 || Math.hypot(z.x - s.origin.x, z.y - s.origin.y) > reach * ZOMBIES[z.type].hearing) return true;
         const rng = ctx.state.rng;
-        st.migrants.push({ type: z.type, x: z.x, y: z.y, hp: z.hp, tx: s.origin.x + rng.range(-3, 3), ty: s.origin.y + rng.range(-3, 3) });
+        st.migrants.push({ type: z.type, x: z.x, y: z.y, hp: z.hp, tx: s.origin.x + rng.range(-3, 3), ty: s.origin.y + rng.range(-3, 3), outfit: z.outfit, carried: z.carried });
         return false;
       });
     }

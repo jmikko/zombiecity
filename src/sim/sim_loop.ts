@@ -41,6 +41,7 @@ import { attachStats, trackDistance } from './stats';
 import { attachCampaign, updateCampaign } from './campaign';
 import { attachRadioSos } from './world/radio_sos';
 import { stepTutorial, attachTutorial } from './tutorial';
+import { attachStory, updateStory } from './world/story';
 import { attachRunLog, updateRunLog } from './run_log';
 import { attachBodyCondition, updateBodyCondition } from './entities/body_condition_update';
 import { healMultOf } from './entities/body_condition';
@@ -88,6 +89,7 @@ export class Simulation implements SimContext {
     attachCampaign(this);
     attachRadioSos(this);
     attachTutorial(this);
+    attachStory(this);
     attachRunLog(this);
     attachBodyCondition(this);
     attachEscapes(this);
@@ -148,6 +150,7 @@ export class Simulation implements SimContext {
     updateElectrifiedFences(this);
     updateCorpseMiasma(this, GAME_SECONDS_PER_TICK);
     updateDirector(this, dt);
+    updateStory(this);
     updateStreaming(this);
     updateEnvironment(this, dt, GAME_SECONDS_PER_TICK);
     if (s.tick % COLD_SWEEP_TICKS === 0) for (const c of s.containers) settleCold(s, c);

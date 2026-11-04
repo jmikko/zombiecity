@@ -15,6 +15,8 @@ export interface MenuHooks {
   settings: SettingsForm;
   /** Download the finished run's input replay; returns an error message or null. */
   replay?(): string | null;
+  /** Sandbox: continue as a new survivor in the same world; true when it worked. */
+  survivor?(): boolean;
 }
 
 export interface EndInfo {
@@ -25,6 +27,7 @@ export interface EndInfo {
   rank: number;
   /** Last run-log entries, oldest first ("what led to your death"). */
   recap?: { when: string; text: string; kind: string }[];
+  canContinue?: boolean;    // sandbox death: offer "Continue as a new survivor"
 }
 
 /** Timeline colours per run-log kind. */
@@ -57,6 +60,7 @@ export class MenuUi {
         case 'import': void this.importFile(); return;
         case 'end-replay': { const err = this.hooks.replay?.() ?? null; const n = this.root.querySelector('.end-note'); if (n) n.textContent = err ?? 'Replay downloaded.'; return; }
         case 'continue': void this.continueLatest(); return;
+        case 'survivor': if (this.hooks.survivor?.()) this.hide(); return;
         default:
       }
     });
@@ -155,7 +159,7 @@ export class MenuUi {
         `<li style="margin:3px 0 3px -12px;padding-left:8px;border-left:3px solid ${RECAP_COLORS[e.kind] ?? '#9ca3af'}"><span class="dim">${esc(e.when)}</span> · ${esc(e.text)}</li>`).join('')}</ol>` : '';
     this.card(`<h1 class="${info.won ? 'won' : ''}">${esc(info.title)}</h1><div>${esc(info.cause)}</div>${rank}
       <table class="records">${rows}</table>${recap}
-      <div class="buttons"><button class="primary" data-action="new">New game</button><button data-action="load-screen">Load a save</button><button data-action="title">Main menu</button>
+      <div class="buttons">${info.canContinue && this.hooks.survivor ? '<button class="primary" data-action="survivor">Continue as a new survivor</button>' : ''}<button class="${info.canContinue ? '' : 'primary'}" data-action="new">New game</button><button data-action="load-screen">Load a save</button><button data-action="title">Main menu</button>
         ${this.hooks.replay ? '<button data-action="end-replay" title="Input replay of this run, for bug reports">Download replay</button>' : ''}</div><div class="end-note dim small"></div>`, true);
   }
 

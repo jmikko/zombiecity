@@ -27,7 +27,7 @@ import { loadPrefs, actionFor, keyName, type Prefs, type ActionId } from './view
 import type { SlotId } from './view/storage';
 import { ReplayRecorder, type ReplayBase } from './sim/replay';
 import { serializeGameState } from './sim/save_load';
-import { saveSim, loadSim, endInfo } from './view/game_saves';
+import { saveSim, loadSim, endInfo, continueSurvivor } from './view/game_saves';
 import { downloadReplay } from './view/save_files';
 import { registerServiceWorker } from './view/pwa';
 
@@ -70,7 +70,8 @@ class Game {
     this.hints = new HintsUi(ui, () => this.prefs); this.a11y = new A11yLayer(ui, this.renderer, () => this.sim, () => this.prefs);
     const replay = (): string | null => downloadReplay(this.sim, this.replay);
     this.pause = new PauseUi(ui, { save: (s) => this.saveTo(s), load: (s) => this.loadFrom(s), quit: () => this.quitToTitle(), settings: this.settings, replay });
-    this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings, replay });
+    this.menu = new MenuUi(ui, { start: (o) => this.start(o), load: (s) => this.loadFrom(s), settings: this.settings, replay,
+      survivor: () => { const ok = !!this.sim && continueSurvivor(this.sim); if (ok) this.endShown = false; return ok; } });
     this.tutorialRange = new TutorialRangeUi(ui, send, (t, off) => this.playTutorialVoice(t, off), () => this.quitToTitle(), () => { this.body.toggle(true); send({ type: 'INSPECT_HEALTH' }); }, () => this.map.toggle(true), (w) => this.placer.start(w));
     this.ctxMenu = new ContextMenu(ui, { input: this.input, renderer: this.renderer, sim: () => this.sim, bindings: () => this.prefs.bindings, openTrade: (id) => this.inv.showTrade(id), blocked: () => this.menu.open || this.pause.open || this.settings.capturing || this.placer.what !== null }); this.input.onHotkey = (code) => this.ctxMenu.key(code) || this.hotkey(code);
     for (const ev of ['keydown', 'mousedown']) window.addEventListener(ev, () => this.audio.unlock());

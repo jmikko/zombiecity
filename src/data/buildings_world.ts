@@ -28,5 +28,5 @@ export const WORLD_BUILDINGS: Record<WorldBuildingKind, BuildingDef> = {
   GUN_STORE: { kind: 'GUN_STORE', name: 'Guns & Sporting Goods', floors: 1, width: [11, 13], height: [9, 11], wall: WallMat.BRICK,
     rooms: [['GUN_SHOP', 'STORAGE', 'OFFICE']],
     guaranteed: [{ room: 'GUN_SHOP', items: [{ itemId: 'HuntingRifle', count: 1 }, { itemId: 'RifleAmmo', count: 20 }, { itemId: 'ShotgunShells', count: 12 },
-      { itemId: 'HuntingKnife', count: 1 }] }] },
+      { itemId: 'HuntingKnife', count: 1 }, { itemId: 'HuntingBow', count: 1 }, { itemId: 'Arrow', count: 10 }, { itemId: 'GunCleaningKit', count: 1 }] }] },
 };

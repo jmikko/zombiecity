@@ -26,11 +26,9 @@ import { createDefaultFactions, type FactionState } from './ai/factions';
 import type { MapNote, MapNoiseRecord } from './world/map_notes';
 import type { WireNode } from './entities/wiring';
 import type { TutorialState } from './tutorial';
-import type { StoryState, ZombieOutfit } from './world/story_types';
 import type { BodyCondition } from './entities/body_condition';
 
 /** Root serializable state. Everything the simulation needs lives here. */
-
 export interface SosMission {
   id: number;
   x: number;
@@ -180,8 +178,7 @@ export interface ZombieState {
   corpseAge: number;
   burnTimer: number;         // > 0 while on fire (sim seconds)
   scorch?: number;           // 0..1 how charred the body is by fire (render only)
-  outfit?: ZombieOutfit;     // work clothes from where it turned (render + drops)
-  carried?: ItemStack[];     // gear it still wears / carries (reanimated survivors) — dropped on death
+  outfit?: import('./world/story_types').ZombieOutfit; carried?: ItemStack[];   // work clothes; a reanimated survivor's gear
   gutted?: boolean;          // corpse already used for a guts smear
 }
 
@@ -257,9 +254,7 @@ export interface GameState {
   wireNodes: WireNode[];
   activeSos: SosMission | null;
   undergroundRegions: UndergroundRegion[];
-  tutorial: TutorialState | null;
-  /** World story: notes read, broadcasts heard, horde nights (absent in old saves). */
-  story?: StoryState;
+  tutorial: TutorialState | null; story?: import('./world/story_types').StoryState;   // story: notes, broadcasts, horde nights
   /** Arrows / bolts in flight (absent in older saves). */
   projectiles?: Projectile[];
   /** Notable run moments for the death recap (created on first entry). */

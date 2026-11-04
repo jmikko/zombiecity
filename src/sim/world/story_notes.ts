@@ -25,6 +25,8 @@ const WORK = new Set(['HOSPITAL', 'CLINIC', 'POLICE_STATION', 'SCHOOL', 'LIBRARY
  * (no RNG draws), so the rest of the generated map is unchanged.
  */
 export function addStoryLoot(key: number, plans: readonly BuildingPlan[], containers: ContainerSpawn[], home?: BuildingPlan | null): void {
+  // Story items rolled from loot tables get their seed here too.
+  for (const c of containers) c.loot.forEach((s, i) => { if (s.seed === undefined && ITEMS.get(s.itemId)?.reading?.story) s.seed = storyHash(key, c.x, c.y, c.z * 64 + i); });
   for (const b of plans) {
     if (b === home) continue;
     const inside = containers.filter((c) => inRect(b.rect, c.x, c.y));

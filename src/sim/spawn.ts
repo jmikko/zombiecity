@@ -19,6 +19,7 @@ import { createEnv } from './world/environment';
 import { createStats } from './stats';
 import { Rng } from '../core/rng';
 import { inRect, revealHomeAndBlock } from './world/world_builder';
+import { outfitAt } from './world/outfits';
 
 /** New-game construction: map, player, containers, zombies, NPCs, hordes. */
 
@@ -69,7 +70,7 @@ export function createGameState(opts: NewGameOptions): GameState {
     });
   }
   if (opts.spawnZombies !== false) {
-    for (const z of map.zombieSpawns) spawnZombie(state, z.type as ZombieType, { x: z.x, y: z.y, z: z.z }, z.dormant);
+    for (const z of map.zombieSpawns) spawnZombie(state, z.type as ZombieType, { x: z.x, y: z.y, z: z.z }, z.dormant).outfit = outfitAt(state, z.x, z.y);
   }
   if (opts.spawnNpcs !== false) {
     for (const n of map.npcSpawns) createNpc(state, { x: n.x, y: n.y, z: n.z }, n.archetype as NpcArchetype).groupId = n.groupId ?? 0;

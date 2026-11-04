@@ -130,8 +130,11 @@ export function buildCountyPlan(seed: number): CountyPlan {
   const big: Town = { id: 0, name: bigName, sx0: rng.int(7, 8), sy0: highwayRow - 4, w: 3, h: 3 };
   const small: Town = { id: 1, name: rng.pick(SMALL_TOWNS), sx0: 1, sy0: highwayRow + 2, w: 2, h: 2 };
   towns.push(big, small);
-  // 4 town sectors take 2 extras and 4 suburbs 1 each: all 12 get placed.
-  const bigExtras: LotKind[] = rng.shuffle([...TOWN_EXTRAS, 'SCHOOL', 'MOTEL', 'GUN_STORE', 'WAREHOUSE']);
+  // 4 town sectors take 2 extras and 4 suburbs 1 each: all 12 get placed. The gun store and the
+  // warehouse are slotted in with their own generator so the plan's RNG stream stays unchanged.
+  const bigExtras: LotKind[] = rng.shuffle([...TOWN_EXTRAS, 'SCHOOL', 'MOTEL']);
+  const extraRng = new Rng(hashSeed(`extras:${seed}`));
+  for (const k of ['GUN_STORE', 'WAREHOUSE'] as const) bigExtras.splice(extraRng.int(0, bigExtras.length), 0, k);
   for (let dy = 0; dy < big.h; dy++) {
     for (let dx = 0; dx < big.w; dx++) {
       const s = at(big.sx0 + dx, big.sy0 + dy);
@@ -139,7 +142,7 @@ export function buildCountyPlan(seed: number): CountyPlan {
       s.kind = dx === 1 && dy === 1 ? 'DOWNTOWN' : dx === 1 || dy === 1 ? 'TOWN' : 'SUBURB';
     }
   }
-  const smallExtras: LotKind[] = rng.shuffle([...TOWN_EXTRAS, 'BAR']);
+  const smallExtras: LotKind[] = rng.shuffle([...TOWN_EXTRAS]);
   for (let dy = 0; dy < small.h; dy++) {
     for (let dx = 0; dx < small.w; dx++) {
       const s = at(small.sx0 + dx, small.sy0 + dy);

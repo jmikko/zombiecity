@@ -10,6 +10,7 @@ export interface RunStats {
   bites: number;
   lastX: number;
   lastY: number;
+  startedAt?: number;        // game second this survivor's run began (respawned survivors; default day 1 08:00)
 }
 
 export function createStats(x: number, y: number): RunStats {
@@ -37,7 +38,7 @@ export function trackDistance(state: GameState): void {
   st.lastY = p.y;
 }
 
-/** Game time survived since the run started (day 1, 08:00), in game seconds. */
+/** Game time survived since the run started (day 1, 08:00, or the respawn), in game seconds. */
 export function survivedSeconds(state: GameState): number {
-  return Math.max(0, state.clock.totalSeconds - 8 * 3600);
+  return Math.max(0, state.clock.totalSeconds - (state.stats.startedAt ?? 8 * 3600));
 }

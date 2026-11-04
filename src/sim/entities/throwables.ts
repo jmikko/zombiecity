@@ -1,4 +1,5 @@
 import type { Vec2 } from '../../core/types';
+import { humanFireMult, zombieFireMult } from '../world/outfits';
 import type { SimContext } from '../context';
 import { emitSound, message } from '../context';
 import type { Fire, GameState, Human, NoiseMaker, PlayerState } from '../game_state';
@@ -201,7 +202,7 @@ export function updateHazards(ctx: SimContext, dt: number): void {
       if (f) {
         const heat = f.heat ?? 1;
         z.burnTimer = Math.max(z.burnTimer, BURN_TIME * heat);
-        damageZombie(ctx, z, FIRE_ZOMBIE_DPS * heat * dt, s.player.actor.id, 0);
+        damageZombie(ctx, z, FIRE_ZOMBIE_DPS * heat * dt * zombieFireMult(z), s.player.actor.id, 0);
       }
     }
     for (const h of livingHumans(s)) {
@@ -209,7 +210,7 @@ export function updateHazards(ctx: SimContext, dt: number): void {
       if (!f || shieldedByVehicle(ctx, h)) continue;
       const heat = f.heat ?? 1;
       h.burnTimer = Math.max(h.burnTimer ?? 0, HUMAN_BURN_TIME * heat);
-      h.body.health = Math.max(0, h.body.health - FIRE_HUMAN_DPS * heat * dt);
+      h.body.health = Math.max(0, h.body.health - FIRE_HUMAN_DPS * heat * dt * humanFireMult(h));
       if (h === s.player && s.tick % 60 === 0) message(ctx, 'You are burning! Get out of the fire!', 'danger');
       killHumanIfDead(ctx, h, 'Burned to death');
     }
@@ -219,12 +220,12 @@ export function updateHazards(ctx: SimContext, dt: number): void {
   for (const z of s.zombies) {
     if (z.actor.dead || z.burnTimer <= 0) continue;
     z.burnTimer -= dt;
-    damageZombie(ctx, z, BURN_DPS * dt, s.player.actor.id, 0);
+    damageZombie(ctx, z, BURN_DPS * dt * zombieFireMult(z), s.player.actor.id, 0);
   }
   for (const h of livingHumans(s)) {
     if (!h.burnTimer || h.burnTimer <= 0) continue;
     h.burnTimer = Math.max(0, h.burnTimer - dt);
-    h.body.health = Math.max(0, h.body.health - HUMAN_BURN_DPS * dt);
+    h.body.health = Math.max(0, h.body.health - HUMAN_BURN_DPS * dt * humanFireMult(h));
     if (h === s.player && s.tick % 90 === 0) message(ctx, 'Your clothes are on fire!', 'danger');
     killHumanIfDead(ctx, h, 'Burned to death');
   }
