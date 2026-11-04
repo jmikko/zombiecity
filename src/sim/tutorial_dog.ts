@@ -3,6 +3,9 @@ import { spawnAnimal } from './entities/animals';
 import { FEED_GAP, TAME_FEEDS, playerDog } from './entities/dog_companion';
 import { freeTileAhead } from './spawn_entities';
 import { normalize } from '../core/vec';
+import { viewLevel } from './entities/actor';
+import { tileWalkable } from './world/tile_flags';
+import type { Vec3 } from '../core/types';
 
 /**
  * The tutorial's dog page: a stray called in front of the player and how far the player got
@@ -12,13 +15,24 @@ import { normalize } from '../core/vec';
 /** Share of the page done once the dog is yours; petting it or giving it an order does the rest. */
 export const DOG_OWNED_PROGRESS = 0.6;
 
+const CALL_DIST = 1.3;   // tiles in front of you: inside feeding reach (2.2)
+
+/** A spot about CALL_DIST in front of the player, else the nearest free tile ahead. */
+function spotAhead(state: GameState): Vec3 | null {
+  const a = state.player.actor;
+  const z = viewLevel(a);
+  const x = a.pos.x + a.facing.x * CALL_DIST;
+  const y = a.pos.y + a.facing.y * CALL_DIST;
+  return tileWalkable(state.world, Math.floor(x), Math.floor(y), z) ? { x, y, z } : freeTileAhead(state, 2);
+}
+
 /**
- * Calls a lone stray ~3 tiles ahead (re-using a stray that is already around, so it stays a lone dog).
+ * Calls a lone stray just ahead, within feeding reach (re-using a stray that is already around, so it stays a lone dog).
  * It has been fed once already: calm, and ready for its next meal. Returns the message to show.
  */
 export function spawnTutorialDog(state: GameState): string {
   if (playerDog(state)) return 'You already have a dog. Sneak (C) and press F to pet it, or press F to tell it to stay.';
-  const at = freeTileAhead(state, 3);
+  const at = spotAhead(state);
   if (!at) return 'No free spot nearby for a dog.';
   const dog = state.animals.find((a) => a.type === 'FERAL_DOG' && !a.dead && !a.owned)
     ?? spawnAnimal(state, 'FERAL_DOG', at);

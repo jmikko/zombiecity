@@ -105,7 +105,12 @@ export function findInteractable(state: GameState, h: Human): Interactable | nul
     }
   }
   const dog = dogInteractable(state, h);
-  if (dog && (!best || dog.score - 0.3 < best.score)) best = { kind: 'DOG', label: dog.label, score: dog.score, animalId: dog.animalId };
+  const dogPos = dog ? state.animals.find((an) => an.id === dog.animalId)?.actor.pos : undefined;
+  // Like containers and bodies, the one you face wins (a stray beside a crate is still reachable).
+  // dog.score is centre to centre (containers measure to the tile's nearest edge): drop the body
+  // radius and halve the rest, so a dog you face beats a crate at your elbow.
+  const dogScore = dog && dogPos ? Math.max(0, dog.score - 0.5) * 0.5 + angleTo(a.facing, dogPos.x - a.pos.x, dogPos.y - a.pos.y) * 0.35 : 0;
+  if (dog && (!best || dogScore - 0.3 < best.score)) best = { kind: 'DOG', label: dog.label, score: dogScore, animalId: dog.animalId };
   return escapeInteractable(state, h, best);
 }
 

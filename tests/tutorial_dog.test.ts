@@ -7,6 +7,7 @@ import { STEP_DEFS, TUTORIAL_STEP_ORDER } from '../src/sim/tutorial_steps';
 import { DOG_OWNED_PROGRESS } from '../src/sim/tutorial_dog';
 import { interactDog, playerDog, FEED_GAP } from '../src/sim/entities/dog_companion';
 import { countOf } from '../src/sim/entities/inventory';
+import { findInteractable } from '../src/sim/entities/interactions';
 import { dist } from '../src/core/vec';
 import { run } from './helpers/sim_helpers';
 
@@ -41,6 +42,20 @@ describe('tutorial: taming and keeping a dog', () => {
     run(sim, 120);
     expect(dog.state).not.toBe('ATTACK');
     expect(sim.state.player.body.regions.every((r) => r.wounds.length === 0)).toBe(true);
+  });
+
+  it('F picks the stray you face, even with the supply chest right beside you', () => {
+    const sim = dogPage();
+    const chest = sim.state.containers.find((c) => c.name === 'Supply Chest')!;
+    call(sim);
+    const dog = strays(sim)[0]!;
+    const p = sim.state.player.actor;
+    p.pos = { x: chest.x + 0.5, y: chest.y + 1.3, z: chest.z };       // just south of the chest
+    dog.actor.pos = { x: p.pos.x + 1.2, y: p.pos.y, z: chest.z };     // a step east
+    p.facing = { x: 1, y: 0 };
+    expect(findInteractable(sim.state, sim.state.player)?.kind).toBe('DOG');
+    p.facing = { x: 0, y: -1 };
+    expect(findInteractable(sim.state, sim.state.player)?.kind).toBe('CONTAINER');
   });
 
   it('completes after taming the dog and telling it to stay', () => {
