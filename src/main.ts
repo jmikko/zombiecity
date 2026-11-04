@@ -33,6 +33,7 @@ import { downloadReplay } from './view/save_files';
 import { registerServiceWorker } from './view/pwa';
 import { applyInstalledMods } from './view/mods_store';
 import { activeStamps, modsMismatch } from './sim/mods';
+import { t, setLocale } from './i18n';
 
 /** App entry point: fixed-step Sim -> View loop, input, UI, save slots and the menus. */
 
@@ -94,6 +95,7 @@ class Game {
   }
 
   private applyPrefs(p: Prefs): void {
+    document.documentElement.lang = setLocale(p.language ?? (navigator.language.toLowerCase().startsWith('fi') ? 'fi' : 'en'));
     this.input.bindings = p.bindings;
     this.input.viewAngle = this.renderer.viewAngle;
     this.audio.viewAngle = this.renderer.viewAngle;
@@ -155,7 +157,7 @@ class Game {
     this.attach(sim);
     this.menu.hide();
     this.pause.toggle(false);
-    sim.bus.emit('MESSAGE', { text: 'Game loaded.', tone: 'good' });
+    sim.bus.emit('MESSAGE', { text: t('saves.loaded'), tone: 'good' });
     const modWarning = modsMismatch(sim.state.mods, activeStamps());
     if (modWarning) sim.bus.emit('MESSAGE', { text: modWarning, tone: 'warn' });
     return true;
@@ -165,7 +167,7 @@ class Game {
     this.renderer.rotate(d);
     this.input.viewAngle = this.renderer.viewAngle;
     this.audio.viewAngle = this.renderer.viewAngle;
-    this.sim?.bus.emit('MESSAGE', { text: `View: ${this.renderer.viewAngleName}`, tone: 'info' });
+    this.sim?.bus.emit('MESSAGE', { text: t('main.view', { angle: this.renderer.viewAngleName }), tone: 'info' });
   }
 
   private hotkey(code: string): boolean {
@@ -182,7 +184,7 @@ class Game {
     if (this.pause.open) return true;
     if (code === 'F4') {
       const mode = this.renderer.weather.cycle();
-      this.sim?.bus.emit('MESSAGE', { text: mode === 'clear' ? 'Weather preview off (F4).' : `Weather preview: ${mode} (F4).`, tone: 'info' });
+      this.sim?.bus.emit('MESSAGE', { text: mode === 'clear' ? t('main.weatherOff') : t('main.weather', { mode: t(`main.weather.${mode}`) }), tone: 'info' });
       return true;
     }
     if (code === this.prefs.bindings.rotateLeft || code === 'KeyQ') { this.rotateView(-1); return true; }
@@ -197,7 +199,7 @@ class Game {
       case 'trade': {
         const npc = this.sim && nearestTalkableNpc(this.sim.state);
         if (npc) this.inv.showTrade(npc.actor.id);
-        else this.sim?.bus.emit('MESSAGE', { text: 'Nobody to talk to nearby.', tone: 'info' });
+        else this.sim?.bus.emit('MESSAGE', { text: t('main.nobody'), tone: 'info' });
         return true;
       }
       case 'debug': this.renderer.debug.enabled = !this.renderer.debug.enabled; return true;
@@ -207,7 +209,7 @@ class Game {
       case 'mute': {
         this.prefs.muted = !this.prefs.muted;
         this.applyPrefs(this.prefs);
-        this.sim?.bus.emit('MESSAGE', { text: this.prefs.muted ? 'Sound muted.' : 'Sound on.', tone: 'info' });
+        this.sim?.bus.emit('MESSAGE', { text: this.prefs.muted ? t('main.muted') : t('main.soundOn'), tone: 'info' });
         return true;
       }
       case 'help': this.hud.showHelp = !this.hud.showHelp; return true;

@@ -51,6 +51,8 @@ export interface Prefs {
   /** Accessibility (optional: older stored prefs lack them; applied by view/a11y). */
   soundCues?: boolean; captions?: boolean; uiScale?: number; largeText?: boolean;
   reduceShake?: boolean; reduceFlashes?: boolean; colorBlind?: ColorBlindMode; minimap?: boolean;
+  /** UI language ('en', 'fi'); absent = follow the browser language (view/i18n). */
+  language?: string;
 }
 
 export type InvSortKey = 'none' | 'name' | 'category' | 'weight' | 'value' | 'freshness';
@@ -77,6 +79,7 @@ export function loadPrefs(): Prefs {
       const saved = JSON.parse(raw) as Partial<Prefs>;
       Object.assign(p, saved, { bindings: { ...DEFAULT_BINDINGS, ...(saved.bindings ?? {}) } });
       if (p.invSort !== undefined && !INV_SORT_KEYS.includes(p.invSort)) delete p.invSort;
+      if (p.language !== undefined && !(typeof p.language === 'string' && /^[a-z]{2}$/.test(p.language))) delete p.language;
       // Migrate legacy bindings: Q and E are strictly reserved for rotation
       if (p.bindings.sprint === 'KeyQ' || p.bindings.sprint === 'KeyE') p.bindings.sprint = 'ShiftLeft';
       if (p.bindings.interact === 'KeyE') p.bindings.interact = 'KeyF';

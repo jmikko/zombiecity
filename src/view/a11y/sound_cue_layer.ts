@@ -3,6 +3,7 @@ import type { ViewAngle } from '../view_rotation';
 import { viewLevel } from '../../sim/entities/actor';
 import { SeenState } from '../../core/types';
 import { el, esc } from '../ui/dom';
+import { t, tOr } from '../../i18n';
 import {
   CUE_CATEGORY, CUE_ICON, SOUND_CAPTION, CueTracker, CaptionLog, cueFor, cueAlpha, captionText, shouldCaption,
   closenessOf, groanChance, groanRadius, type CueSpec,
@@ -38,12 +39,12 @@ export class SoundCueLayer {
     sim.bus.on('SOUND_EMITTED', (s) => {
       const cat = CUE_CATEGORY[s.sourceType];
       if (!cat || s.sourceId === sim.state.player.actor.id) return;
-      this.offer(sim, { category: cat, label: SOUND_CAPTION[s.sourceType], origin: s.origin, radius: s.radius });
+      this.offer(sim, { category: cat, label: tOr(`cue.sound.${s.sourceType}`, SOUND_CAPTION[s.sourceType]), origin: s.origin, radius: s.radius });
     });
     sim.bus.on('META_EVENT', (e) => this.offer(sim, {
-      category: 'siren', label: e.kind === 'SIREN' ? 'Distant siren' : 'Helicopter overhead', origin: e.origin, radius: 160,
+      category: 'siren', label: e.kind === 'SIREN' ? t('cue.siren') : t('cue.helicopter'), origin: e.origin, radius: 160,
     }, true));
-    sim.bus.on('HORDE_MATERIALIZED', (e) => this.offer(sim, { category: 'horde', label: 'Horde moaning', origin: e.at, radius: 120 }));
+    sim.bus.on('HORDE_MATERIALIZED', (e) => this.offer(sim, { category: 'horde', label: t('cue.horde'), origin: e.at, radius: 120 }));
   }
 
   private offer(sim: Simulation, spec: CueSpec, everywhere = false, quietCaption = false): void {
@@ -81,7 +82,7 @@ export class SoundCueLayer {
       if (Math.random() >= groanChance(agitated, dt)) continue;
       const zp = z.actor.pos;
       const seen = w.seen(Math.floor(zp.x), Math.floor(zp.y), z.actor.level) === SeenState.VISIBLE;
-      this.offer(sim, { category: 'zombie', label: agitated ? 'Zombie snarl' : 'Zombie groan', origin: zp, radius: groanRadius(z.type) }, false, seen);
+      this.offer(sim, { category: 'zombie', label: agitated ? t('cue.snarl') : t('cue.groan'), origin: zp, radius: groanRadius(z.type) }, false, seen);
     }
   }
 

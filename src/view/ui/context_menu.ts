@@ -7,6 +7,7 @@ import type { InputController } from '../input';
 import type { IsoRenderer } from '../iso_renderer';
 import { keyName, type ActionId } from '../prefs';
 import { el, esc, setHtml } from './dom';
+import { t, tOr } from '../../i18n';
 
 /** What the right-click menu needs from the app. */
 export interface ContextMenuDeps {
@@ -18,6 +19,9 @@ export interface ContextMenuDeps {
   bindings: () => Record<ActionId, string>;
   openTrade: (npcId: number) => void;
 }
+
+/** Sim-made labels / reasons are English; exact matches translate via `prompt.<English>` (else unchanged). */
+const ctxText = (s: string): string => tOr(`prompt.${s}`, s);
 
 /** Ticks the player keeps facing the chosen target, so the pressed key acts on exactly it. */
 const FACE_TICKS = 2;
@@ -135,7 +139,7 @@ export class ContextMenu {
     // Re-check against the live state: things move and run out between frames.
     const a = contextActions(sim.state, at).find((it) => it.id === picked.id && it.target === picked.target);
     if (!a || !a.enabled) {
-      sim.bus.emit('MESSAGE', { text: `${picked.label}: ${a?.reason ?? picked.reason ?? 'not possible any more'}.`, tone: 'warn' });
+      sim.bus.emit('MESSAGE', { text: `${ctxText(picked.label)}: ${a?.reason ? ctxText(a.reason) : picked.reason ? ctxText(picked.reason) : t('ctx.notPossible')}.`, tone: 'warn' });
       return;
     }
     this.face = a.face;
@@ -154,13 +158,13 @@ export class ContextMenu {
     let html = '';
     let group = '';
     this.items.forEach((a, i) => {
-      if (a.target !== group) { group = a.target; html += `<div class="ctx-head">${esc(group)}</div>`; }
+      if (a.target !== group) { group = a.target; html += `<div class="ctx-head">${esc(ctxText(group))}</div>`; }
       const k = this.keyLabel(a);
       html += `<div class="ctx-row${a.enabled ? '' : ' off'}${i === this.sel ? ' sel' : ''}" data-i="${i}">`
-        + `<span>${esc(a.label)}</span>${k ? `<kbd>${esc(k)}</kbd>` : ''}`
-        + `${a.reason ? `<div class="ctx-why">${esc(a.reason)}</div>` : ''}</div>`;
+        + `<span>${esc(ctxText(a.label))}</span>${k ? `<kbd>${esc(k)}</kbd>` : ''}`
+        + `${a.reason ? `<div class="ctx-why">${esc(ctxText(a.reason))}</div>` : ''}</div>`;
     });
-    if (!this.items.length) html = '<div class="ctx-head">Nothing to do here</div>';
+    if (!this.items.length) html = `<div class="ctx-head">${t('ctx.nothing')}</div>`;
     setHtml(this.root, html);
     const s = this.root.style;
     s.display = 'block';
@@ -182,8 +186,8 @@ export class ContextMenu {
     const all = this.overCanvas && !this.d.input.placing ? contextActions(sim.state, this.cursorAt(sim)) : [];
     const hot = hotkeyActions(all);
     if (!hot.length) { this.hint.style.display = 'none'; return; }
-    const more = all.length > hot.length ? ` · <span class="dim">RMB: more</span>` : '';
-    setHtml(this.hint, hot.map((a) => `<kbd>${esc(this.keyLabel(a))}</kbd> ${esc(a.label)}`).join(' · ') + more);
+    const more = all.length > hot.length ? ` · <span class="dim">${t('ctx.more')}</span>` : '';
+    setHtml(this.hint, hot.map((a) => `<kbd>${esc(this.keyLabel(a))}</kbd> ${esc(ctxText(a.label))}`).join(' · ') + more);
     const c = this.cursorClient();
     this.hint.style.display = 'block';
     this.hint.style.left = `${c.x + 18}px`;

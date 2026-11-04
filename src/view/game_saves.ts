@@ -9,6 +9,7 @@ import { saveMeta } from './save_files';
 import { recentRunLog } from '../sim/run_log';
 import { respawnSurvivor } from '../sim/respawn';
 import { updateStreaming } from '../sim/world/streaming';
+import { t, dataText } from '../i18n';
 
 /** Save slots, save files and the end-of-run screen data (kept out of main.ts). */
 
@@ -17,14 +18,14 @@ export async function saveSim(sim: Simulation, slot: SlotId, quiet = false): Pro
   if (s.gameOver) return false;
   const json = serializeGameState(s);
   const ok = await writeSave(saveMeta(s, slot, json), json);
-  if (!quiet || !ok) sim.bus.emit('MESSAGE', { text: ok ? (slot === 'auto' ? 'Autosaved.' : 'Game saved.') : 'Save failed (storage full or blocked).', tone: ok ? 'good' : 'danger' });
+  if (!quiet || !ok) sim.bus.emit('MESSAGE', { text: ok ? (slot === 'auto' ? t('saves.autosaved') : t('saves.saved')) : t('saves.saveFailedFull'), tone: ok ? 'good' : 'danger' });
   return ok;
 }
 
 /** A Simulation restored from a slot, or an error message. */
 export async function loadSim(slot: SlotId): Promise<Simulation | string> {
   const json = await readSave(slot);
-  if (!json) return 'No save in that slot.';
+  if (!json) return t('saves.noSave');
   return simFromJson(json);
 }
 
@@ -32,7 +33,7 @@ export function simFromJson(json: string): Simulation | string {
   try {
     return new Simulation(deserializeGameState(json));
   } catch (err) {
-    return `Could not load: ${String(err)}`;
+    return t('saves.loadFailed', { err: String(err) });
   }
 }
 
@@ -47,15 +48,15 @@ export function endInfo(sim: Simulation): EndInfo {
     : 0;
   return {
     won,
-    title: won ? 'EVACUATED' : 'YOU DIED',
-    cause: won ? 'You reached the last flight out of the county.' : s.gameOver ?? '',
+    title: won ? t('end.evacuated') : t('end.died'),
+    cause: won ? t('end.evacuatedText') : s.gameOver ?? '',
     rank,
     canContinue: !won && s.settings.mode === 'SANDBOX' && s.mapKind !== 'tutorial' && s.player.actor.dead,
     recap: recentRunLog(s, 10).map((e) => ({ when: formatTime({ totalSeconds: e.t }), text: e.text, kind: e.kind })),
     rows: [
-      ['Survived', fmtSurvived(survived)], ['Until', formatTime(s.clock)], ['Zombies killed', String(st.kills)],
-      ['Distance walked', `${(st.distance / 1000).toFixed(2)} km`], ['Containers searched', String(st.containersSearched)],
-      ['Wounds taken', `${st.wounds} (${st.bites} bites)`], ['Mode', `${s.settings.mode.toLowerCase()} · ${difficultyOf(s.settings).name}`],
+      [t('stats.survived'), fmtSurvived(survived)], [t('stats.until'), formatTime(s.clock)], [t('stats.kills'), String(st.kills)],
+      [t('stats.distance'), `${(st.distance / 1000).toFixed(2)} km`], [t('stats.containers'), String(st.containersSearched)],
+      [t('stats.wounds'), t('stats.woundsValue', { wounds: st.wounds, bites: st.bites })], [t('stats.mode'), `${t(`menu.mode.${s.settings.mode}.name`)} · ${dataText('diff', s.settings.difficulty, 'name', difficultyOf(s.settings).name)}`],
     ],
   };
 }
@@ -65,6 +66,6 @@ export function continueSurvivor(sim: Simulation): boolean {
   if (!respawnSurvivor(sim.state)) return false;
   updateStreaming(sim, true);
   sim.refreshFov();
-  sim.bus.emit('MESSAGE', { text: 'Another survivor wakes in a house nearby. The world went on without you — and your old body may still be walking.', tone: 'warn' });
+  sim.bus.emit('MESSAGE', { text: t('end.newSurvivorMsg'), tone: 'warn' });
   return true;
 }

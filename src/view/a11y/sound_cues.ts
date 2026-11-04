@@ -3,6 +3,7 @@ import type { SoundType } from '../../sim/events';
 import type { WorldGrid } from '../../sim/world/chunk_manager';
 import { spatialize } from '../audio/spatial';
 import { worldToCamera, type ViewAngle } from '../view_rotation';
+import { t } from '../../i18n';
 
 /**
  * PURE accessibility logic for visual sound cues and captions (no DOM, no Pixi):
@@ -123,8 +124,8 @@ export function cueFor(listener: Vec3, facing: Vec2, spec: CueSpec, opts: CueOpt
 /** "[Glass shatters — north-east]", "[Zombie groan — close, behind]". */
 export function captionText(c: Cue): string {
   const where = c.closeness === 'close' ? c.relative : c.compass;
-  const parts = [c.closeness, where, c.floor].filter((p) => p !== '');
-  return `[${c.label} — ${parts.join(', ')}]`;
+  const parts = [c.closeness, where, c.floor].filter((p) => p !== '').map((p) => t(`cue.where.${p}`));
+  return t('cue.caption', { label: c.label, where: parts.join(', ') });
 }
 
 /** Whether a cue is notable enough to caption. */

@@ -4,7 +4,8 @@ import type { ReplayRecorder } from '../sim/replay';
 import type { GameState } from '../sim/game_state';
 import { formatTime } from '../core/clock';
 import { campaignObjective } from '../sim/campaign';
-import { readSave, writeSave, SLOT_NAMES, type SaveMeta, type SlotId } from './storage';
+import { readSave, writeSave, type SaveMeta, type SlotId } from './storage';
+import { t } from '../i18n';
 
 /**
  * Save files on disk: export a slot as a .zcsave (gzip when the browser has CompressionStream,
@@ -73,12 +74,12 @@ export async function decodeSave(file: Blob): Promise<string> {
 
 export async function exportSlot(slot: SlotId): Promise<string | null> {
   const json = await readSave(slot);
-  if (!json) return `${SLOT_NAMES[slot]} is empty.`;
+  if (!json) return t('saves.slotEmpty', { slot: t(`slot.${slot}`) });
   try {
     downloadBlob(`zombiecity-${slot}-${fileStamp(new Date())}${SAVE_EXT}`, await encodeSave(json));
     return null;
   } catch (err) {
-    return `Export failed: ${String(err)}`;
+    return t('saves.exportFailed', { err: String(err) });
   }
 }
 
@@ -86,17 +87,17 @@ export async function exportSlot(slot: SlotId): Promise<string | null> {
 export async function importSaveFile(slot: SlotId = 'import'): Promise<string | null | 'cancelled'> {
   const file = await pickFile(`${SAVE_EXT},.json,application/json,application/gzip`);
   if (!file) return 'cancelled';
-  if (file.size > MAX_FILE_BYTES) return 'That file is too large to be a save.';
+  if (file.size > MAX_FILE_BYTES) return t('saves.tooLarge');
   let json: string;
   try {
     json = await decodeSave(file);
   } catch (err) {
-    return `Could not read ${file.name}: ${String(err)}`;
+    return t('saves.readFailed', { file: file.name, err: String(err) });
   }
   try {
     const state = deserializeGameState(json);
     const ok = await writeSave(saveMeta(state, slot, json), json);
-    return ok ? null : 'Import failed: storage is full or blocked.';
+    return ok ? null : t('saves.importFailed');
   } catch (err) {
     return `${file.name} is not a valid save (${String(err)}).`;
   }
@@ -109,7 +110,7 @@ export function replayFileName(seed: number, d: Date): string {
 
 /** Download the input replay since the last new game / load / dawn rebase, with the current hash. */
 export function downloadReplay(sim: Simulation | null, rec: ReplayRecorder | null): string | null {
-  if (!sim || !rec || rec.ticks === 0) return 'Nothing recorded yet.';
+  if (!sim || !rec || rec.ticks === 0) return t('saves.nothingRecorded');
   // A full recorder stopped early, so the current state is past its end: no hash to check.
   const replay = rec.finish(rec.full ? undefined : hashState(sim.state));
   downloadBlob(replayFileName(sim.state.seed, new Date()), new Blob([JSON.stringify(replay)], { type: 'application/json' }));

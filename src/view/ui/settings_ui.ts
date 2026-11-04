@@ -1,6 +1,7 @@
 import { ACTION_LABELS, DEFAULT_BINDINGS, keyName, savePrefs, type ActionId, type Prefs } from '../prefs';
 import { esc } from './dom';
 import { a11ySettingsHtml } from '../a11y/a11y_prefs';
+import { t, getLocale, LANGUAGES } from '../../i18n';
 
 /**
  * Settings form (used by the main menu and the pause menu): audio levels,
@@ -15,22 +16,24 @@ export class SettingsForm {
     const slider = (id: keyof Prefs, label: string): string =>
       `<label class="set-row">${label}<input type="range" min="0" max="100" data-pref="${id}" value="${Math.round((this.prefs[id] as number) * 100)}"></label>`;
     const binds = (Object.keys(ACTION_LABELS) as ActionId[]).map((a) => {
-      const k = this.waiting === a ? '<i>press a key…</i>' : `<kbd>${esc(keyName(this.prefs.bindings[a]))}</kbd>`;
-      return `<div class="bind"><span>${esc(ACTION_LABELS[a])}</span><button data-action="rebind" data-bind="${a}">${k}</button></div>`;
+      const k = this.waiting === a ? `<i>${t('set.pressKey')}</i>` : `<kbd>${esc(keyName(this.prefs.bindings[a]))}</kbd>`;
+      return `<div class="bind"><span>${esc(t(`action.${a}`))}</span><button data-action="rebind" data-bind="${a}">${k}</button></div>`;
     }).join('');
+    const langs = LANGUAGES.map((l) => `<option value="${l.id}" ${getLocale() === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
     return `<div class="settings">
-      <h3>Audio</h3>${slider('master', 'Master volume')}${slider('music', 'Music')}${slider('sfx', 'Effects')}${slider('ambience', 'Ambience (wind, rain)')}
-      <label class="set-row"><span>Mute</span><input type="checkbox" data-pref="muted" ${this.prefs.muted ? 'checked' : ''}></label>
-      <label class="set-row"><span>3D Audio (Headphones)</span>
+      <h3>${t('set.language')}</h3><label class="set-row"><span>${t('set.languageLabel')}</span><select data-pref="language" data-rerender="1">${langs}</select></label>
+      <h3>${t('set.audio')}</h3>${slider('master', t('set.master'))}${slider('music', t('set.music'))}${slider('sfx', t('set.sfx'))}${slider('ambience', t('set.ambience'))}
+      <label class="set-row"><span>${t('set.mute')}</span><input type="checkbox" data-pref="muted" ${this.prefs.muted ? 'checked' : ''}></label>
+      <label class="set-row"><span>${t('set.spatial')}</span>
         <select data-pref="spatialOrientation">
-          <option value="screen" ${this.prefs.spatialOrientation !== 'character' ? 'selected' : ''}>Screen (Recommended)</option>
-          <option value="character" ${this.prefs.spatialOrientation === 'character' ? 'selected' : ''}>Character-facing</option>
+          <option value="screen" ${this.prefs.spatialOrientation !== 'character' ? 'selected' : ''}>${t('set.spatialScreen')}</option>
+          <option value="character" ${this.prefs.spatialOrientation === 'character' ? 'selected' : ''}>${t('set.spatialCharacter')}</option>
         </select>
       </label>
-      <h3>Help</h3><label class="set-row"><span>Show first-day hints</span><input type="checkbox" data-pref="hints" ${this.prefs.hints ? 'checked' : ''}></label>
-      <button data-action="reset-hints">Show all hints again</button>${a11ySettingsHtml(this.prefs)}
-      <h3>Controls</h3><div class="dim small">Mouse: right button aims, left button attacks / fires / throws, wheel zooms.</div>
-      <div class="binds">${binds}</div><button data-action="reset-binds">Reset to defaults</button>
+      <h3>${t('set.help')}</h3><label class="set-row"><span>${t('set.hints')}</span><input type="checkbox" data-pref="hints" ${this.prefs.hints ? 'checked' : ''}></label>
+      <button data-action="reset-hints">${t('set.resetHints')}</button>${a11ySettingsHtml(this.prefs)}
+      <h3>${t('set.controls')}</h3><div class="dim small">${t('set.mouseHelp')}</div>
+      <div class="binds">${binds}</div><button data-action="reset-binds">${t('set.resetBinds')}</button>
     </div>`;
   }
 
@@ -50,6 +53,7 @@ export class SettingsForm {
         const key = select.dataset.pref as keyof Prefs;
         (this.prefs as unknown as Record<string, unknown>)[key] = select.value;
         this.commit();
+        if (select.dataset.rerender) rerender();
       });
     });
     container.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((b) => {
