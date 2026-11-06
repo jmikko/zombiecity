@@ -5,6 +5,7 @@ import { freeTileAhead } from './spawn_entities';
 import { normalize } from '../core/vec';
 import { viewLevel } from './entities/actor';
 import { tileWalkable } from './world/tile_flags';
+import { lineWalkable } from './world/raycast';
 import type { Vec3 } from '../core/types';
 
 /**
@@ -23,7 +24,8 @@ function spotAhead(state: GameState): Vec3 | null {
   const z = viewLevel(a);
   const x = a.pos.x + a.facing.x * CALL_DIST;
   const y = a.pos.y + a.facing.y * CALL_DIST;
-  return tileWalkable(state.world, Math.floor(x), Math.floor(y), z) ? { x, y, z } : freeTileAhead(state, 2);
+  const clear = tileWalkable(state.world, Math.floor(x), Math.floor(y), z) && lineWalkable(state.world, a.pos.x, a.pos.y, x, y, z);
+  return clear ? { x, y, z } : freeTileAhead(state, 2);
 }
 
 /**

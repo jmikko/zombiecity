@@ -17,6 +17,7 @@ import { createVehicle, vehicleNear, type VehicleState } from './entities/vehicl
 import type { VehicleType } from '../data/vehicles_registry';
 import { FloorMat } from '../data/materials';
 import { tileWalkable } from './world/tile_flags';
+import { lineWalkable } from './world/raycast';
 
 /** Factories for every entity kind. */
 
@@ -203,6 +204,8 @@ export function freeTileAhead(state: GameState, ahead = 2): Vec3 | null {
   const z = viewLevel(a);
   const fx = Math.round(a.pos.x + a.facing.x * ahead - 0.5);
   const fy = Math.round(a.pos.y + a.facing.y * ahead - 0.5);
+  // Prefer a tile you can walk straight to (not one behind the wall you are facing).
+  let fallback: Vec3 | null = null;
   for (let r = 0; r <= 4; r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
@@ -210,11 +213,14 @@ export function freeTileAhead(state: GameState, ahead = 2): Vec3 | null {
         const x = fx + dx;
         const y = fy + dy;
         if (x === Math.floor(a.pos.x) && y === Math.floor(a.pos.y)) continue;
-        if (tileWalkable(state.world, x, y, z)) return { x: x + 0.5, y: y + 0.5, z };
+        if (!tileWalkable(state.world, x, y, z)) continue;
+        const at = { x: x + 0.5, y: y + 0.5, z };
+        if (lineWalkable(state.world, a.pos.x, a.pos.y, at.x, at.y, z)) return at;
+        fallback ??= at;
       }
     }
   }
-  return null;
+  return fallback;
 }
 
 /** Tutorial helper: a recruitable survivor on the nearest free tile ~2 tiles ahead of the player. */

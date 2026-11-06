@@ -96,3 +96,25 @@ describe('tutorial: taming and keeping a dog', () => {
     expect(tut.step).toBe('MAP_RADIO');
   });
 });
+
+describe('tutorial helpers never call anyone in behind a wall', () => {
+  it('the stray and the survivor appear on your side of the wall you face', async () => {
+    const { spawnTutorialDog } = await import('../src/sim/tutorial_dog');
+    const { spawnTutorialSurvivor } = await import('../src/sim/spawn_entities');
+    const { lineWalkable } = await import('../src/sim/world/raycast');
+    const { tileWalkable } = await import('../src/sim/world/tile_flags');
+    const state = createGameState({ seed: 1, map: 'test', mode: 'SANDBOX' });
+    const p = state.player.actor;
+    // Just inside the house's west wall, facing it: the yard beyond is walkable but not reachable.
+    p.pos = { x: 10.4, y: 13.5, z: 0 };
+    p.level = 0;
+    p.facing = { x: -1, y: 0 };
+    expect(tileWalkable(state.world, 9, 13, 0)).toBe(true);
+    expect(lineWalkable(state.world, p.pos.x, p.pos.y, 9.1, 13.5, 0)).toBe(false);
+    spawnTutorialDog(state);
+    const dog = state.animals.find((a) => a.type === 'FERAL_DOG' && !a.dead)!;
+    expect(lineWalkable(state.world, p.pos.x, p.pos.y, dog.actor.pos.x, dog.actor.pos.y, 0)).toBe(true);
+    const npc = spawnTutorialSurvivor(state)!;
+    expect(lineWalkable(state.world, p.pos.x, p.pos.y, npc.actor.pos.x, npc.actor.pos.y, 0)).toBe(true);
+  });
+});

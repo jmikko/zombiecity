@@ -3,6 +3,7 @@ import type { SimContext } from '../context';
 import { emitSound, message } from '../context';
 import { dist } from '../../core/vec';
 import { ANIMALS, type AnimalType } from '../../data/animals_registry';
+import { updateWildlife } from './wildlife';
 import { createActor, type Actor } from './actor';
 import type { GameState, Human } from '../game_state';
 import { allocId } from '../game_state';
@@ -105,6 +106,7 @@ export function updateAnimals(ctx: SimContext, _dt: number): void {
     updateAnimalBrain(ctx, a);
   }
   updateDogs(ctx);
+  updateWildlife(ctx.state);
 }
 
 export function hasButcherBlade(h: Human): boolean {

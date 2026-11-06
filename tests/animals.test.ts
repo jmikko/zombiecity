@@ -3,8 +3,19 @@ import { quietSim, placePlayer } from './helpers/sim_helpers';
 import { spawnAnimal, damageAnimal, canButcher, startButcher, finishButcher } from '../src/sim/entities/animals';
 import { countOf, addItem } from '../src/sim/entities/inventory';
 import { updateAnimalBrain } from '../src/sim/ai/animal_brain';
+import { shoveOrStomp, hasShoveTarget } from '../src/sim/combat/combat_resolver';
 
 describe('Animals & Wildlife AI', () => {
+  it('shoving at an animal in front of you does not crash (shoves only move the dead)', () => {
+    const sim = quietSim();
+    placePlayer(sim, 4.5, 10.5);
+    sim.state.player.actor.facing = { x: 1, y: 0 };
+    const dog = spawnAnimal(sim.state, 'FERAL_DOG', { x: 5.3, y: 10.5, z: 0 });
+    expect(hasShoveTarget(sim, sim.state.player)).toBe(false);
+    expect(() => shoveOrStomp(sim, sim.state.player)).not.toThrow();
+    expect(dog.actor.push ?? { x: 0, y: 0 }).toEqual({ x: 0, y: 0 });
+  });
+
   it('deer flees from nearby humans and zombies', () => {
     const sim = quietSim();
     placePlayer(sim, 4, 4);

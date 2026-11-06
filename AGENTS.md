@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 721 Vitest tests.
+> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 728 Vitest tests.
 
 ---
 
@@ -109,6 +109,7 @@ project-root/
     │   │   ├── body_temperature.ts  utilities.ts      # Wetness / cold; generators, campfires, barrels, fridges, radio
     │   │   ├── moodles.ts  reading.ts  traps.ts   # Mental vitals, reading, defensive ground traps
     │   │   ├── building.ts  farming.ts  vehicle.ts  animals.ts  fishing.ts  foraging.ts # Base, vehicles, wilderness
+    │   │   ├── wildlife.ts                            # Deer/rabbit/crow spawns near the player; prunes far animals
     │   │   └── skills_tracker.ts  skill_hooks.ts      # XP ledger + event-driven learn-by-doing
     │   ├── combat/
     │   │   ├── combat_resolver.ts  # Melee arcs, stamina, shove / knockdown / stomp
@@ -581,6 +582,10 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
 - **Hunting & Butchering (`animals.ts`, `animal_brain.ts`):**
   - Wildlife can be hunted using melee swings or firearms; bullet rays and melee sweeps hit animal collision cylinders.
   - Carcasses can be butchered with a blade (Kitchen Knife, Hunting Knife, Machete, Fire Axe) in 10 s, yielding game meat and hides and awarding Foraging & Trapping XP.
+- **Wildlife spawns (`wildlife.ts`, county / neighbourhood only):** every 10 game minutes, while fewer than 6 (3 on the
+  neighbourhood) wild animals are within 60 tiles, a deer herd (1–3), rabbits or crows appear on outdoor ground 24–44 tiles
+  away (deer/rabbits on forest, grass, dirt, fields; crows anywhere outdoors). Wild animals and carcasses > 130 tiles away and
+  crows that flew off are dropped (your dog, half-tamed strays and your dog's quarry/catch are kept).
 - **Fishing (`fishing.ts`):**
   - Requires standing adjacent to water (`FloorMat.WATER`), equipped or carrying a Fishing Rod and Bait Worms.
   - In sub-zero winter temperatures with frozen water, requires an axe or crowbar to cut an ice fishing hole.
@@ -589,7 +594,7 @@ Saves are version 3 (v1/v2 migrate). **Tests:** `gear_food_locks`, `threats_and_
   - Available outdoors on natural ground (Grass, Dirt, Forest, Sand); 4.0 s timed search emitting faint rustling sound (radius 4).
   - Rolls flora and supplies: Tree Branches, Sharp Stones, Bait Worms, Wild Berries, Wild Mushrooms.
   - Foraging skill below level 3 incurs a 15% risk of gathering Poisonous Mushrooms. Awards Foraging XP.
-- Save version 11 with lossless v10→v11 migration. **Tests:** `animals`, `fishing_foraging`.
+- Save version 11 with lossless v10→v11 migration. **Tests:** `animals`, `fishing_foraging`, `wildlife`.
 
 ### PHASE 18 — Survivors 2.0: Companion Orders & Factions
 - **Expanded Companion Orders (`companion_orders.ts`):**

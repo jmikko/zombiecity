@@ -201,7 +201,7 @@ export function hasShoveTarget(ctx: SimContext, h: Human): boolean {
       && angleTo(a.facing, z.actor.pos.x - a.pos.x, z.actor.pos.y - a.pos.y) <= degToRad(65),
   );
   if (prone) return true;
-  return meleeTargets(ctx, h, SHOVE_RANGE, 120, false).length > 0;
+  return meleeTargets(ctx, h, SHOVE_RANGE, 120, false).some((t) => !!t.zombie);
 }
 
 /** Spacebar: stomp a prone zombie's head, otherwise shove standing ones back. */
@@ -227,8 +227,8 @@ export function shoveOrStomp(ctx: SimContext, h: Human): 'STOMP' | 'SHOVE' | 'NO
   const s = skillsOf(h);
   let any = false;
   for (const t of meleeTargets(ctx, h, SHOVE_RANGE, 120, false)) {
-    const z = t.zombie as ZombieState;
-    if (isProne(z.actor)) continue;
+    const z = t.zombie;   // targets also hold animals (hunting); a shove only moves the dead
+    if (!z || isProne(z.actor)) continue;
     any = true;
     const dx = z.actor.pos.x - a.pos.x;
     const dy = z.actor.pos.y - a.pos.y;
