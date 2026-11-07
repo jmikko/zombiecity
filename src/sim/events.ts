@@ -86,5 +86,9 @@ export interface SimEvents {
   RADIO_CONSOLE: { actorId: number; x: number; y: number; z: number; powered: boolean };
   RADIO_LISTEN: { actorId: number };
   CAMPAIGN: { step: string };
+  /** A horde night is coming: stage 1 (noon) .. 3 (an hour before dusk). */
+  HORDE_OMEN: { day: number; stage: number };
+  HORDE_NIGHT: { phase: 'START' | 'END'; day: number; kills: number; wounds: number; breaches: number };
+  BASE_TIER: { buildingId: number; tier: number; name: string };
   MESSAGE: { text: string; tone: MessageTone };
 }

@@ -2,6 +2,7 @@ import type { Simulation } from '../../sim/sim_loop';
 import { countyPlan, SECTOR_SIZE, type SectorKind, type CountyPlan } from '../../sim/world/county/county_plan';
 import { riverCenterX, riverHalfWidth, isLake } from '../../sim/world/county/county_terrain';
 import { CHUNK_SIZE } from '../../sim/world/chunk_manager';
+import { sectorDanger } from '../../sim/world/county/sector_danger';
 import { FLOOR_STYLES, FloorMat } from '../../data/materials';
 import { TileFlags } from '../../core/types';
 import type { UiCommand } from '../../sim/intent';
@@ -117,6 +118,12 @@ export class WorldMapUi {
     for (const sp of plan.sectors) {
       g.fillStyle = KIND_COLOR[sp.kind];
       g.fillRect(sp.sx * s, sp.sy * s, s, s);
+      // Risk and reward: dangerous sectors (more dead, better loot) are washed red.
+      const danger = sectorDanger(sp.kind);
+      if (danger >= 2) {
+        g.fillStyle = `rgba(190, 40, 36, ${0.1 * (danger - 1)})`;
+        g.fillRect(sp.sx * s, sp.sy * s, s, s);
+      }
     }
     g.fillStyle = '#2c4a5e';
     for (let y = 0; y < size; y++) {

@@ -20,6 +20,7 @@ import { addItem } from './entities/inventory';
 import { Rng } from '../core/rng';
 import { revealHomeAndBlock } from './world/world_builder';
 import { planFactionBases } from './ai/faction_bases';
+import { ZOMBIES } from '../data/zombies_registry';
 
 /**
  * New county game: plan the county from the seed, generate the home sector
@@ -62,14 +63,43 @@ export function createCountyState(opts: NewGameOptions): GameState {
   // No zombies right on the doorstep.
   res.zombieSpawns = res.zombieSpawns.filter((z) => Math.hypot(z.x - spawn.x, z.y - spawn.y) > 14);
   adoptSector(state, res);
+  stockHomeToolkit(state, res.home?.id ?? 0);
   const ctx = { state, bus: new EventBus<SimEvents>() };
   updateStreaming(ctx, true);
   if (opts.spawnZombies === false) { state.zombies = []; for (const f of Object.values(state.stream.frozen)) f.zombies = []; }
   if (opts.spawnNpcs === false) { state.npcs = []; for (const f of Object.values(state.stream.frozen)) f.npcs = []; }
+  gentleStart(state, spawn);
   const hordes = opts.hordes ?? Math.round(COUNTY_HORDES * d.hordeMult);
   for (let i = 0; i < hordes; i++) state.director.hordes.push(createHorde(ctx, state.rng.int(6, 14)));
   planFactionBases(state, opts.spawnNpcs !== false);
   return state;
+}
+
+/**
+ * A fair first day: within SAFE_START tiles of home only ordinary shamblers (and crawlers).
+ * Sprinters, stalkers, brutes and screamers wait further out; escalation brings them later.
+ */
+export const SAFE_START = 40;
+const GENTLE = new Set(['SHAMBLER', 'CRAWLER']);
+
+function gentleStart(state: GameState, spawn: Vec3): void {
+  const near = (x: number, y: number): boolean => Math.hypot(x - spawn.x, y - spawn.y) < SAFE_START;
+  for (const z of state.zombies) {
+    if (GENTLE.has(z.type) || !near(z.actor.pos.x, z.actor.pos.y)) continue;
+    z.type = 'SHAMBLER';
+    z.hp = z.maxHp = ZOMBIES.SHAMBLER.hp;
+    z.actor.radius = ZOMBIES.SHAMBLER.radius;
+  }
+  for (const f of Object.values(state.stream?.frozen ?? {})) for (const z of f.zombies) if (!GENTLE.has(z.type) && near(z.x, z.y)) { z.type = 'SHAMBLER'; z.hp = ZOMBIES.SHAMBLER.hp; }
+}
+
+/** Day one needs a way to board up: the home always has a hammer, nails and a few planks put away. */
+export const HOME_TOOLKIT = [{ itemId: 'Hammer', count: 1 }, { itemId: 'Nails', count: 8 }, { itemId: 'WoodenPlank', count: 4 }];
+
+function stockHomeToolkit(state: GameState, homeId: number): void {
+  if (!homeId) return;
+  const c = state.containers.filter((it) => state.world.get('buildingId', it.x, it.y, it.z) === homeId && !/fridge|freezer|oven|stove/i.test(it.name)).sort((a, b) => a.id - b.id)[0];
+  if (c) for (const it of HOME_TOOLKIT) addItem(c.items, it.itemId, it.count);
 }
 
 function homeSpawn(state: GameState, rooms: { x0: number; y0: number; x1: number; y1: number }[], hx: number, hy: number): Vec3 {

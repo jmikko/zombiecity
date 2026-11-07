@@ -78,7 +78,7 @@ export function attachOutfits(ctx: SimContext): void {
     const items = carried.length > 0 ? carried.map((it) => ({ ...it })) : outfitDrops(s, z);
     z.carried = undefined;
     if (items.length === 0) return;
-    const name = carried.length > 0 ? 'Remains of a survivor' : `${cap(OUTFITS[z.outfit as ZombieOutfit].name)}'s pockets`;
+    const name = carried.length > 0 ? (z.former && z.former.role !== 'PLAYER' ? `Remains of ${z.former.name}` : 'Remains of a survivor') : `${cap(OUTFITS[z.outfit as ZombieOutfit].name)}'s pockets`;
     s.containers.push({
       id: allocId(s), x: Math.floor(z.actor.pos.x), y: Math.floor(z.actor.pos.y), z: z.actor.level, name, items, searched: false,
     });

@@ -5,7 +5,7 @@
  */
 export const HIT_DURATION = 0.28;
 const FLASH_DURATION = 0.12;
-const MAX_PUSH_PX = 6;
+const MAX_PUSH_PX = 9;
 
 interface Hit { dx: number; dy: number; strength: number; age: number; }
 

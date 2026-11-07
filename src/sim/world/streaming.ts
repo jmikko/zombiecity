@@ -123,6 +123,7 @@ function thaw(ctx: SimContext, chunk: number): void {
     zs.hp = z.hp;
     zs.outfit = z.outfit;
     zs.carried = z.carried;
+    if (z.former) zs.former = z.former;
   }
   for (const n of f.npcs) state.npcs.push(n);
   for (const c of f.containers) state.containers.push(c);
@@ -141,7 +142,7 @@ function freezeOutside(state: GameState, active: Set<number>): void {
     const c = chunkIndexOf(state, z.actor.pos.x, z.actor.pos.y);
     if (active.has(c)) { keepZ.push(z); continue; }
     if (z.actor.dead) continue;
-    frozenAt(st, c).zombies.push({ type: z.type, x: z.actor.pos.x, y: z.actor.pos.y, z: z.actor.level, hp: z.hp, dormant: z.ai.mode === 'DORMANT', outfit: z.outfit, carried: z.carried });
+    frozenAt(st, c).zombies.push({ type: z.type, x: z.actor.pos.x, y: z.actor.pos.y, z: z.actor.level, hp: z.hp, dormant: z.ai.mode === 'DORMANT', outfit: z.outfit, carried: z.carried, former: z.former });
   }
   state.zombies = keepZ;
   const keepN: NpcState[] = [];
@@ -193,11 +194,12 @@ function updateMigrants(ctx: SimContext, dt: number, active: Set<number>): void 
         z.hp = m.hp;
         z.outfit = m.outfit;
         z.carried = m.carried;
+        if (m.former) z.former = m.former;
         investigate(z, m.tx, m.ty, 0, 0.8);
         continue;
       }
     }
-    if (len < 2) { frozenAt(st, c).zombies.push({ type: m.type, x: m.x, y: m.y, z: 0, hp: m.hp, dormant: false, outfit: m.outfit, carried: m.carried }); continue; }
+    if (len < 2) { frozenAt(st, c).zombies.push({ type: m.type, x: m.x, y: m.y, z: 0, hp: m.hp, dormant: false, outfit: m.outfit, carried: m.carried, former: m.former }); continue; }
     keep.push(m);
   }
   st.migrants = keep;
@@ -219,7 +221,7 @@ export function attachStreaming(ctx: SimContext): void {
       f.zombies = f.zombies.filter((z) => {
         if (z.z !== 0 || Math.hypot(z.x - s.origin.x, z.y - s.origin.y) > reach * ZOMBIES[z.type].hearing) return true;
         const rng = ctx.state.rng;
-        st.migrants.push({ type: z.type, x: z.x, y: z.y, hp: z.hp, tx: s.origin.x + rng.range(-3, 3), ty: s.origin.y + rng.range(-3, 3), outfit: z.outfit, carried: z.carried });
+        st.migrants.push({ type: z.type, x: z.x, y: z.y, hp: z.hp, tx: s.origin.x + rng.range(-3, 3), ty: s.origin.y + rng.range(-3, 3), outfit: z.outfit, carried: z.carried, former: z.former });
         return false;
       });
     }

@@ -11,7 +11,7 @@ import { ITEMS } from '../data/items_registry';
  * stamped with game time. The end screen shows the tail as "what led to your death".
  * Fed from the sim's event bus plus a cheap per-tick threshold poll; persisted on GameState.
  */
-export type RunLogKind = 'WOUND' | 'BITE' | 'KILL' | 'INFECTED' | 'BLEEDING' | 'NEED' | 'PANIC' | 'DEATH';
+export type RunLogKind = 'WOUND' | 'BITE' | 'KILL' | 'INFECTED' | 'BLEEDING' | 'NEED' | 'PANIC' | 'DEATH' | 'MILESTONE';
 
 export interface RunLogEntry {
   /** Game seconds (clock.totalSeconds) when it happened. */

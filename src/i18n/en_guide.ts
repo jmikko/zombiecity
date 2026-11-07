@@ -54,7 +54,7 @@ export const EN_GUIDE: Record<string, string> = {
 
   'map.note': 'Note',
   'map.noteTip': 'Add note at current player position',
-  'map.legend': 'North is up · You: ▲ · 📌 Click map to add/remove note · Green: Friendly NPC · Gold: Objectives',
+  'map.legend': 'North is up · You: ▲ · 📌 Click map to add/remove note · Green: Friendly NPC · Gold: Objectives · Red areas: more dead, better loot',
   'map.tutorialTitle': 'Survivor Academy & Training Range',
   'map.areaMap': 'Area Map',
   'map.trader': 'Trader',

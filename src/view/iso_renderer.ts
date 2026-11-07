@@ -37,6 +37,7 @@ import { gradeMatrix } from './light/grading';
 import { ScenePolish } from './scene_polish';
 import { isIndoors } from '../sim/entities/body_temperature';
 import { cameraToWorld, nextAngle, VIEW_ANGLE_NAMES, worldToRotatedScreen, type ViewAngle } from './view_rotation';
+import { easeTension, unseenThreat } from './game_feel';
 
 const LEVELS = 4;
 
@@ -46,6 +47,8 @@ const LEVELS = 4;
  */
 export class IsoRenderer {
   readonly app = new Application();
+  /** 0..1 unseen-zombie tension (heartbeat vignette), eased per frame. */
+  tension = 0;
   private bank!: TextureBank;
   private shadows!: ShadowBank;
   private camera = new Container();
@@ -244,7 +247,8 @@ export class IsoRenderer {
     const env = s.env;
     this.weather.update(dt, w, h, isIndoors(s, s.player), ambient, env.living ? env.weather : null);
     this.polish.update(sim, dt, { rect: { minSX, maxSX, minSY, maxSY }, cut: this.cut, tileVersion: this.tileVersion, angle: this.viewAngle, phase, weather: this.weather });
-    this.atmosphere.update(dt, w, h, s, ambient, hour);
+    this.tension = easeTension(this.tension, unseenThreat(s, (x, y, z) => sim.isVisible(x, y, z)), dt);
+    this.atmosphere.update(dt, w, h, s, ambient, hour, this.tension);
     this.glow.update(sim, dt, rig, this.tiles.glows, this.viewAngle);
     this.grade.matrix = gradeMatrix({ hour, ambient, rain: this.weather.outdoorRain, fog: this.weather.fogAmount, indoors: isIndoors(s, s.player) }) as ColorMatrix;
     this.combat?.update(sim, dt, this.viewAngle);

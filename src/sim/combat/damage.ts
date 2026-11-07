@@ -1,7 +1,8 @@
 import { BodyRegionId, type WoundType } from '../../core/types';
 import type { SimContext } from '../context';
 import { emitSound, message } from '../context';
-import type { Human, ZombieState } from '../game_state';
+import type { Human, NpcState, ZombieState } from '../game_state';
+import { riseAsZombie, willRise } from '../world/fallen';
 import { allocId, livingHumans, findHuman } from '../game_state';
 import { addItem } from '../entities/inventory';
 import { inflictWound, REGION_NAMES, REGION_ORDER } from '../entities/body_health';
@@ -19,6 +20,10 @@ export function knockDown(z: ZombieState): void {
   if (z.ai.mode !== 'PRONE') z.ai.resumeMode = z.ai.mode === 'ATTACK' ? 'PURSUE' : z.ai.mode;
   z.ai.mode = 'PRONE';
 }
+
+/** A hit this heavy (after armour) interrupts a zombie's lunge; it can't strike again for STAGGER_SECONDS. */
+export const STAGGER_DAMAGE = 1.2;
+export const STAGGER_SECONDS = 0.6;
 
 /** Apply damage to a zombie. Returns true if it died. */
 export function damageZombie(
@@ -48,6 +53,11 @@ export function damageZombie(
     }
   } else if (!def.permanentlyProne && z.actor.proneTimer <= 0 && knockdownChance > 0 && ctx.state.rng.chance(knockdownChance)) {
     knockDown(z);
+  }
+  // A heavy blow staggers: it breaks a lunge that is winding up and buys a moment before the next.
+  if (z.attackWindup > 0 && amount * (kind ? def.armor?.[kind] ?? 1 : 1) >= STAGGER_DAMAGE) {
+    z.attackWindup = 0;
+    z.attackCooldown = Math.max(z.attackCooldown, STAGGER_SECONDS);
   }
   // Being hit always alerts the zombie to its attacker.
   if (z.ai.mode === 'DORMANT' || z.ai.mode === 'WANDER' || z.ai.mode === 'INVESTIGATE_SOUND') {
@@ -90,7 +100,10 @@ export function killHumanIfDead(ctx: SimContext, h: Human, cause: string): void 
   h.actor.dead = true;
   h.actor.vel = { x: 0, y: 0 };
   h.action = null;
-  if (h !== ctx.state.player) {
+  if (h !== ctx.state.player && willRise(ctx.state, h, cause)) {
+    // Killed by the dead or infected: the body will get up again, gear and all (world/fallen.ts).
+    riseAsZombie(ctx.state, h as NpcState);
+  } else if (h !== ctx.state.player) {
     // Survivors leave their gear behind on the body.
     const items = h.inventory.items.map((s) => ({ ...s }));
     const ammo = h.equipped ? ITEMS.get(h.equipped)?.weapon?.ammoItem : undefined;

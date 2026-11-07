@@ -10,7 +10,7 @@ export type SfxName =
   | 'step' | 'stepHeavy' | 'stepSoft' | 'gunshot' | 'shotgun' | 'hit' | 'glass' | 'door' | 'rummage'
   | 'hammer' | 'bash' | 'shriek' | 'scrape' | 'groan' | 'hurt' | 'siren' | 'helicopter' | 'horde'
   | 'click' | 'whoosh' | 'chime' | 'alarm' | 'crack' | 'fire' | 'bell' | 'pry' | 'splat' | 'hum' | 'rain'
-  | 'whistle' | 'whisper' | 'burglarAlarm' | 'carAlarm' | 'bark';
+  | 'whistle' | 'whisper' | 'burglarAlarm' | 'carAlarm' | 'bark' | 'heartbeat';
 
 /** Which recipe plays for each simulated sound (null = handled elsewhere / silent). */
 export const SFX_FOR: Record<SoundType, SfxName | null> = {

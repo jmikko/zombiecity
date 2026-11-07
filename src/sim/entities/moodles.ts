@@ -4,6 +4,7 @@ import type { SimContext } from '../context';
 import type { Human } from '../game_state';
 import { isIndoors } from './body_temperature';
 import { viewLevel } from './actor';
+import { baseRestBonus } from './base_score';
 
 /**
  * Mental vitals: panic, stress, and boredom.
@@ -77,7 +78,7 @@ export function updateMentalState(ctx: SimContext, h: Human, dtSim: number, dtGa
 
   const sleeping = isPlayer && ctx.state.player.sleeping;
   if (sleeping) {
-    stressDelta -= STRESS_SLEEP_GAME_SEC * dtGame;
+    stressDelta -= STRESS_SLEEP_GAME_SEC * dtGame * baseRestBonus(ctx.state);
   }
 
   v.stress = clamp(v.stress + stressDelta, 0, 100);

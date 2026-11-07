@@ -90,6 +90,13 @@ export function zombieLook(id: number, type: string, skinColor: number, outfit?:
   return { ...look, shirt: grime(o.shirt, 0.3), pants: grime(o.pants, 0.25), hair: o.hair ?? look.hair, hairColor: o.hairColor !== undefined ? grime(o.hairColor, 0.2) : look.hairColor };
 }
 
+/** A risen survivor: their own face, hair and clothes (bloodied), with a corpse's skin. */
+export function risenLook(formerId: number, shirt: number | null, type: string): Appearance {
+  const h = humanLook(formerId, shirt, null);
+  const z = zombieBaseLook(formerId, type, 0x9aa37e);
+  return { ...z, hair: h.hair, hairColor: grime(h.hairColor, 0.2), shirt: grime(h.shirt, 0.22), pants: grime(h.pants, 0.18), skin: mixColor(h.skin, z.skin, 0.6), missing: 0 };
+}
+
 function zombieBaseLook(id: number, type: string, skinColor: number): Appearance {
   const h = actorHash(id);
   const tear = (h >>> 11) % 4;

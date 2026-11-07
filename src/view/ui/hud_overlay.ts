@@ -25,6 +25,7 @@ import { vehicleNear } from '../../sim/entities/vehicle';
 import { VEHICLES } from '../../data/vehicles_registry';
 import { el, esc, setHtml, bar } from './dom';
 import { FacePortrait } from './face_portrait';
+import { threatLines, goalsLine } from './hud_threat';
 import { t, tOr, itemName, vehicleName, clockText } from '../../i18n';
 
 export class HudOverlay {
@@ -38,6 +39,8 @@ export class HudOverlay {
   private objective: HTMLElement;
   private face: FacePortrait;
   showHelp = true;
+  /** The full controls panel folds to one line after the first two minutes (it covers the message log). */
+  private helpAuto = true;
   /** Set while placing something: replaces the action prompts. */
   placingHint = '';
   key: (action: string) => string = (a) => a;
@@ -74,7 +77,7 @@ export class HudOverlay {
     const lvl = viewLevel(p.actor);
     const compass = extra.viewAngleName ? ` · 🧭 <b>${esc(extra.viewAngleName)}</b> <span class="dim">(${esc(this.key('rotateLeft'))}/${esc(this.key('rotateRight'))})</span>` : '';
     setHtml(this.clock, `<div class="clock-time">${esc(clockText(s.clock))}</div><div class="clock-sub">${amb > 0.6 ? t('hud.day') : amb > 0.3 ? t('hud.dusk') : t('hud.night')} · ${t('hud.floor', { n: lvl })}${compass}${extra.paused ? ` · <b>${t('hud.paused')}</b>` : ''}</div>` +
-      envLine(sim) +
+      envLine(sim) + threatLines(sim) +
       (extra.debug ? `<div class="clock-sub">${esc(extra.renderer)} · ${extra.fps.toFixed(0)} fps · zombies ${s.zombies.filter((z) => !z.actor.dead).length} · hordes ${s.director.hordes.length}</div>` +
         (extra.perf ? `<div class="clock-sub perf">${esc(extra.perf)}</div>` : '') : ''));
     const w = weaponOf(p.equipped);
@@ -150,8 +153,9 @@ export class HudOverlay {
     const ks: Record<string, string> = {};
     for (const a of ['help', 'rotateLeft', 'rotateRight', 'up', 'left', 'down', 'right', 'sprint', 'sneak', 'shove', 'interact', 'vehicle', 'siren', 'barricade', 'reload',
       'flashlight', 'grab', 'lock', 'health', 'inventory', 'character', 'trade', 'map', 'journal', 'guide', 'mute', 'quicksave', 'quickload', 'debug']) ks[a] = k(a);
+    if (this.helpAuto && s.tick > 7200) { this.showHelp = false; this.helpAuto = false; }
     setHtml(this.help, this.showHelp ? t('hud.helpPanel', ks) : t('hud.helpShort', ks));
-    setHtml(this.objective, objectiveLine(sim));
+    setHtml(this.objective, objectiveLine(sim) || goalsLine(sim));
   }
 }
 

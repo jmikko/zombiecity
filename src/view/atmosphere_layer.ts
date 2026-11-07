@@ -2,6 +2,7 @@ import { Container, Graphics, Sprite, Texture, TilingSprite, type Renderer } fro
 import type { GameState } from '../sim/game_state';
 import { totalBleed } from '../sim/entities/body_health';
 import { artRng } from './art/variants';
+import { heartbeatInterval } from './game_feel';
 
 /**
  * Screen-space post-processing atmosphere layer:
@@ -17,6 +18,7 @@ export class AtmosphereLayer {
   private grain: TilingSprite;
   private wash: Sprite;
   private pulseTime = 0;
+  private tensionPhase = 0;
 
   constructor(renderer: Renderer) {
     // 1. Perfectly smooth radial vignette via Canvas2D radial gradient
@@ -66,7 +68,7 @@ export class AtmosphereLayer {
     this.root.addChild(this.wash, this.grain, this.vignette, this.dangerVignette);
   }
 
-  update(dt: number, w: number, h: number, state: GameState, ambient: number, hour: number): void {
+  update(dt: number, w: number, h: number, state: GameState, ambient: number, hour: number, tension = 0): void {
     this.pulseTime += dt;
 
     // Resize screen-space elements
@@ -107,9 +109,19 @@ export class AtmosphereLayer {
     } else {
       this.dangerVignette.alpha = 0;
     }
+    if (tension > 0.02) {
+      // Something unseen is hunting you close by: the edges darken red in time with the heartbeat.
+      this.tensionPhase = (this.tensionPhase + dt / heartbeatInterval(tension)) % 1;
+      const beat = Math.max(0, 1 - this.tensionPhase * 4);
+      this.dangerVignette.alpha = Math.max(this.dangerVignette.alpha, tension * (0.18 + 0.32 * beat));
+    }
 
     // Subtle atmospheric color wash depending on time of day
-    if (ambient < 0.35) {
+    if (state.story?.tally && ambient < 0.5) {
+      // Horde night: a bruised, blood-red gloom until dawn
+      this.wash.tint = 0x2a0608;
+      this.wash.alpha = 0.16 + 0.03 * Math.sin(this.pulseTime * 0.8);
+    } else if (ambient < 0.35) {
       // Midnight deep blue gloom
       this.wash.tint = 0x060c18;
       this.wash.alpha = (0.35 - ambient) * 0.3;

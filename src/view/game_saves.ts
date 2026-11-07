@@ -8,6 +8,7 @@ import { fmtSurvived, type EndInfo } from './ui/menu_ui';
 import { saveMeta } from './save_files';
 import { recentRunLog } from '../sim/run_log';
 import { respawnSurvivor } from '../sim/respawn';
+import { obituary } from '../sim/obituary';
 import { updateStreaming } from '../sim/world/streaming';
 import { t, dataText, clockText } from '../i18n';
 
@@ -52,6 +53,7 @@ export function endInfo(sim: Simulation): EndInfo {
     cause: won ? t('end.evacuatedText') : s.gameOver ?? '',
     rank,
     canContinue: !won && s.settings.mode === 'SANDBOX' && s.mapKind !== 'tutorial' && s.player.actor.dead,
+    obituary: obituary(s),
     recap: recentRunLog(s, 10).map((e) => ({ when: clockText({ totalSeconds: e.t }), text: e.text, kind: e.kind })),
     rows: [
       [t('stats.survived'), fmtSurvived(survived)], [t('stats.until'), clockText(s.clock)], [t('stats.kills'), String(st.kills)],

@@ -18,7 +18,7 @@ import { findHuman, findZombie } from '../sim/game_state';
 import { CharacterArt, LAYERS, type Layer } from './art/character_art';
 import { weaponArtFor, type WeaponArt } from './art/weapon_art';
 import { advancePhase, canonicalDir, dir8, selectPose, swingProgress, type PoseFrame } from './anim/pose';
-import { charColor, humanLook, zombieLook, NPC_SHIRTS, PLAYER_SHIRT, type Appearance } from './anim/looks';
+import { charColor, humanLook, risenLook, zombieLook, NPC_SHIRTS, PLAYER_SHIRT, type Appearance } from './anim/looks';
 import { ATTACK_WINDUP } from '../sim/ai/zombie_modes';
 import { ActorDecor, humanMarks, markedSkin, zombieMarks, type ActorMarks } from './actor_decor';
 import { AnimalLayer } from './animal_layer';
@@ -54,6 +54,8 @@ export class ActorLayer {
   private vehicles = new VehicleLayer((l) => this.containerFor(l));
   /** Knock-back + flash when struck (world-space direction, converted per view angle when drawn). */
   readonly hits = new HitReactions();
+  /** NPC ids whose bodies have risen (their human corpse is not drawn). */
+  private readonly risen = new Set<number>();
 
   private world: WorldGrid | null = null;
   private lastTick = -1;
@@ -102,8 +104,8 @@ export class ActorLayer {
       const a = actorOf(from), b = actorOf(to);
       if (b) this.hits.hit(to, a ? b.pos.x - a.pos.x : 0, a ? b.pos.y - a.pos.y : 1, k);
     };
-    sim.bus.on('MELEE_HIT', (e) => react(e.attackerId, e.targetId, 0.5 + Math.min(0.5, e.damage / 4)));
-    sim.bus.on('SHOT_HIT', (e) => react(e.shooterId, e.targetId, 0.8));
+    sim.bus.on('MELEE_HIT', (e) => react(e.attackerId, e.targetId, e.killed ? 1 : 0.45 + Math.min(0.45, e.damage / 4)));
+    sim.bus.on('SHOT_HIT', (e) => react(e.shooterId, e.targetId, e.killed ? 1 : 0.8));
     sim.bus.on('STOMP', (e) => react(e.attackerId, e.targetId, 0.6));
   }
 
@@ -117,15 +119,18 @@ export class ActorLayer {
     if (p.inVehicleId === null && !p.hiding) {
       this.drawHuman(p, humanLook(p.actor.id, PLAYER_SHIRT, null), lightAt, true, angle);
     }
+    this.risen.clear();
+    for (const z of s.zombies) if (z.former) this.risen.add(z.former.id);
     for (const n of s.npcs) {
-      if (n.inVehicleId !== null || !this.shown(sim, n.actor, viewLvl)) continue;
+      if (n.inVehicleId !== null || this.risen.has(n.actor.id) || !this.shown(sim, n.actor, viewLvl)) continue;
       const style = NPC_SHIRTS[n.hostile ? 'HOSTILE_RAIDER' : n.archetype];
       this.drawHuman(n, humanLook(n.actor.id, style?.shirt ?? null, style?.marker ?? null), lightAt, false, angle);
     }
     for (const z of s.zombies) {
       if (!this.shown(sim, z.actor, viewLvl)) continue;
       const def = ZOMBIES[z.type];
-      const v = this.viewFor(z.actor, () => zombieLook(z.actor.id, z.type, 0x9aa37e, z.outfit));
+      const f = z.former;
+      const v = this.viewFor(z.actor, () => f ? risenLook(f.id, f.role === 'PLAYER' ? PLAYER_SHIRT : NPC_SHIRTS[f.role]?.shirt ?? null, z.type) : zombieLook(z.actor.id, z.type, 0x9aa37e, z.outfit));
       const lunge = z.attackWindup > 0 ? 1 - z.attackWindup / ATTACK_WINDUP : -1;
       const pose = this.pose(v, z.actor, {
         zombie: true, crawler: def.permanentlyProne && !z.actor.dead, swing: -1, lunge,
@@ -133,6 +138,8 @@ export class ActorLayer {
       });
       this.paint(v, z.actor, pose, 'none', lightAt, angle, z.scorch ?? 0, zombieMarks(z, v.look));
       if (z.ai.mode === 'SCREAM') v.extra.circle(0, -48, 14).stroke({ width: 2, color: 0xffe066, alpha: 0.6 });
+      // Telegraphed lunge at you: a red ring that tightens as the strike comes (time to shove or step back).
+      if (lunge >= 0 && z.ai.targetId === p.actor.id) v.extra.ellipse(0, 0, 20 - 9 * lunge, 10 - 4.5 * lunge).stroke({ width: 2.5, color: 0xff3a2a, alpha: 0.3 + 0.55 * lunge });
     }
     this.animals.update(sim, viewLvl, lightAt, angle);
     this.vehicles.update(sim, viewLvl, lightAt, angle);

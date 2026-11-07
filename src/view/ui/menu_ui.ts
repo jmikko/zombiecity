@@ -33,6 +33,8 @@ export interface EndInfo {
   /** Last run-log entries, oldest first ("what led to your death"). */
   recap?: { when: string; text: string; kind: string }[];
   canContinue?: boolean;    // sandbox death: offer "Continue as a new survivor"
+  /** The run told as a newspaper obituary (sim/obituary.ts). */
+  obituary?: { headline: string; body: string };
 }
 
 /** Timeline colours per run-log kind. */
@@ -168,7 +170,8 @@ export class MenuUi {
     const recap = info.recap?.length ? `<h3>${info.won ? t('end.lastStretch') : t('end.ledToDeath')}</h3>
       <ol style="list-style:none;margin:0;padding:0 0 0 10px;border-left:2px solid rgba(255,255,255,0.15);font-size:12px">${info.recap.map((e) =>
         `<li style="margin:3px 0 3px -12px;padding-left:8px;border-left:3px solid ${RECAP_COLORS[e.kind] ?? '#9ca3af'}"><span class="dim">${esc(e.when)}</span> · ${esc(e.text)}</li>`).join('')}</ol>` : '';
-    this.card(`<h1 class="${info.won ? 'won' : ''}">${esc(info.title)}</h1><div>${esc(info.cause)}</div>${rank}
+    const obit = info.obituary ? `<div class="obituary"><div class="obit-paper">${t('end.paper')}</div><div class="obit-head">${esc(info.obituary.headline)}</div><p>${esc(info.obituary.body)}</p></div>` : '';
+    this.card(`<h1 class="${info.won ? 'won' : ''}">${esc(info.title)}</h1><div>${esc(info.cause)}</div>${rank}${obit}
       <table class="records">${rows}</table>${recap}
       <div class="buttons">${info.canContinue && this.hooks.survivor ? `<button class="primary" data-action="survivor">${t('end.newSurvivor')}</button>` : ''}<button class="${info.canContinue ? '' : 'primary'}" data-action="new">${t('menu.newGame')}</button><button data-action="load-screen">${t('end.loadSave')}</button><button data-action="title">${t('end.mainMenu')}</button>
         ${this.hooks.replay ? `<button data-action="end-replay" title="${t('end.replayTip')}">${t('common.downloadReplay')}</button>` : ''}</div><div class="end-note dim small"></div>`, true);

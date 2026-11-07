@@ -26,6 +26,7 @@ describe('item catalogue', () => {
       'Flashlight', 'Chips', 'Hoodie', 'Jeans', 'Sneakers', 'TaintedWater',
       'RawFish', 'RawVenison', 'RawRabbit', 'AnimalHide', 'TreeBranch', 'SharpStone',
       'WildBerries', 'WildMushrooms', 'PoisonousMushrooms',
+      'HouseKey', // in the pockets of zombies you put down (world/house_keys.ts)
     ]);
     for (const r of Object.values(ROOMS)) for (const e of r.loot.entries) { expect(ITEMS.has(e.itemId)).toBe(true); sources.add(e.itemId); }
     for (const e of CAR_LOOT.entries) sources.add(e.itemId);

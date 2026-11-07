@@ -11,6 +11,7 @@ import { playZombieVoice, ZOMBIE_VOICE_DURATIONS } from './zombie_voices';
 import { MusicDirector } from './music_director';
 import { SoundBank } from './sound_bank';
 import { Footsteps, playStep } from './footstep_sfx';
+import { easeTension, heartbeatInterval, unseenThreat } from '../game_feel';
 
 /**
  * Maps simulation events to 3D positioned sounds relative to the player, adds
@@ -28,6 +29,8 @@ export class SoundDirector {
   readonly bank = new SoundBank(this.engine);
   private readonly steps = new Footsteps();
   private lastInVehicleId: number | null = null;
+  private tension = 0;
+  private beatIn = 0;
   /** Mixer levels from the settings (0..1). */
   sfxLevel = 1;
   ambienceLevel = 1;
@@ -61,6 +64,8 @@ export class SoundDirector {
     });
     sim.bus.on('META_EVENT', (e) => this.flat(e.kind === 'SIREN' ? 'siren' : 'helicopter', 0.5));
     sim.bus.on('HORDE_MATERIALIZED', (e) => this.at('horde', e.at, 120, 1));
+    sim.bus.on('HORDE_OMEN', (e) => { if (e.stage >= 2) this.flat('horde', 0.25 * e.stage); });
+    sim.bus.on('HORDE_NIGHT', (e) => { this.flat(e.phase === 'START' ? 'horde' : 'chime', e.phase === 'START' ? 1 : 0.7); });
     sim.bus.on('WOUND_INFLICTED', (e) => { if (e.victimId === pid()) this.flat('hurt', 0.8); });
     sim.bus.on('MELEE_SWING', (e) => { if (e.attackerId === pid()) this.flat('whoosh', 0.6); });
     sim.bus.on('FLASHLIGHT', () => this.flat('click', 0.7));
@@ -107,6 +112,16 @@ export class SoundDirector {
     const out = this.engine.voice3D(sp, step?.duration ?? this.getSoundDuration(name));
     if (out && step) playStep(this.engine, out, step.recipe);
     else if (out) this.playAny(name, out);
+  }
+
+  /** Unseen zombie hunting you close by: a heartbeat that quickens as it nears. */
+  private heartbeat(sim: Simulation, dt: number): void {
+    this.tension = easeTension(this.tension, unseenThreat(sim.state, (x, y, z) => sim.isVisible(x, y, z)), dt);
+    if (this.tension < 0.05) { this.beatIn = 0; return; }
+    this.beatIn -= dt;
+    if (this.beatIn > 0) return;
+    this.beatIn = heartbeatInterval(this.tension);
+    this.flat('heartbeat', 0.35 + 0.65 * this.tension);
   }
 
   private flat(name: SfxName, gain: number): void {
@@ -185,6 +200,7 @@ export class SoundDirector {
     if (!sim || !this.engine.ready || sim.state.player.sleeping) return;
     const p = sim.state.player.actor;
     this.steps.trackZombies(sim, dt, (n, at, r, k) => this.at(n, at, r, k));
+    this.heartbeat(sim, dt);
 
     const curInVeh = sim.state.player.inVehicleId;
     if (this.lastInVehicleId === null && curInVeh !== null) {

@@ -22,7 +22,7 @@ import { PlacementMode } from './view/placement_mode';
 import { ContextMenu } from './view/ui/context_menu';
 import { TutorialRangeUi } from './view/ui/tutorial_ui';
 import { SoundDirector } from './view/audio/sound_director';
-import { PhotoMode } from './view/photo_mode'; import { A11yLayer } from './view/a11y/a11y_layer';
+import { PhotoMode } from './view/photo_mode'; import { A11yLayer } from './view/a11y/a11y_layer'; import { HitStop } from './view/game_feel';
 import type { ZombieType } from './data/zombies_registry';
 import { loadPrefs, actionFor, keyName, type Prefs, type ActionId } from './view/prefs';
 import type { SlotId } from './view/storage';
@@ -45,7 +45,7 @@ const AUTOSAVE_HOUR = 6;
 
 class Game {
   renderer = new IsoRenderer();
-  audio = new SoundDirector();
+  audio = new SoundDirector(); hitStop = new HitStop();
   prefs: Prefs = loadPrefs();
   photo = new PhotoMode(this.renderer, () => this.prefs);
   settings = new SettingsForm(this.prefs, (p) => this.applyPrefs(p));
@@ -119,7 +119,7 @@ class Game {
     this.renderer.bind(sim);
     this.input.viewAngle = this.renderer.viewAngle;
     this.audio.viewAngle = this.renderer.viewAngle;
-    this.audio.bind(sim);
+    this.audio.bind(sim); this.hitStop.attach(sim);
     this.inv.close();
     this.endShown = false;
     this.paused = false;
@@ -223,7 +223,7 @@ class Game {
     const running = !this.paused && !this.photo.active && !this.menu.open && !this.pause.open && !sim.state.gameOver;
     if (running) {
       const sleeping = sim.state.player.sleeping;
-      this.acc += Math.min(dt, 0.25) * (sleeping ? SLEEP_TIME_SCALE : 1);
+      this.acc += Math.min(dt, 0.25) * (sleeping ? SLEEP_TIME_SCALE : this.hitStop.scale(dt)); // hit-stop: hold the clock a few frames
       const cap = sleeping ? SLEEP_STEPS_PER_FRAME : MAX_STEPS_PER_FRAME;
       let steps = 0;
       while (this.acc >= SIM_DT && steps < cap) {

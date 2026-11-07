@@ -7,6 +7,8 @@ import { ZOMBIE_TYPES, ZOMBIES, type ZombieType } from '../../data/zombies_regis
 import { createHorde } from '../ai/meta_director';
 import { difficultyOf } from '../settings';
 import { storyOf, storyRoll } from './story_types';
+import { finishTally, startTally, updateOmens } from './horde_night';
+import { baseThreatBonus } from '../entities/base_score';
 
 /**
  * Escalation over time: from day 5 a growing share of new spawns are
@@ -65,7 +67,8 @@ function summon(ctx: SimContext, day: number): void {
   const p = s.player.actor.pos;
   const story = storyOf(s);
   story.hordeIds = [];
-  for (let i = 0; i < hordeNightHordes(day); i++) {
+  const count = hordeNightHordes(day) + baseThreatBonus(s);
+  for (let i = 0; i < count; i++) {
     const h = createHorde(ctx, s.rng.int(8, 14));
     if (s.stream) {
       const ang = s.rng.range(0, Math.PI * 2);
@@ -79,6 +82,7 @@ function summon(ctx: SimContext, day: number): void {
     story.hordeIds.push(h.id);
   }
   message(ctx, 'As the sun sets, a distant chorus of moans rises from every direction. Tonight is a horde night — they are coming for you.', 'danger');
+  startTally(ctx, day, count);
 }
 
 /** Dusk check and night-long re-targeting of the summoned hordes onto the player. */
@@ -86,6 +90,7 @@ export function updateEscalation(ctx: SimContext): void {
   const s = ctx.state;
   if (s.tick % 60 !== 0) return;
   const t = getTimeOfDay(s.clock);
+  updateOmens(ctx, isHordeNight(s, t.day), DUSK_HOUR);
   if (t.hour >= DUSK_HOUR && (s.story?.hordeNightDay ?? 0) < t.day && isHordeNight(s, t.day)) {
     storyOf(s).hordeNightDay = t.day;
     summon(ctx, t.day);
@@ -95,6 +100,7 @@ export function updateEscalation(ctx: SimContext): void {
   const night = (story.hordeNightDay === t.day && t.hour >= DUSK_HOUR) || (story.hordeNightDay === t.day - 1 && t.hour < DAWN_HOUR);
   if (!night) {
     if (story.hordeIds.length > 0) story.hordeIds = [];
+    if (story.tally) finishTally(ctx);
     return;
   }
   if (s.tick % RETARGET_TICKS !== 0) return;

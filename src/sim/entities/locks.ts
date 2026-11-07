@@ -11,6 +11,7 @@ import { viewLevel } from './actor';
 import { skillLevel } from './skills_tracker';
 import { skillsOf } from '../combat/combat_resolver';
 import { triggerBuildingAlarm } from './alarms';
+import { tryHouseKey } from '../world/house_keys';
 
 /** Locked doors: pry with a crowbar (loud, certain), pick with a screwdriver (quiet, chancy). */
 
@@ -26,6 +27,7 @@ export function lockDoor(ctx: SimContext, ref: EdgeRef, locked: boolean): void {
 
 /** Start forcing a locked door with the best tool carried. */
 export function startForceLock(ctx: SimContext, h: Human, ref: EdgeRef): boolean {
+  if (tryHouseKey(ctx, h, ref)) return true;
   const items = h.inventory.items;
   if (countOf(items, 'Crowbar') > 0) {
     startAction(h, { kind: 'PRY', duration: PRY_TIME, edge: ref });

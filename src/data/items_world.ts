@@ -26,6 +26,8 @@ export const WORLD_ITEMS: ItemDef[] = [
     description: 'Hard shell with a face shield.' },
   { id: 'IdBadge', name: 'ID Badge', category: 'MISC', weight: 0.01, value: 1, stackable: true,
     description: 'A laminated staff badge. The photo smiles back at you.' },
+  { id: 'HouseKey', name: 'House Key', category: 'MISC', weight: 0.01, value: 1, stackable: false,
+    description: 'A door key on a ring with a paper address tag. It opens one locked house — check your map.' },
   { id: 'DogTags', name: 'Dog Tags', category: 'MISC', weight: 0.02, value: 2, stackable: true,
     description: 'Stamped name, number and blood type of a soldier who did not make it.' },
   { id: 'Whiskey', name: 'Bottle of Whiskey', category: 'DRINK', weight: 0.8, value: 9, stackable: true,

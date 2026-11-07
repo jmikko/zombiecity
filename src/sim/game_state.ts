@@ -178,7 +178,7 @@ export interface ZombieState {
   corpseAge: number;
   burnTimer: number;         // > 0 while on fire (sim seconds)
   scorch?: number;           // 0..1 how charred the body is by fire (render only)
-  outfit?: import('./world/story_types').ZombieOutfit; carried?: ItemStack[];   // work clothes; a reanimated survivor's gear
+  outfit?: import('./world/story_types').ZombieOutfit; carried?: ItemStack[]; former?: import('./world/fallen').FormerSelf;   // clothes; a risen survivor's gear and who they were
   gutted?: boolean;          // corpse already used for a guts smear
 }
 

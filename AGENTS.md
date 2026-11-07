@@ -7,7 +7,7 @@
 > missing door/window state, stair geometry, timing units, phase ordering of shared modules)
 > and pins every number an implementer would otherwise have to guess. See §7 for the change log.
 >
-> **Status:** Phases 1–26 implemented; `npm run check` = 3 strict typechecks + 728 Vitest tests.
+> **Status:** Phases 1–27 implemented; `npm run check` = 3 strict typechecks + 758 Vitest tests.
 
 ---
 
@@ -793,6 +793,26 @@ Built as ten parallel feature branches plus mods and i18n, merged into one relea
   detection). UI strings live in the `en_*` tables and are read with `t()`; view-only, so sim, core and data never import it.
 **Tests:** `golden_saves`, `perf_budget`, `soak_replay`, `run_log`, `context_actions`, `inventory_qol`, `view_a11y`,
 `alarms_escape`, `body_condition`, `ranged_and_dog`, `dog_skills`, `world_content`, `factions_vehicles_2`, `view_polish`, `mods`, `i18n`.
+
+### PHASE 27 — Fun Pass: Tension, Stories & the First Fifteen Minutes
+All new persisted state is optional on `StoryState` / `ZombieState` (no save-version bump). **Tests:** `fun_features`.
+- **Horde nights** (`world/horde_night.ts`): seeded, so omens come at 12:00 / 16:00 / 18:00 (`HORDE_OMEN`), a dusk-to-dawn
+  tally (kills, wounds, breaches ≤ 18 tiles), a dawn report + run-log `MILESTONE` + relief (−25 stress); HUD countdown and a
+  blood-red night wash. **Base tiers** (`entities/base_score.ts`): the building you last slept in, scored every 10 game min
+  from planks, traps, power, water, food, crops and posted companions → Shelter / Hideout / Outpost / Stronghold / Fortress
+  (`BASE_TIER`); Outpost +1, Stronghold +2 horde-night hordes; sleep there eases stress ×(1 + 0.15·tier).
+- **Risk & reward** (`county/sector_danger.ts`): danger 0–3 per sector kind; loot ×(1 + 0.12·danger), density ×1.3 at 3,
+  bonus ammo / medicine finds at ≥ 2 from their own seeded stream; the county map washes dangerous sectors red.
+- **Game feel** (`view/game_feel.ts`, PURE): hit-stop (40–90 ms clock hold on your hits, kills, stomps), harder knockback on
+  kills, a red ring telegraphing a lunge at you, heartbeat sound + vignette for an unseen hunter ≤ 5 tiles. Sim: a hit
+  ≥ 1.2 (after armour) breaks a winding-up lunge (0.6 s cooldown).
+- **Stories:** survivors killed by the dead or infected rise 12–30 s later in their own clothes with their gear
+  (`world/fallen.ts`, `ZombieState.former`), are recognised on sight and leave "Remains of <name>"; house keys
+  (`world/house_keys.ts`, `HouseKey` seed = building id) drop from 14 % of your kills, pin a locked home and stock its stash;
+  set pieces (`county/set_pieces.ts`: checkpoint, crash site, last stand); end-screen newspaper obituary (`sim/obituary.ts`).
+- **First 15 minutes:** sandbox intro line + "Before dark" goals (`sim/first_day.ts`: weapon, search 6, board 2, sleep →
+  base), start house always has Hammer + 8 Nails + 4 Planks, only shamblers / crawlers within 40 tiles of the start, the
+  controls panel folds after 2 minutes.
 
 ---
 

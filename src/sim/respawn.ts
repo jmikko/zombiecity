@@ -56,6 +56,7 @@ export function onPlayerDeath(ctx: SimContext): void {
     const z = spawnZombie(s, 'SHAMBLER', { x: pos.x, y: pos.y, z: p.actor.level }, false);
     z.outfit = 'SURVIVOR';
     z.carried = items;
+    z.former = { id: p.actor.id, name: p.name, role: 'PLAYER' };
     knockDown(z);
     z.ai.resumeMode = 'WANDER';
     z.actor.facing = { ...p.actor.facing };

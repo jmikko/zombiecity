@@ -19,7 +19,20 @@ export interface StoryState {
   hordeIds: number[];
   /** Container ids turned into annotated-map stashes. */
   stashes: number[];
+  /** Horde-night omens: the day and the last stage given (horde_night.ts). */
+  omenDay?: number; omenStage?: number;
+  /** The running horde night's tally (dusk to dawn). */
+  tally?: HordeNightTally;
+  nightsSurvived?: number;
+  /** Building the player sleeps in (their base) and its last announced tier (base_score.ts). */
+  baseId?: number; baseTier?: number;
+  /** Homes whose key has dropped (house_keys.ts). */
+  keys?: number[];
+  /** First-day goals done (bits) + intro shown (first_day.ts). */
+  goals?: number;
 }
+
+export interface HordeNightTally { day: number; kills: number; wounds: number; breaches: number; hordes: number; }
 
 export const STORY_LOG_MAX = 60;
 

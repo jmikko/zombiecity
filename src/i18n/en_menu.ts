@@ -83,6 +83,7 @@ export const EN_MENU: Record<string, string> = {
 
   'end.evacuated': 'EVACUATED',
   'end.died': 'YOU DIED',
+  'end.paper': 'THE COUNTY COURIER · SPECIAL EDITION',
   'end.evacuatedText': 'You reached the last flight out of the county.',
   'end.newRecord': 'New record board entry: #{rank}',
   'end.lastStretch': 'The last stretch',
