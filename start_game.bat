@@ -18,8 +18,8 @@ if %errorlevel% neq 0 goto :no_node
 where npm >nul 2>nul
 if %errorlevel% neq 0 goto :no_npm
 
-:: Check for node_modules
-if not exist "node_modules" (
+:: Check that dependencies are installed (an empty node_modules folder is not enough)
+if not exist "node_modules\.bin\vite.cmd" (
     echo [INFO] First time setup: installing dependencies...
     echo This may take a minute. Please wait...
     call npm install
