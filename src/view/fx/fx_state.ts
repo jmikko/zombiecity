@@ -4,7 +4,15 @@
 
 export type DecalKind = 'BLOOD_SPLAT' | 'BLOOD_POOL' | 'BLOOD_DROP' | 'GLASS' | 'DEBRIS';
 
-export interface Decal { kind: DecalKind; x: number; y: number; z: number; scale: number; rot: number; variant: number; }
+export interface Decal { kind: DecalKind; x: number; y: number; z: number; scale: number; rot: number; variant: number; born?: number; }
+
+/** Seconds a fresh blood pool takes to spread to (nearly) full size. */
+export const POOL_GROW_S = 18;
+
+/** Size factor of a blood pool `age` seconds after death: starts at 35 % and spreads out, fast then slowing. */
+export function poolGrowth(age: number): number {
+  return 0.35 + 0.65 * (1 - Math.exp(-Math.max(0, age) / (POOL_GROW_S / 3)));
+}
 
 export const MAX_DECALS = 200;
 
@@ -13,7 +21,21 @@ export class DecalStore {
   readonly list: Decal[] = [];
   version = 0;
 
+  /** View clock (seconds) used to age spreading blood pools. */
+  time = 0;
+  private growingUntil = -1;
+
+  tick(dt: number): void {
+    this.time += dt;
+  }
+
+  /** Are any blood pools still spreading (decals need redrawing)? */
+  get growing(): boolean {
+    return this.time < this.growingUntil;
+  }
+
   add(d: Decal): void {
+    if (d.kind === 'BLOOD_POOL' && d.born === undefined) { d.born = this.time; this.growingUntil = this.time + POOL_GROW_S; }
     if (this.list.length >= MAX_DECALS) this.list.shift();
     this.list.push(d);
     this.version++;

@@ -1,6 +1,6 @@
 import { Graphics, Rectangle, type Renderer } from 'pixi.js';
 import type { TexEntry } from '../textures';
-import { uv } from '../art/iso_draw';
+import { uv, uvPoly } from '../art/iso_draw';
 
 /**
  * Cheap projected shadows: one baked parallelogram per (edge, sun bucket) for
@@ -24,6 +24,8 @@ export function shadowScreen(sun: Sun, tiles: number): { x: number; y: number } 
 export class ShadowBank {
   private walls = new Map<string, TexEntry>();
   readonly blob: TexEntry;
+  /** Contact shadows grounding furniture: [low piece, tall piece, vehicle]. */
+  readonly contact: TexEntry[] = [];
   bytes = 0;
 
   constructor(private renderer: Renderer) {
@@ -38,6 +40,27 @@ export class ShadowBank {
     this.blob = { texture: renderer.generateTexture({ target: g, frame, resolution: 1 }), ox: -32, oy: -16 };
     g.destroy();
     this.bytes += 64 * 32 * 4;
+    this.contact.push(this.bakeContact(0.05, 8, 0.034), this.bakeContact(0.0, 9, 0.042));
+    const v = new Graphics();
+    for (let i = 0; i < 9; i++) v.ellipse(0, 18, 62 - i * 5.5, 27 - i * 2.4).fill({ color: 0x000000, alpha: 0.045 });
+    const vf = new Rectangle(-64, -12, 128, 60);
+    this.contact.push({ texture: renderer.generateTexture({ target: v, frame: vf, resolution: 1 }), ox: vf.x, oy: vf.y });
+    v.destroy();
+    this.bytes += 128 * 60 * 4;
+  }
+
+  /** Feathered footprint diamond under a piece of furniture: stacked insets darken toward the middle. */
+  private bakeContact(inset: number, rings: number, alpha: number): TexEntry {
+    const g = new Graphics();
+    for (let i = 0; i < rings; i++) {
+      const k = inset + i * 0.03;
+      g.poly(uvPoly([k, k, 1 - k, k, 1 - k, 1 - k, k, 1 - k])).fill({ color: 0x000000, alpha });
+    }
+    const frame = new Rectangle(-34, -2, 68, 36);
+    const e = { texture: this.renderer.generateTexture({ target: g, frame, resolution: 1 }), ox: frame.x, oy: frame.y };
+    g.destroy();
+    this.bytes += 68 * 36 * 4;
+    return e;
   }
 
   /** Shadow cast by the wall on edge N or W of a tile, for the current sun bucket (baked lazily). */
@@ -68,5 +91,6 @@ export class ShadowBank {
     for (const e of this.walls.values()) e.texture.destroy(true);
     this.walls.clear();
     this.blob.texture.destroy(true);
+    for (const e of this.contact) e.texture.destroy(true);
   }
 }

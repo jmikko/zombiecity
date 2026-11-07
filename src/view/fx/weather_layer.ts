@@ -17,6 +17,8 @@ export class WeatherLayer {
   mode: WeatherMode = 'clear';
   /** Rain falling outdoors (simulated or previewed) and storm state, for ground wetness and wind. */
   outdoorRain = 0;
+  /** Fog density as last seen by the viewer (0..1), for the screen grade. */
+  fogAmount = 0;
   storm = false;
   private wash = new Sprite(Texture.WHITE);
   private fog: TilingSprite;
@@ -76,6 +78,7 @@ export class WeatherLayer {
       ? { rain: indoors ? sky.rain * 0.3 : sky.rain, fog: indoors ? sky.fog * 0.5 : sky.fog } : null;
     const { rain, fog } = sim ?? weatherAmounts(this.mode, weatherIntensity(this.t), indoors);
     const storm = this.mode === 'storm' || (!!sim && !!sky && sky.rain > 0.85);
+    this.fogAmount = fog;
     this.outdoorRain = sim && sky ? sky.rain : weatherAmounts(this.mode, weatherIntensity(this.t), false).rain;
     this.storm = storm;
     this.root.visible = this.mode !== 'clear' || (!!sim && (rain > 0.02 || fog > 0.02));

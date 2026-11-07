@@ -19,9 +19,11 @@ import { drawFurniture, furnitureFrame } from './art/furniture_art';
 import { drawDownpipe, DOWNPIPE_TOP } from './art/furniture_rural';
 import type { Side } from './art/wall_detail';
 import { STAIR_DIRS, type ViewAngle } from './view_rotation';
-import { aoCode, bushCode, coverCode, decorCode, floorCode, glowCode, graffitiCode, holeCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode, wellCode } from './tex_codes';
+import { aoCode, bushCode, coverCode, decorCode, detailCode, floorCode, glowCode, graffitiCode, holeCode, furnCode, lowCode, plankCode, railCode, stairCode, treeCode, wallCode, wellCode } from './tex_codes';
 import { bushFrame, drawBush, drawTree, treeFrame } from './art/tree_art';
 import { drawCover } from './art/ground_cover';
+import { drawDetail } from './art/ground_detail_art';
+import { DETAIL_KINDS, DETAIL_VARIANTS } from './art/ground_detail';
 import { COVER_LEAVES, COVER_PATCHY_SNOW, COVER_SNOW, COVER_VARIANTS, TREE_VARIANTS, isConifer } from './art/flora';
 
 export type { WallState } from './art/wall_art';
@@ -111,6 +113,9 @@ export class TextureBank {
       }
       // Trees and bushes come from tree()/bush() (species + season), not the furniture bake.
       for (const def of FURNITURE.values()) if (def.key !== 'TREE' && def.key !== 'BUSH') for (let ang = 0; ang < 4; ang++) this.bake(`furn:${def.id}:${ang}:${tone}`, furnitureFrame(def), (g) => drawFurniture(g, def, p, ang as ViewAngle), furnCode(def.id, t, ang));
+      for (let d = 0; d < DETAIL_KINDS * DETAIL_VARIANTS; d++) {
+        this.bake(`detail:${d}:${tone}`, new Rectangle(-34, -12, 68, 46), (g) => drawDetail(g, Math.floor(d / DETAIL_VARIANTS), d % DETAIL_VARIANTS, p), detailCode(d, t));
+      }
       for (let di = 0; di < STAIR_DIRS.length; di++) {
         const dir = STAIR_DIRS[di]!;
         for (let k = 0; k < 3; k++) {

@@ -21,5 +21,6 @@ export const decorCode = (edge: Edge, variant: number): number => 9_810_000 + e(
 export const holeCode = (edge: Edge, variant: number): number => 9_820_000 + e(edge) * 10 + variant;
 export const graffitiCode = (edge: Edge, variant: number): number => 9_830_000 + e(edge) * 100 + variant;
 export const glowCode = (edge: Edge): number => 9_800_000 + e(edge);
+export const detailCode = (detail: number, t: number): number => 9_950_000 + detail * 2 + t;
 export const coverCode = (kind: number, variant: number): number => 9_900_000 + kind * 10 + variant;
 export const bushCode =(variant: number, phase: number, t: number): number => 9_500_000 + phase * 100 + variant * 2 + t;

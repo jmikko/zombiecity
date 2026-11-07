@@ -6,6 +6,11 @@ import { diamond, uv, uvPoly, type Paint } from './iso_draw';
 
 type Rnd = () => number;
 
+const SEAMLESS = new Set<number>([
+  FloorMat.GRASS, FloorMat.FOREST, FloorMat.DIRT, FloorMat.SAND, FloorMat.FIELD, FloorMat.PLOWED, FloorMat.GRAVEL,
+  FloorMat.ASPHALT, FloorMat.ROAD_LINE, FloorMat.WATER, FloorMat.ASH, FloorMat.SCORCHED,
+]);
+
 /** Floor textures are baked into this frame: the tile diamond plus a 1 px bleed (2 px sideways). */
 export const FLOOR_FRAME = { x: -34, y: -1, w: 68, h: 34 } as const;
 /**
@@ -271,7 +276,8 @@ export function drawFloor(g: Graphics, id: number, variant: number, p: Paint): v
     default:
       break;
   }
-  g.poly(diamond()).stroke({ width: 1, color: p(shade(color, 0.75)), alpha: 0.45 });
+  // Built floors keep a faint joint line; natural ground, roads and water stay seamless (no tile grid).
+  if (!SEAMLESS.has(id)) g.poly(diamond()).stroke({ width: 1, color: p(shade(color, 0.75)), alpha: 0.45 });
 }
 
 /**
@@ -287,6 +293,6 @@ export function drawAo(g: Graphics, side: 'N' | 'W' | 'S' | 'E'): void {
       : side === 'S' ? [0, 1 - d0, 1, 1 - d0, 1, 1 - d1, 0, 1 - d1]
         : side === 'W' ? [d0, 0, d1, 0, d1, 1, d0, 1]
           : [1 - d0, 0, 1 - d1, 0, 1 - d1, 1, 1 - d0, 1];
-    g.poly(uvPoly(pts)).fill({ color: 0x000000, alpha: 0.14 * (1 - i / steps) });
+    g.poly(uvPoly(pts)).fill({ color: 0x000000, alpha: 0.18 * (1 - i / steps) });
   }
 }

@@ -4,7 +4,7 @@ import { FloorMat } from '../data/materials';
 import { roadLineAxis, variantOf } from './art/variants';
 import { FADE_ALPHA, tallOccludes, type Cutaway } from './cutaway';
 import type { ViewAngle } from './view_rotation';
-import { barricadeHp, edgeStructure } from '../sim/world/tile_flags';
+import { barricadeHp, edgeStructure, EDGE_MASKS } from '../sim/world/tile_flags';
 
 /** Small per-tile render decisions for the tile layer that need the world but no Pixi. */
 
@@ -41,4 +41,36 @@ export function roadLineVariant(world: WorldGrid, x: number, y: number, z: numbe
     return m === FloorMat.ASPHALT || m === FloorMat.ROAD_LINE;
   };
   return (roadLineAxis(paved) ^ (angle & 1)) * 2 + variantOf(x, y, 2);
+}
+
+const EXPOSURE_DEPTH = 6;
+const EXPO_DIRS: [number, number][] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+
+/**
+ * Daylight reaching interior tile (x, y) through its room's windows, open
+ * doors and openings to the outdoors, looking straight along the four axes:
+ * 1 beside one, fading to 0 six tiles in. Walls and closed doors stop the look.
+ */
+export function windowExposure(world: WorldGrid, x: number, y: number, z: number): number {
+  let best = 0;
+  for (const [dx, dy] of EXPO_DIRS) {
+    let cx = x, cy = y;
+    for (let d = 0; d < EXPOSURE_DEPTH; d++) {
+      const k = 1 - d / EXPOSURE_DEPTH;
+      if (k <= best) break;
+      const ex = dx > 0 ? cx + 1 : cx, ey = dy > 0 ? cy + 1 : cy;
+      const edge = dx !== 0 ? 'W' : 'N';
+      const s = edgeStructure(world, ex, ey, z, edge);
+      if (s === 'WINDOW') { if (glassLetsLight(world, ex, ey, z, edge)) best = k; break; }
+      if (s === 'DOOR') {
+        const m = EDGE_MASKS[edge];
+        if (world.flags(ex, ey, z) & (m.open | m.broken)) best = k * 0.8;
+        break;
+      }
+      if (s === 'WALL') break;
+      cx += dx; cy += dy;
+      if (!world.has(cx, cy, z, TileFlags.INTERIOR_TILE)) { best = k; break; }
+    }
+  }
+  return best;
 }

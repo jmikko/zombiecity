@@ -4,10 +4,6 @@ import { screenToWorld } from '../core/iso_math';
 import { ambientLight, getTimeOfDay } from '../core/clock';
 import type { Simulation } from '../sim/sim_loop';
 import { viewLevel } from '../sim/entities/actor';
-import { flashlightActive, BEAM_CONE_DEG, BEAM_RANGE, FLASHLIGHT_LIGHT } from '../sim/entities/rest_and_light';
-import { visionRange, VISION_CONE_DEG, AWARENESS_RADIUS } from '../sim/world/fov';
-import { traitBonus } from '../sim/entities/skills_tracker';
-import { headlightsActive } from '../sim/entities/vehicle_extras';
 import { TextureBank } from './textures';
 import { TileLayer, type LevelNodes } from './tile_layer';
 import { ActorLayer } from './actor_layer';
@@ -23,7 +19,9 @@ import { makeSorted } from './depth_sorter';
 import { voidColor } from './lighting_mask';
 import { LightMap, bakeLightDiamond } from './light/light_map';
 import { ShadowBank, sunBucket } from './light/shadows';
-import { flickerFactor, gradeColor, lampLevel, sunShadow, visibleTint, type LightRig, type PointLight } from './light/light_math';
+import { flickerFactor, sunShadow, visibleTint } from './light/light_math';
+import { buildRig } from './light/light_rig';
+import { flashlightActive } from '../sim/entities/rest_and_light';
 import { poweredLookup, powerSignature } from './light/power_lookup';
 import { graffitiSource } from './graffiti_source';
 import { FrameStats } from './frame_stats';
@@ -31,13 +29,16 @@ import { seasonPhase } from './art/flora';
 import { FxLayer, type FxLevel } from './fx/fx_layer';
 import { WeatherLayer } from './fx/weather_layer';
 import { AtmosphereLayer } from './atmosphere_layer';
+import { ColorMatrixFilter, type ColorMatrix } from 'pixi.js';
+import { GlowLayer } from './light/glow_layer';
+import { AmbientLayer } from './fx/ambient_layer';
+import { WaterLayer } from './fx/water_layer';
+import { gradeMatrix } from './light/grading';
 import { ScenePolish } from './scene_polish';
 import { isIndoors } from '../sim/entities/body_temperature';
 import { cameraToWorld, nextAngle, VIEW_ANGLE_NAMES, worldToRotatedScreen, type ViewAngle } from './view_rotation';
 
-const LEVELS = 4, DEG = Math.PI / 180;
-const MAX_FIRE_LIGHTS = 40;
-const FIRE_LIGHT_RANGE = 40;
+const LEVELS = 4;
 
 /**
  * PixiJS v8 application: camera (follow + zoom), one container per storey
@@ -59,6 +60,11 @@ export class IsoRenderer {
   weather!: WeatherLayer;
   atmosphere!: AtmosphereLayer;
   private polish!: ScenePolish;
+  private glow!: GlowLayer;
+  private ambientFx!: AmbientLayer;
+  private water!: WaterLayer;
+  private graded = new Container();
+  private grade = new ColorMatrixFilter();
   private tileVersion = 0;
   private combat: CombatOverlay | null = null;
   private build: BuildOverlay | null = null;
@@ -75,7 +81,7 @@ export class IsoRenderer {
   private rebuildKey = '';
   private flicker = 1;
   private muzzleFlash: { x: number; y: number; z: number; t: number } | null = null;
-  zoom = 1; viewAngle: ViewAngle = 0;
+  zoom = 1.25; viewAngle: ViewAngle = 0; // closer default: characters read at a glance
   freeCam: Vec3 | null = null; // photo mode's free camera target; null follows the player
   cut: Cutaway = { active: false, level: 0, buildingId: 0, px: 0, py: 0, pu: 0, pv: 0, nearBuildingId: 0, occluders: [] };
 
@@ -119,7 +125,14 @@ export class IsoRenderer {
     this.polish = new ScenePolish(this.app.renderer, this.bank, this.levels, fxLevels);
     this.overlay.addChild(this.combatLayer, this.debugLayer);
     this.camera.addChild(this.scene, this.overlay);
-    this.app.stage.addChild(this.camera, this.weather.root, this.atmosphere.root);
+    this.glow = new GlowLayer(fxLevels.map((l) => l.additive));
+    this.ambientFx = new AmbientLayer(fxLevels.map((l) => l.fx), fxLevels.map((l) => l.additive));
+    this.water = new WaterLayer(this.app.renderer, fxLevels.map((l) => l.decals), fxLevels.map((l) => l.additive));
+    // Screen grade (saturation / contrast / split toning) over the world only, under weather and HUD-like layers.
+    this.graded.addChild(this.camera);
+    this.graded.filters = [this.grade];
+    this.graded.filterArea = this.app.screen;
+    this.app.stage.addChild(this.graded, this.weather.root, this.atmosphere.root);
     this.tiles = new TileLayer(this.levels, this.bank, this.shadows);
     this.actors = new ActorLayer((lvl) => (this.levels[Math.max(0, Math.min(LEVELS - 1, lvl))] as LevelNodes).objects);
     this.app.ticker.add(() => this.stats.endFrame(), undefined, UPDATE_PRIORITY.UTILITY);
@@ -138,6 +151,8 @@ export class IsoRenderer {
     this.combat = new CombatOverlay(this.combatLayer, sim);
     this.build ??= new BuildOverlay(this.combatLayer);
     this.fx.bind(sim);
+    this.actors.hits.step(1);
+    this.actors.bindHits(sim);
     this.hazards ??= new HazardLayer(this.combatLayer, (lvl) => (this.levels[lvl] as LevelNodes).objects);
     this.wires ??= new WireLayer(this.combatLayer);
     this.crops ??= new CropLayer((lvl) => (this.levels[lvl] as LevelNodes).objects);
@@ -156,52 +171,6 @@ export class IsoRenderer {
     const ly = (cy - this.camera.y) / this.zoom;
     const cam = screenToWorld(lx, ly, level);
     return cameraToWorld(cam.x, cam.y, this.viewAngle);
-  }
-
-  private rig(sim: Simulation, ambient: number, hour: number, lvl: number): LightRig {
-    const p = sim.state.player;
-    const a = p.actor;
-    const inVeh = p.inVehicleId !== null ? sim.state.vehicles?.find((v) => v.id === p.inVehicleId) : null;
-    const headlights = !!(inVeh && headlightsActive(inVeh));
-    const on = flashlightActive(p) || headlights;
-    const light = on ? Math.max(ambient, FLASHLIGHT_LIGHT) : ambient;
-    const fx = headlights && inVeh ? Math.cos(inVeh.angle) : a.facing.x;
-    const fy = headlights && inVeh ? Math.sin(inVeh.angle) : a.facing.y;
-    const bx = headlights && inVeh ? inVeh.x : a.pos.x;
-    const by = headlights && inVeh ? inVeh.y : a.pos.y;
-    const pointLights: PointLight[] = [];
-    // The nearest few dozen fires light the scene; a wildfire's far edge does not.
-    let fireLights = 0;
-    for (const f of sim.state.fires) {
-      if (fireLights < MAX_FIRE_LIGHTS && f.z === lvl && Math.abs(f.x - a.pos.x) + Math.abs(f.y - a.pos.y) < FIRE_LIGHT_RANGE) {
-        fireLights++;
-        pointLights.push({ x: f.x + 0.5, y: f.y + 0.5, z: f.z, radius: 4.5, color: [1.0, 0.55, 0.18], intensity: 0.85 });
-      }
-    }
-    for (const c of sim.state.env.campfires) {
-      if (c.remaining > 0 && Math.round(c.z) === lvl) {
-        pointLights.push({ x: c.x + 0.5, y: c.y + 0.5, z: c.z, radius: 5.5, color: [1.0, 0.62, 0.22], intensity: 0.9 });
-      }
-    }
-    for (const g of sim.state.env.generators) {
-      if (g.on && Math.round(g.z) === lvl) {
-        pointLights.push({ x: g.x + 0.5, y: g.y + 0.5, z: g.z, radius: 3.5, color: [0.95, 0.9, 0.5], intensity: 0.6 });
-      }
-    }
-    if (this.muzzleFlash && Math.round(this.muzzleFlash.z) === lvl) {
-      pointLights.push({ x: this.muzzleFlash.x, y: this.muzzleFlash.y, z: this.muzzleFlash.z, radius: 6.0, color: [1.0, 0.95, 0.75], intensity: 1.2 * this.fx.flashScale });
-    }
-    return {
-      ambient,
-      lamp: lampLevel(ambient),
-      grade: gradeColor(hour, ambient),
-      eye: { x: bx, y: by, z: lvl, fx, fy },
-      range: visionRange(light, traitBonus(p.skills, 'sightBonus')),
-      coneHalf: (VISION_CONE_DEG / 2) * DEG,
-      awareness: AWARENESS_RADIUS,
-      beam: on ? { x: bx, y: by, z: lvl, fx, fy, range: headlights ? 20 : BEAM_RANGE, half: (headlights ? 40 : BEAM_CONE_DEG / 2) * DEG, intensity: headlights ? 1.0 : this.flicker } : null,
-      pointLights: pointLights.length ? pointLights : undefined,
-    };
   }
 
   render(sim: Simulation, dt: number): void {
@@ -235,7 +204,7 @@ export class IsoRenderer {
     const hour = (s.clock.totalSeconds % 86400) / 3600;
     const on = flashlightActive(s.player);
     this.flicker = on ? flickerFactor(s.player.flashlightCharge, Math.random()) : 1;
-    const rig = this.rig(sim, ambient, hour, lvl);
+    const rig = buildRig(sim, ambient, hour, lvl, this.flicker, this.muzzleFlash, this.fx.flashScale);
     const sun = sunShadow(hour, ambient);
     const phase = seasonPhase(getTimeOfDay(s.clock).day);
     const margin = 96;
@@ -254,7 +223,7 @@ export class IsoRenderer {
       this.rebuildKey = key;
       this.stats.beginRebuild();
       this.tiles.rebuild(s.world, {
-        cut: this.cut, rig, sun, sunBucket: sunBucket(hour), angle: this.viewAngle, phase, powered, holes: this.fx.holes, marks: graffitiSource(s),
+        cut: this.cut, rig, sun, sunBucket: sunBucket(hour), angle: this.viewAngle, phase, day: getTimeOfDay(s.clock).day, powered, holes: this.fx.holes, marks: graffitiSource(s),
         minSX: minSX - 128, maxSX: maxSX + 128, minSY: minSY - 64, maxSY: maxSY + 64,
       });
       this.stats.endRebuild();
@@ -270,10 +239,14 @@ export class IsoRenderer {
     };
     this.actors.update(sim, lvl, sun, lightAt, this.viewAngle);
     this.fx.update(sim, dt, this.cut, this.tileVersion, lightAt, this.viewAngle);
+    this.water.update(sim, dt, { water: this.tiles.water, cut: this.cut, angle: this.viewAngle, ambient });
+    this.ambientFx.update(sim, dt, { sun, cut: this.cut, angle: this.viewAngle, sunSpots: this.tiles.sunSpots, water: this.tiles.water, particles: this.fx.particles, hour });
     const env = s.env;
     this.weather.update(dt, w, h, isIndoors(s, s.player), ambient, env.living ? env.weather : null);
     this.polish.update(sim, dt, { rect: { minSX, maxSX, minSY, maxSY }, cut: this.cut, tileVersion: this.tileVersion, angle: this.viewAngle, phase, weather: this.weather });
     this.atmosphere.update(dt, w, h, s, ambient, hour);
+    this.glow.update(sim, dt, rig, this.tiles.glows, this.viewAngle);
+    this.grade.matrix = gradeMatrix({ hour, ambient, rain: this.weather.outdoorRain, fog: this.weather.fogAmount, indoors: isIndoors(s, s.player) }) as ColorMatrix;
     this.combat?.update(sim, dt, this.viewAngle);
     this.build?.update(sim, this.placing, this.viewAngle);
     this.hazards?.update(sim, dt, lvl, this.viewAngle, this.cut, this.tiles);
@@ -290,7 +263,7 @@ export class IsoRenderer {
     this.debug.destroy();
     this.fx.destroy();
     this.weather.destroy(); this.polish.destroy();
-    this.atmosphere.destroy();
+    this.atmosphere.destroy(); this.glow.destroy(); this.ambientFx.destroy(); this.water.destroy();
     for (const l of this.levels) l.light.destroy();
     this.shadows.destroy();
     this.bank.destroy();

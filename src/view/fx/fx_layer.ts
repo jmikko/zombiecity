@@ -4,7 +4,7 @@ import type { Simulation } from '../../sim/sim_loop';
 import { isCut, type Cutaway } from '../cutaway';
 import { SpritePool } from '../sprite_pool';
 import { ParticleSim } from './particles';
-import { BulletHoles, DecalStore, Shake } from './fx_state';
+import { BulletHoles, DecalStore, Shake, poolGrowth } from './fx_state';
 import { FxTextures, PARTICLE_COLORS } from './fx_textures';
 import { attachFx, drainLandings } from './fx_events';
 import { worldToRotatedScreen, type ViewAngle } from '../view_rotation';
@@ -47,6 +47,7 @@ export class FxLayer {
     sim: Simulation, dt: number, cut: Cutaway, tileVersion: number, lightAt: (x: number, y: number, z: number) => number, angle: ViewAngle = 0,
   ): void {
     this.particles.step(Math.min(dt, 0.05));
+    this.decals.tick(dt);
     drainLandings(this.particles, this.decals, Math.random);
     for (const p of [...this.parts, ...this.glow]) p.begin();
     for (const p of this.particles.list) {
@@ -68,7 +69,7 @@ export class FxLayer {
       if (flash) s.blendMode = 'add';
     }
     for (const p of [...this.parts, ...this.glow]) p.end();
-    const sig = `${this.decals.version}|${tileVersion}|${angle}`;
+    const sig = `${this.decals.version}|${tileVersion}|${angle}|${this.decals.growing ? Math.floor(this.decals.time * 8) : ''}`;
     if (sig !== this.decalSig) {
       this.decalSig = sig;
       this.drawDecals(sim, cut, angle);
@@ -91,7 +92,8 @@ export class FxLayer {
       pool.shapeLast();
       s.position.set(sp.x, sp.y);
       s.anchor.set(0.5);
-      s.scale.set(d.scale * d.rot, d.scale);
+      const grow = d.born !== undefined ? poolGrowth(this.decals.time - d.born) : 1;
+      s.scale.set(d.scale * d.rot * grow, d.scale * grow);
     }
     for (const p of this.stains) p.end();
   }

@@ -71,6 +71,8 @@ export interface PointLight {
   radius: number;
   color: Rgb;
   intensity: number;
+  /** A muzzle flash (brief, bright; scaled by the reduce-flashes setting). */
+  flash?: boolean;
 }
 
 /** Warm incandescent lamp light of powered interiors. */
@@ -92,56 +94,101 @@ export interface LightRig {
   awareness?: number;
   beam: Beam | null;
   pointLights?: PointLight[];
+  /** Sun for face shading: direction shadows fall (dx, dy) and strength k 0..1 (0 at night). */
+  sun?: { dx: number; dy: number; k: number };
+  /** Does a wall or closed door stop light travelling from (x0, y0) to (x1, y1) on storey z? */
+  blocked?: (x0: number, y0: number, x1: number, y1: number, z: number) => boolean;
 }
 
 const scratch: Rgb = [0, 0, 0];
 
-/** Light of a VISIBLE tile centre at (x, y, z): graded daylight, soft cone edge, warm beam. */
-export function visibleLight(rig: LightRig, x: number, y: number, z: number, interior: boolean, lamp = false): Rgb {
-  visibleInto(rig, x, y, z, interior, lamp);
+/**
+ * Brightness of remembered (FOG) tiles: 0.35 at night, lifting to 0.64 in full
+ * daylight, so a sunny street outside the vision cone still reads as day while
+ * staying clearly dimmer than what the player can actually see.
+ */
+export function fogBrightness(ambient: number): number {
+  return FOG_BRIGHTNESS + 0.29 * smoothstep(0.3, 0.9, ambient);
+}
+
+/** Cool "memory" tint of FOG tiles: daylight-aware brightness, a blue cast, a hint of the time-of-day grade. */
+export function fogTint(ambient: number, grade: Rgb): number {
+  const b = fogBrightness(ambient);
+  return toTint([b * 0.92 * (0.8 + 0.2 * grade[0]), b * 1.02 * (0.8 + 0.2 * grade[1]), b * 1.16 * (0.8 + 0.2 * grade[2])]);
+}
+
+/**
+ * Light of a VISIBLE point at (x, y, z). Illumination comes first and does not
+ * depend on where the player looks: graded daylight (interiors dimmer away
+ * from windows by day: `exposure` 0..1), lamps, the flashlight and point
+ * lights. Visibility is applied last, as a soft mask easing the cone edge
+ * toward the fog tone. (nx, ny) is a wall face's outward normal (0, 0 for
+ * floors, furniture and actors): faces turned away from a light are not lit
+ * by it and sunny faces brighten slightly.
+ */
+export function visibleLight(rig: LightRig, x: number, y: number, z: number, interior: boolean, lamp = false, exposure = 1, nx = 0, ny = 0): Rgb {
+  visibleInto(rig, x, y, z, interior, lamp, exposure, nx, ny);
   return [scratch[0], scratch[1], scratch[2]];
 }
 
 /** Allocation-free variant of visibleLight returning a packed 0xRRGGBB tint (hot rebuild loop). */
-export function visibleTint(rig: LightRig, x: number, y: number, z: number, interior: boolean, lamp = false): number {
-  visibleInto(rig, x, y, z, interior, lamp);
+export function visibleTint(rig: LightRig, x: number, y: number, z: number, interior: boolean, lamp = false, exposure = 1, nx = 0, ny = 0): number {
+  visibleInto(rig, x, y, z, interior, lamp, exposure, nx, ny);
   return toTint(scratch);
 }
 
+/** How much a face with normal (nx, ny) at (x, y) catches a light at (lx, ly): 1 without a normal, 0 when turned away. */
+export function faceFactor(x: number, y: number, nx: number, ny: number, lx: number, ly: number): number {
+  if (nx === 0 && ny === 0) return 1;
+  const dx = lx - x, dy = ly - y;
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-6) return 1;
+  const dot = (dx * nx + dy * ny) / d;
+  return dot <= -0.05 ? 0 : 0.3 + 0.7 * Math.max(0, dot);
+}
+
+/** Is the light at (lx, ly) cut off from the point (x, y) (nudged off a wall face along its normal)? */
+function shadowed(rig: LightRig, lx: number, ly: number, x: number, y: number, z: number, nx: number, ny: number): boolean {
+  return !!rig.blocked && rig.blocked(lx, ly, x + nx * 0.12, y + ny * 0.12, z);
+}
+
 /** `lamp` = a powered interior: at night it takes warm lamp light instead of the blue gloom. */
-function visibleInto(rig: LightRig, x: number, y: number, z: number, interior: boolean, lamp: boolean): void {
+function visibleInto(rig: LightRig, x: number, y: number, z: number, interior: boolean, lamp: boolean, exposure: number, nx: number, ny: number): void {
   const e = rig.eye;
   const f = z === e.z ? visionFalloff(x - e.x, y - e.y, e.fx, e.fy, rig.range, rig.coneHalf, rig.awareness) : 1;
-  const lit = litBrightness(rig.ambient, interior);
-  const b = FOG_BRIGHTNESS + (lit - FOG_BRIGHTNESS) * (0.2 + 0.8 * f);
-  scratch[0] = rig.grade[0] * b;
-  scratch[1] = rig.grade[1] * b;
-  scratch[2] = rig.grade[2] * b;
-  const lk = lamp && rig.lamp ? rig.lamp * (0.45 + 0.55 * f) : 0;
+  const day = smoothstep(0.3, 0.9, rig.ambient);
+  const fog = fogBrightness(rig.ambient);
+  let lit = litBrightness(rig.ambient, interior);
+  if (interior) lit *= 1 - (1 - exposure) * 0.35 * day;
+  else if (rig.sun && (nx !== 0 || ny !== 0)) lit *= 1 - 0.14 * (nx * rig.sun.dx + ny * rig.sun.dy) * rig.sun.k;
+  lit = Math.max(fog, lit);
+  // Interiors keep less of the golden-hour / night cast: the sky colour mostly enters through windows.
+  const g = rig.grade, gm = interior ? 0.4 : 0;
+  for (let i = 0; i < 3; i++) scratch[i] = (g[i]! + (1 - g[i]!) * gm) * lit;
+  const lk = lamp && rig.lamp ? rig.lamp : 0;
   if (lk > 0) for (let i = 0; i < 3; i++) scratch[i] = scratch[i]! + (Math.max(scratch[i]!, LAMP[i]!) - scratch[i]!) * lk;
   const bm = rig.beam;
   if (bm && bm.z === z) {
-    const k = beamFalloff(x - bm.x, y - bm.y, bm.fx, bm.fy, bm.range, bm.half) * bm.intensity * 0.98;
-    if (k > 0) for (let i = 0; i < 3; i++) scratch[i] = Math.max(scratch[i]!, WARM[i]! * k);
+    const k = beamFalloff(x - bm.x, y - bm.y, bm.fx, bm.fy, bm.range, bm.half) * bm.intensity * 0.98 * faceFactor(x, y, nx, ny, bm.x, bm.y);
+    if (k > 0.01 && !shadowed(rig, bm.x, bm.y, x, y, z, nx, ny)) for (let i = 0; i < 3; i++) scratch[i] = Math.max(scratch[i]!, WARM[i]! * k);
   }
   if (rig.pointLights) {
     for (let i = 0; i < rig.pointLights.length; i++) {
       const pl = rig.pointLights[i]!;
-      if (Math.round(pl.z) === Math.round(z)) {
-        const dx = x - pl.x;
-        const dy = y - pl.y;
-        const d2 = dx * dx + dy * dy;
-        const r = pl.radius;
-        if (d2 < r * r) {
-          const d = Math.sqrt(d2);
-          const att = (1 - d / r) * pl.intensity;
-          scratch[0] = Math.min(1, scratch[0] + pl.color[0] * att);
-          scratch[1] = Math.min(1, scratch[1] + pl.color[1] * att);
-          scratch[2] = Math.min(1, scratch[2] + pl.color[2] * att);
-        }
-      }
+      if (Math.round(pl.z) !== Math.round(z)) continue;
+      const dx = x - pl.x, dy = y - pl.y, r = pl.radius;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= r * r) continue;
+      const att = (1 - Math.sqrt(d2) / r) * pl.intensity * faceFactor(x, y, nx, ny, pl.x, pl.y);
+      if (att <= 0.01 || shadowed(rig, pl.x, pl.y, x, y, z, nx, ny)) continue;
+      scratch[0] = Math.min(1, scratch[0] + pl.color[0] * att);
+      scratch[1] = Math.min(1, scratch[1] + pl.color[1] * att);
+      scratch[2] = Math.min(1, scratch[2] + pl.color[2] * att);
     }
   }
+  // Visibility mask last: the cone edge eases toward the (cool) fog tone instead of the light changing.
+  const vm = 0.2 + 0.8 * f;
+  if (vm < 1) for (let i = 0; i < 3; i++) scratch[i] = fog * g[i]! + (scratch[i]! - fog * g[i]!) * vm;
 }
 
 /** Storeys above the viewer and lit exteriors: graded daylight without the cone. */
@@ -154,6 +201,15 @@ export function aboveLight(rig: LightRig): Rgb {
 export function sunlitTint(tint: number, k: number): number {
   const ch = (v: number, target: number): number => Math.round(v + (target - v) * k);
   return (ch((tint >> 16) & 0xff, 255) << 16) | (ch((tint >> 8) & 0xff, 242) << 8) | ch(tint & 0xff, 214);
+}
+
+/** Cool sky rim light colour drawn behind characters in the dark. */
+export const RIM_TINT = 0xa6bce6;
+
+/** Rim-light strength 0..1 for a character lit by `tint`: none in good light, strongest in the dark. */
+export function rimStrength(tint: number): number {
+  const lum = (0.299 * ((tint >> 16) & 255) + 0.587 * ((tint >> 8) & 255) + 0.114 * (tint & 255)) / 255;
+  return smoothstep(0.78, 0.32, lum);
 }
 
 export function toTint(c: Rgb): number {

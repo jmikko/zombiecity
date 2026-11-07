@@ -13,17 +13,22 @@ import { visibilityOf, bestSeen, type TileVisibility } from './lighting_mask';
 import { isCut, isLowWall, occludesViewer, tallOccludes, FADE_ALPHA, CUTAWAY_DOOR_ALPHA, type Cutaway } from './cutaway';
 import { depthFloor, depthStairs, depthWall, depthPlanks, depthFurniture } from './depth_sorter';
 import { floorVariantCount, roofPalette, variantOf } from './art/variants';
-import { roadLineVariant, stairAlpha, sunPool } from './tile_rules';
+import { roadLineVariant, stairAlpha, sunPool, windowExposure } from './tile_rules';
 import { ROOF_PALETTES } from './art/roof_art';
 import { SpritePool } from './sprite_pool';
 import { putBulletHoles, type BulletHoles } from './wall_holes';
 import { mulTint, wallMarkOf, type GraffitiWorld } from './wall_marks';
-import { aoCode, coverCode, floorCode, furnCode, glowCode, lowCode, plankCode, railCode, stairCode, wallCode, wellCode } from './tex_codes';
+import { coverCode, floorCode, furnCode, glowCode, lowCode, plankCode, railCode, stairCode, wallCode, wellCode } from './tex_codes';
 import { BuildingScan, RoofCache, forEachInView, type ViewRect } from './tile_scan';
-import { aboveLight, sunlitTint, toTint, visibleTint, FOG_BRIGHTNESS, type LightRig } from './light/light_math';
-import { shadowScreen, type ShadowBank, type Sun } from './light/shadows';
+import { aboveLight, fogTint, sunlitTint, toTint, visibleTint, type LightRig } from './light/light_math';
+import type { ShadowBank, Sun } from './light/shadows';
+import { putAt, putBlobShadow, putGroundDetail, putOcclusion, putWallShadow, Z_CONTACT } from './tile_shading';
 import type { LightMap } from './light/light_map';
-import { rotateEdge, tileToCamera, rotateVector, vehicleAngle, stairCameraDir, STAIR_DIR_INDEX, type ViewAngle } from './view_rotation';
+import type { GlowSpot } from './light/glow_layer';
+import { rotateEdge, tileToCamera, vehicleAngle, stairCameraDir, STAIR_DIR_INDEX, type ViewAngle } from './view_rotation';
+
+/** A tile picked out during a rebuild: world (x, y, z), camera-space (u, v) and a strength k. */
+export interface TileSpot { x: number; y: number; z: number; u: number; v: number; k: number; }
 
 export interface LevelNodes { ground: Container; objects: Container; light: LightMap; }
 
@@ -35,6 +40,8 @@ export interface TileView extends ViewRect {
   angle: ViewAngle;
   /** Half-season (see art/flora.seasonPhase) for tree and bush foliage. */
   phase: number;
+  /** Day of the run (1 = first day): the world's decay (weeds, litter) grows with it. */
+  day: number;
   /** Does the building on this tile have power (lamps lit)? Only asked at night. */
   powered: (x: number, y: number, z: number) => boolean;
   holes?: BulletHoles;
@@ -43,13 +50,11 @@ export interface TileView extends ViewRect {
 
 const TREE_FADE_ALPHA = 0.32;
 
-const FOG_TINT = toTint([FOG_BRIGHTNESS * 0.92, FOG_BRIGHTNESS * 1.04, FOG_BRIGHTNESS * 1.18]);
 const N_EDGE = TileFlags.WALL_NORTH | TileFlags.WINDOW_NORTH | TileFlags.DOOR_NORTH;
 const W_EDGE = TileFlags.WALL_WEST | TileFlags.WINDOW_WEST | TileFlags.DOOR_WEST;
 const STATE_INDEX: Record<WallState, number> = { solid: 0, window: 1, window_open: 2, window_broken: 3, door: 4, door_open: 5, door_broken: 6 };
 const Z_FLOOR = 0, Z_COVER = 0.5;
 const NATURAL_GROUND = new Set<number>([FloorMat.GRASS, FloorMat.FOREST, FloorMat.DIRT, FloorMat.FIELD, FloorMat.PLOWED]);
-const Z_AO = 1, Z_SHADOW = 2;
 
 export class TileLayer {
   private ground: SpritePool[];
@@ -59,6 +64,13 @@ export class TileLayer {
   private roofTex = new Map<number, TexEntry>();
   private roofWorld: WorldGrid | null = null;
   private aboveTint = 0;
+  private fogTint = 0;
+  private expo = new Map<number, number>();
+  /** Lamp-lit windows seen from outside, for the glow layer's halos (refilled every rebuild). */
+  readonly glows: GlowSpot[] = [];
+  /** Sunlit interior floor (k = pool strength) and drawn water tiles (k = 1 visible, 0 fog), per rebuild. */
+  readonly sunSpots: TileSpot[] = [];
+  readonly water: TileSpot[] = [];
   private readonly treeId = furnitureByKey('TREE').id;
   private readonly bushId = furnitureByKey('BUSH').id;
   private readonly barrelId = furnitureByKey('RAIN_BARREL').id;
@@ -75,7 +87,10 @@ export class TileLayer {
   rebuild(world: WorldGrid, v: TileView): void {
     for (const p of [...this.ground, ...this.objects]) p.begin();
     for (const l of this.levels) l.light.begin();
+    this.expo.clear();
+    this.glows.length = 0; this.sunSpots.length = 0; this.water.length = 0;
     this.aboveTint = toTint(aboveLight(v.rig));
+    this.fogTint = fogTint(v.rig.ambient, v.rig.grade);
     this.scan.scan(world, v, v.cut.level, v.angle);
     for (let z = 0; z < Math.min(world.levels, this.levels.length); z++) {
       forEachInView(world, v, z, (x, y) => this.tile(world, v, x, y, z, z > v.cut.level), v.angle);
@@ -84,30 +99,23 @@ export class TileLayer {
     for (const l of this.levels) l.light.end(v.minSX, v.minSY, v.maxSX, v.maxSY);
   }
 
-  private tintOf(v: TileView, vis: TileVisibility, x: number, y: number, z: number, interior: boolean, lamp = false): number {
-    if (vis === 'VISIBLE') return visibleTint(v.rig, x, y, z, interior, lamp);
-    return vis === 'FOG' ? FOG_TINT : this.aboveTint;
+  private tintOf(v: TileView, vis: TileVisibility, x: number, y: number, z: number, interior: boolean, lamp = false, expo = 1, nx = 0, ny = 0): number {
+    if (vis === 'VISIBLE') return visibleTint(v.rig, x, y, z, interior, lamp, expo, nx, ny);
+    return vis === 'FOG' ? this.fogTint : this.aboveTint;
+  }
+
+  /** Window daylight of an interior tile, memoised per rebuild (floors, furniture and wall faces share it). */
+  private exposure(world: WorldGrid, x: number, y: number, z: number): number {
+    const i = world.index(x, y, z);
+    let e = this.expo.get(i);
+    if (e === undefined) { e = windowExposure(world, x, y, z); this.expo.set(i, e); }
+    return e;
   }
 
   private put(pool: SpritePool, e: TexEntry | undefined, u: number, v: number, z: number, tint: number, alpha: number, zIndex: number): void {
     if (!e) return;
     const p = worldToScreen(u, v, z);
     pool.put(e, p.x, p.y, tint, alpha, zIndex);
-  }
-
-  private occlusion(world: WorldGrid, f: number, x: number, y: number, u: number, v: number, z: number, alpha: number, angle: ViewAngle): void {
-    const solid = (fl: number, mask: number, wall: number, ex: number, ey: number, field: 'northId' | 'westId'): boolean =>
-      (fl & mask) !== 0 && !((fl & wall) !== 0 && isLowMaterial(world.get(field, ex, ey, z)));
-    let m = (solid(f, N_EDGE, TileFlags.WALL_NORTH, x, y, 'northId') ? 1 : 0)
-      | (solid(f, W_EDGE, TileFlags.WALL_WEST, x, y, 'westId') ? 2 : 0)
-      | (solid(world.flags(x, y + 1, z), N_EDGE, TileFlags.WALL_NORTH, x, y + 1, 'northId') ? 4 : 0)
-      | (solid(world.flags(x + 1, y, z), W_EDGE, TileFlags.WALL_WEST, x + 1, y, 'westId') ? 8 : 0);
-    if (m && angle !== 0) {
-      const bit = (b: number): number => ((m & (1 << b)) ? 1 : 0);
-      const n = bit(0), w = bit(1), s = bit(2), e = bit(3);
-      m = angle === 1 ? (e | (n << 1) | (w << 2) | (s << 3)) : angle === 2 ? (s | (e << 1) | (n << 2) | (w << 3)) : (w | (s << 1) | (e << 2) | (n << 3));
-    }
-    if (m) this.put(this.ground[z]!, this.bank.at(aoCode(m)), u, v, z, 0xffffff, alpha, Z_AO);
   }
 
   private roofAt(world: WorldGrid, x: number, y: number, z: number, t: number, angle: ViewAngle): TexEntry {
@@ -140,7 +148,8 @@ export class TileLayer {
     }
     if (!ownCut && vis !== 'UNSEEN') {
       const lamp = interior && !!v.rig.lamp && v.powered(x, y, z);
-      const tint = this.tintOf(v, vis, x + 0.5, y + 0.5, z, interior, lamp);
+      const expo = interior && vis === 'VISIBLE' && v.rig.ambient > 0.3 ? this.exposure(world, x, y, z) : 1;
+      const tint = this.tintOf(v, vis, x + 0.5, y + 0.5, z, interior, lamp, expo);
       const t = vis === 'FOG' ? 1 : 0;
       if (f & (TileFlags.STAIRS_UP | TileFlags.STAIRS_DOWN)) {
         const well = (f & TileFlags.STAIRS_UP) === 0; // opening above a run: show its steps going down
@@ -162,11 +171,13 @@ export class TileLayer {
           const p = worldToScreen(cam.u, cam.v, z);
           const pool = interior && vis === 'VISIBLE' && v.sun.alpha > 0 ? sunPool(world, x, y, z, v.sun.dx, v.sun.dy) * (v.sun.alpha / 0.32) : 0;
           this.levels[z]!.light.add(p.x, p.y, pool > 0 ? sunlitTint(tint, pool * 0.6) : tint);
-          if (pool > 0) this.put(G, this.bank.get('sunpatch'), cam.u, cam.v, z, 0xffffff, Math.min(1, pool * 1.1), Z_COVER);
+          if (pool > 0) { this.put(G, this.bank.get('sunpatch'), cam.u, cam.v, z, 0xffffff, Math.min(1, pool * 1.1), Z_COVER); this.sunSpots.push({ x, y, z, u: cam.u, v: cam.v, k: pool }); }
+          if (id === FloorMat.WATER) this.water.push({ x, y, z, u: cam.u, v: cam.v, k: t === 1 ? 0 : 1 });
+          if (z === 0 || interior) putGroundDetail(G, this.bank, x, y, cam.u, cam.v, z, id, f, v.day, t);
           const cv = interior || id === FloorMat.WATER ? -1 : groundCoverOf(v.phase, NATURAL_GROUND.has(id), x, y, id === FloorMat.ASPHALT || id === FloorMat.ROAD_LINE);
           if (cv >= 0) this.put(G, this.bank.at(coverCode(Math.floor(cv / COVER_VARIANTS), cv % COVER_VARIANTS)), cam.u, cam.v, z, 0xffffff, 1, Z_COVER);
         }
-        this.occlusion(world, f, x, y, cam.u, cam.v, z, alpha, v.angle);
+        putOcclusion(G, this.bank, world, f, x, y, cam.u, cam.v, z, alpha, v.angle);
       }
       const fid = world.get('furnitureId', x, y, z);
       if (fid === this.treeId || fid === this.bushId) {
@@ -185,8 +196,9 @@ export class TileLayer {
         const furnAlpha = above ? fade(true)
           : tallOccludes(c, cam.u, cam.v, z, def?.height ?? 0, def?.vehicle ? 64 : 30) ? FADE_ALPHA : 1;
         this.put(O, this.bank.at(furnCode(fid, t, fAngle)), cam.u, cam.v, z, tint, furnAlpha, depthFurniture(cam.u, cam.v, z));
+        if (!above) putAt(G, this.shadows.contact[def?.vehicle ? 2 : (def?.height ?? 0) >= 34 ? 1 : 0], cam.u, cam.v, z, 0xffffff, t ? 0.7 : 1, Z_CONTACT);
         if (fid === this.barrelId && world.has(x, y, z + 1, TileFlags.ROOF)) this.put(O, this.bank.get('downpipe'), cam.u, cam.v, z, tint, furnAlpha, depthFurniture(cam.u, cam.v, z) + 1);
-        if (def?.outdoor && v.sun.alpha > 0) this.blobShadow(v, cam.u, cam.v, z, def.height / 40);
+        if (def?.outdoor && v.sun.alpha > 0) putBlobShadow(this.ground[z]!, this.shadows, v.sun, v.angle, cam.u, cam.v, z, def.height / 40);
       }
     }
     if (f & N_EDGE) this.edge(world, v, x, y, z, 'N', above, seen, fade(true));
@@ -199,38 +211,14 @@ export class TileLayer {
     const O = this.objects[z]!;
     if (!isTree) {
       this.put(O, this.bank.bush(bushVariantOf(x, y), v.phase, tone), u, vc, z, tint, 1, depthFurniture(u, vc, z));
-      if (v.sun.alpha > 0) this.blobShadow(v, u, vc, z, BUSH_HEIGHT / 40);
+      if (v.sun.alpha > 0) putBlobShadow(this.ground[z]!, this.shadows, v.sun, v.angle, u, vc, z, BUSH_HEIGHT / 40);
       return;
     }
     const variant = treeVariantOf(x, y, world.get('floorId', x, y, z) === FloorMat.FOREST);
     const h = treeHeightPx(variant);
     const alpha = tallOccludes(v.cut, u, vc, z, h, treeHalfWidthPx(variant)) ? TREE_FADE_ALPHA : 1;
     this.put(O, this.bank.tree(variant, v.phase, tone), u, vc, z, tint, alpha, depthFurniture(u, vc, z));
-    if (v.sun.alpha > 0) this.blobShadow(v, u, vc, z, h / 48);
-  }
-
-  private blobShadow(v: TileView, u: number, vc: number, z: number, heightTiles: number): void {
-    const L = v.sun.len * heightTiles;
-    const sCam = rotateVector(v.sun.dx, v.sun.dy, v.angle);
-    const c = worldToScreen(u + 0.5 + sCam.u * L * 0.5, vc + 0.5 + sCam.v * L * 0.5, z);
-    const pool = this.ground[z]!;
-    const s = pool.put(this.shadows.blob, c.x, c.y, 0xffffff, v.sun.alpha * 2.2, Z_SHADOW);
-    pool.shapeLast();
-    const d = shadowScreen({ ...v.sun, dx: sCam.u, dy: sCam.v }, L);
-    s.x = c.x; s.y = c.y; s.anchor.set(0.5);
-    s.rotation = Math.atan2(d.y, d.x);
-    s.scale.set((Math.hypot(d.x, d.y) + 44) / 64, 0.9);
-  }
-
-  private wallShadow(world: WorldGrid, v: TileView, x: number, y: number, z: number, edge: 'N' | 'W', u: number, vc: number): void {
-    const s = v.sun;
-    const d = edge === 'N' ? s.dy : s.dx;
-    if (Math.abs(d) < 0.05) return;
-    const rx = edge === 'W' && d < 0 ? x - 1 : x;
-    const ry = edge === 'N' && d < 0 ? y - 1 : y;
-    const rf = world.flags(rx, ry, z);
-    if (!(rf & TileFlags.SOLID_FLOOR) || (rf & TileFlags.INTERIOR_TILE) || world.seen(rx, ry, z) === SeenState.UNSEEN) return;
-    this.put(this.ground[z]!, this.shadows.wall(edge, s, v.sunBucket), u, vc, z, 0xffffff, s.alpha, Z_SHADOW);
+    if (v.sun.alpha > 0) putBlobShadow(this.ground[z]!, this.shadows, v.sun, v.angle, u, vc, z, h / 48);
   }
 
   private edge(
@@ -258,7 +246,10 @@ export class TileLayer {
     const side = (world.flags(re.faceX, re.faceY, z) & TileFlags.INTERIOR_TILE) !== 0 ? 1 : 0;
     const lit = interior && !!v.rig.lamp && v.powered(inSelf ? x : nx, inSelf ? y : ny, z);
     // Only a face looking into the lit room takes lamp light; exterior faces glow through windows only.
-    const tint = this.tintOf(v, vis, edge === 'N' ? x + 0.5 : x, edge === 'N' ? y : y + 0.5, z, interior, lit && side === 1);
+    // Lit as the face's own side: its outward normal points into the tile it looks at.
+    const fnx = edge === 'W' ? (re.faceX === x ? 1 : -1) : 0, fny = edge === 'N' ? (re.faceY === y ? 1 : -1) : 0;
+    const fexpo = side === 1 && vis === 'VISIBLE' && v.rig.ambient > 0.3 ? this.exposure(world, re.faceX, re.faceY, z) : 1;
+    const tint = this.tintOf(v, vis, edge === 'N' ? x + 0.5 : x, edge === 'N' ? y : y + 0.5, z, side === 1, lit && side === 1, fexpo, fnx, fny);
     const t = vis === 'FOG' ? 1 : 0;
     if (isLowMaterial(mat)) {
       if (world.has(x, y, z, TileFlags.STAIRS_UP) || world.has(nx, ny, z, TileFlags.STAIRS_UP)) return;
@@ -283,8 +274,12 @@ export class TileLayer {
     const mark = wallMarkOf(v.marks, world, x, y, z, edge, s, mat, re, side, t === 1);
     if (mark) this.put(O, this.bank.at(mark.code), re.u, re.v, z, mulTint(tint, mark.color), alpha, depthWall(re.u, re.v, z, re.edge) + 0.4);
     // Lamp-lit rooms glow through their windows at night, seen from outside.
-    if (lit && s === 'WINDOW' && side === 0) this.put(O, this.bank.at(glowCode(re.edge)), re.u, re.v, z, 0xffffff, alpha * v.rig.lamp!, depthWall(re.u, re.v, z, re.edge) + 0.5);
-    if (v.sun.alpha > 0 && !above && v.angle === 0) this.wallShadow(world, v, x, y, z, edge, re.u, re.v);
+    if (lit && s === 'WINDOW' && side === 0) {
+      this.put(O, this.bank.at(glowCode(re.edge)), re.u, re.v, z, 0xffffff, alpha * v.rig.lamp!, depthWall(re.u, re.v, z, re.edge) + 0.5);
+      const g = worldToScreen(re.u + (re.edge === 'N' ? 0.5 : 0), re.v + (re.edge === 'W' ? 0.5 : 0), z);
+      this.glows.push({ x: g.x, y: g.y - 44, z, a: alpha * v.rig.lamp! });
+    }
+    if (v.sun.alpha > 0 && !above && v.angle === 0) putWallShadow(this.ground[z]!, this.shadows, world, v.sun, v.sunBucket, x, y, z, edge, re.u, re.v);
     if (barricadeHp(world, x, y, z, edge) > 0) {
       const n = Math.min(4, plankCount(world, { x, y, z, edge }));
       const isDoor = s === 'DOOR';
