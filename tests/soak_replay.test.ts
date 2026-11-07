@@ -35,6 +35,10 @@ describe('soak: bot runs', () => {
           expect(hashState(deserializeGameState(json))).toBe(hashState(sim.state));
         }
       }
+      // The bot actually plays: still alive, armed, and it searched the neighbourhood.
+      expect(sim.state.gameOver).toBeNull();
+      expect(sim.state.player.equipped).not.toBeNull();
+      expect(sim.state.stats.containersSearched).toBeGreaterThanOrEqual(5);
       const replay = rec.finish(hashState(sim.state));
       const back = playReplay(JSON.parse(JSON.stringify(replay)));
       expect(back.ticks).toBe(rec.ticks);

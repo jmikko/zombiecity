@@ -264,7 +264,9 @@ never blocks vision (glass). Any barricade (> 0 HP) blocks movement; barricade
 | Bite | 0.30 | 30 | 30 | **95 %** |
 | Fracture | 0 | 50 | 72 (needs splint) | — |
 - Treatments: bandage (laceration ×0.04, bite ×0.08, deep ×0.3 bleed; dirty ×2), disinfect,
-  stitch (stops bleeding), splint. Bandages turn dirty after 2 game hours.
+  stitch (stops bleeding), splint. Bandages turn dirty after 2 game hours. A bandaged laceration or
+  bite still oozes (health drain) but no longer counts as *bleeding* (sleep, natural healing, warnings);
+  an open wound or an unstitched deep wound does. Feral-dog bites raise `WOUND_INFLICTED` like any wound.
 - Penalties: melee swing speed ×0.65 per injured arm; firearm scatter +25 % per injured arm;
   leg/foot wounds slow movement; unsplinted leg fracture → ×0.4 speed and **no sprint**.
 - Infection reaches 100 (death) over 2 game days. Vitals: hunger +100/41.7 h,
@@ -721,7 +723,9 @@ Built as ten parallel feature branches plus mods and i18n, merged into one relea
 **optional** and created lazily where first used; save version 20 (v19→v20 is a no-op migration).
 - **Tooling:** GitHub Actions (`npm run check` + build). Golden saves in `tests/fixtures/saves/v<N>_*.json` (written by
   `scripts/make_golden_save.ts`, kept forever, must load and round-trip). Perf budget: 200 awake zombies < 8 ms/tick.
-  `sim/bot.ts` SurvivorBot (own RNG) drives `soak_replay` (invariants, mid-run save/load hash) and
+  `sim/bot.ts` SurvivorBot (own RNG; A* paths + doors in `bot_nav.ts`, first aid / dressing / beds in
+  `bot_care.ts`: arms up, searches nearby containers, shoves then strikes, flees crowds, guns and tough
+  types, fights dogs, sleeps in beds; county runs last ~1–2 days) drives `soak_replay` (invariants, mid-run save/load hash, alive + armed + searching) and
   `npx vite-node scripts/soak.ts [seeds] [days] [map]`. `sim/replay.ts`: delta/RLE input replays from new game / load /
   dawn autosave; Download replay (pause menu, end screen); `scripts/replay.ts` replays headlessly and checks the hash.
 - **Saves & death:** `.zcsave` export/import (gzip when available, `view/save_files.ts`); `sim/run_log.ts` ring buffer

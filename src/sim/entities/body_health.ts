@@ -106,8 +106,16 @@ export function totalBleed(body: BodyHealth): number {
   return b;
 }
 
+/**
+ * A wound that still needs treatment is bleeding: not bandaged, or a deep wound not yet stitched.
+ * A properly bandaged laceration or bite still oozes a little (totalBleed drains it), but it no
+ * longer blocks sleep, natural healing or the bleeding warnings — the player has done all they can.
+ */
 export function isBleeding(body: BodyHealth): boolean {
-  return totalBleed(body) > 0;
+  for (const r of body.regions) {
+    for (const w of r.wounds) if (effectiveBleed(w) > 0 && (!w.isBandaged || w.type === 'DEEP_WOUND')) return true;
+  }
+  return false;
 }
 
 function healRate(w: Wound): number {

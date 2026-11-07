@@ -155,6 +155,8 @@ function updateFeralDog(ctx: SimContext, a: AnimalState, aggroRadius: number, sp
           const reg = ctx.state.rng.pick(regions);
           const woundKind = ctx.state.rng.chance(0.5) ? 'SCRATCH' : 'LACERATION';
           inflictWound(human.body, reg, woundKind, ctx.state.rng);
+          // Named source, so the death timeline says what did it.
+          ctx.bus.emit('WOUND_INFLICTED', { victimId: human.actor.id, region: reg, type: woundKind, infectious: false, source: ANIMALS[a.type].name });
           if (human === ctx.state.player) {
             message(ctx, 'A feral dog leaps and bites you!', 'danger');
           }
