@@ -131,8 +131,8 @@ export const STEP_DEFS: Record<TutorialStep, StepDef> = {
   STAIRS_CUTAWAY: {
     title: 'Multi-Floor Stairs & Cutaway',
     category: 'World',
-    instruction: 'Enter the shelter and climb the stairs along the east wall to the second floor (z=1).',
-    hint: 'Upper storeys cut away when you enter the ground floor, and restore when you ascend the stairs.',
+    instruction: 'Enter the shelter and climb the stairs along the east wall to the upstairs floor.',
+    hint: 'Indoors, the floors above you are hidden so you can see inside. Climb the stairs and the upstairs floor comes into view.',
     target: 1,
   },
   INVENTORY_GEAR: {

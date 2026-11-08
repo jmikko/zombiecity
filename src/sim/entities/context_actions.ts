@@ -37,6 +37,15 @@ const BARRICADE_WHY: Record<string, string> = {
   FULL: 'fully barricaded', OPEN: 'close it first', NO_OPENING: 'nothing to barricade',
 };
 
+export type EdgeKind = 'DOOR' | 'WINDOW' | 'FENCE';
+
+/** Is this edge something the right-click menu offers actions for (door, window, low fence)? */
+export function interactiveEdgeKind(world: GameState['world'], ref: EdgeRef): EdgeKind | null {
+  const s = edgeStructure(world, ref.x, ref.y, ref.z, ref.edge);
+  if (s === 'DOOR' || s === 'WINDOW') return s;
+  return isVaultableEdge(world, ref.x, ref.y, ref.z, ref.edge) ? 'FENCE' : null;
+}
+
 /** Door / window / low fence on the tile edge nearest the cursor (within 0.6 tiles). */
 function edgeAt(state: GameState, at: Vec3): { ref: EdgeRef; kind: 'DOOR' | 'WINDOW' | 'FENCE' } | null {
   const x = Math.floor(at.x);
@@ -46,8 +55,7 @@ function edgeAt(state: GameState, at: Vec3): { ref: EdgeRef; kind: 'DOOR' | 'WIN
   ];
   let best: { ref: EdgeRef; kind: 'DOOR' | 'WINDOW' | 'FENCE'; d: number } | null = null;
   for (const ref of refs) {
-    const s = edgeStructure(state.world, ref.x, ref.y, ref.z, ref.edge);
-    const kind = s === 'DOOR' || s === 'WINDOW' ? s : isVaultableEdge(state.world, ref.x, ref.y, ref.z, ref.edge) ? 'FENCE' : null;
+    const kind = interactiveEdgeKind(state.world, ref);
     if (!kind) continue;
     const m = edgeMidpoint(ref);
     const d = dist(at.x, at.y, m.x, m.y);

@@ -5,6 +5,7 @@ import { viewLevel } from '../../sim/entities/actor';
 import { contextActions, hotkeyActions, type ContextAction } from '../../sim/entities/context_actions';
 import type { InputController } from '../input';
 import type { IsoRenderer } from '../iso_renderer';
+import { pickEdgeOnScreen, pointOnEdge } from '../edge_pick';
 import { keyName, type ActionId } from '../prefs';
 import { el, esc, setHtml } from './dom';
 import { t, tOr } from '../../i18n';
@@ -80,11 +81,16 @@ export class ContextMenu {
     return row ? Number(row.dataset.i) : null;
   }
 
-  /** The cursor as a world point on the player's storey. */
+  /**
+   * The cursor as a world point on the player's storey. A door, window or fence whose drawn
+   * face covers the cursor wins over the floor behind it (the top of a door projects there).
+   */
   private cursorAt(sim: Simulation): Vec3 {
     const m = this.d.input.mouseScreen;
     const z = viewLevel(sim.state.player.actor);
-    const w = this.d.renderer.screenToWorldAt(m.x, m.y, z);
+    const r = this.d.renderer;
+    const hit = pickEdgeOnScreen(sim.state.world, r.cut, r.viewAngle, z, (lift) => r.screenToWorldAt(m.x, m.y + lift * r.zoom, z));
+    const w = hit ? pointOnEdge(hit, r.viewAngle) : r.screenToWorldAt(m.x, m.y, z);
     return { x: w.x, y: w.y, z };
   }
 
